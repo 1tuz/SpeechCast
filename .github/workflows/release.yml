@@ -165,15 +165,17 @@ jobs:
       # trusting Xcode, and that the usage strings the permission prompts need
       # are entitled.
       - name: Assert the signature is release-safe
-        run: ./Scripts/verify-signature.sh \
-          "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app"
+        run: |
+          ./Scripts/verify-signature.sh \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app"
 
       # Full gate on the built app: pinned certificate on the bundle and every
       # nested Mach-O, hardened runtime, bundle id and version.
       - name: Verify the built app against the pin
-        run: ./Scripts/verify-release.sh app \
-          "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app" \
-          --version "$VERSION"
+        run: |
+          ./Scripts/verify-release.sh app \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app" \
+            --version "$VERSION"
 
       # Package the signed DMG (signed with the same pinned certificate) plus
       # the ditto zip and SHA256SUMS. Everything after this point ships.
