@@ -103,13 +103,13 @@ jobs:
           printf '%s' "$P12_BASE64" \
             | SPEECHCAST_SIGNING_P12_PASSWORD="$P12_PASSWORD" \
                 ./Scripts/import-signing-certificate.sh - - "$KEYCHAIN"
+          # codesign finds the private key only through the search list on the macOS 26 runner.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
           echo "SIGNING_KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
 
       # Build the .app UNSIGNED into an ephemeral DerivedData dir, then sign it
-      # explicitly with Scripts/sign-release-app.sh. Xcode resolves signing
-      # identities through the keychain search list, which must never be
-      # modified on the runner; direct codesign against an explicit keychain
-      # works and keeps the machine untouched. PRODUCT_NAME is deliberately not
+      # explicitly with Scripts/sign-release-app.sh, so no Xcode signing setting
+      # can reach past the ephemeral keychain. PRODUCT_NAME is deliberately not
       # overridden: a global override renames the embedded helper products too.
       - name: Build app (unsigned)
         env:

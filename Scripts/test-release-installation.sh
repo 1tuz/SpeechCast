@@ -91,6 +91,8 @@ security import "$WORK/foreign-key/cert.p12" -k "$FOREIGN_KEYCHAIN" \
     -P ephemeral-test-only -T /usr/bin/codesign >/dev/null
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s \
     -k ephemeral-test-only "$FOREIGN_KEYCHAIN" >/dev/null
+# codesign finds the private key only through the search list on macOS 26.
+security list-keychains -d user -s "$FOREIGN_KEYCHAIN" $(security list-keychains -d user | tr -d '"')
 cp "$WORK/release.dmg" "$WORK/foreign.dmg"
 codesign --force --keychain "$FOREIGN_KEYCHAIN" --sign SpeechCast-Untrusted-Test \
     --timestamp=none "$WORK/foreign.dmg"

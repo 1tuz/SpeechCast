@@ -18,6 +18,8 @@
 #
 # Prints nothing secret; exports nothing. On success the caller signs with:
 #   codesign --keychain <keychain-path> --sign "SpeechCast Release Signing" …
+# On macOS 26 codesign finds the private key only through the keychain search list:
+#   security list-keychains -d user -s <keychain> $(security list-keychains -d user | tr -d '"')
 set -euo pipefail
 
 P12="${1:?usage: import-signing-certificate.sh <path.p12|-> <password-file|-> <keychain-path>}"
@@ -97,4 +99,5 @@ IDENTITIES="$(security find-identity -p codesigning "$KEYCHAIN" \
 
 echo "✓ Imported the pinned SpeechCast release certificate into $KEYCHAIN"
 echo "  Sign with: codesign --keychain $KEYCHAIN --sign \"$CERT_IDENTITY\" …"
+echo "  macOS 26 wants it on the search list: security list-keychains -d user -s $KEYCHAIN …"
 echo "  Cleanup when done: security delete-keychain $KEYCHAIN"

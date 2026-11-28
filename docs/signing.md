@@ -43,7 +43,7 @@ If the existing private key is lost, stop releases. A replacement certificate ne
 
 Configure two repository Actions secrets in `1tuz/SpeechCast`. The exact names are listed in [the distribution runbook](speechcast-distribution.md). Their values are the base64-encoded encrypted `.p12` and its export password. Base64 is transport encoding, not encryption.
 
-The workflow imports the export into a temporary keychain. It validates the imported public certificate against the committed pin, signs the Release app and nested code, signs the DMG, and removes the keychain and temporary export in an unconditional cleanup step. Secret values must not appear in logs or release artifacts. Do not import the release identity into a contributor's login keychain just to run tests.
+The workflow imports the export into a temporary keychain. It validates the imported public certificate against the committed pin, signs the Release app and nested code, signs the DMG, and removes the keychain and temporary export in an unconditional cleanup step. On the macOS 26 runner image `codesign` finds a private key only through the keychain search list, so the workflow puts the temporary keychain on the runner's list before signing; deleting the keychain takes it off again. Secret values must not appear in logs or release artifacts. Do not import the release identity into a contributor's login keychain just to run tests.
 
 ## Local development
 
