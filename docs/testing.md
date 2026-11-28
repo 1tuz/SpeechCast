@@ -38,6 +38,11 @@ The opt-in check still skips with a reason if the Mac cannot run the on-device m
 The runner waits for all parallel harnesses to finish before running it alone, so other harnesses
 cannot steal its keyboard focus.
 
+`signing-import-test` runs alone for a different reason: it creates throwaway code-signing identities
+in keychains of its own, under `temporaryDirectory`, and deletes them afterwards. It is the only
+harness that touches the keychain search list, and it never reads the real release pin — the importer
+runs from a copy whose `Config/signing.conf` names the throwaway certificate.
+
 Two runtime areas also have standalone checks:
 
 ```sh
@@ -183,6 +188,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `backup-archive-test` | all of `Backup/Model/`, plus `Backup/Service/BackupStaging.swift` |
 | `updates-test` | `Updates/Model/` — version precedence, channel filtering, install route, readiness |
 | `update-check-test` | `UpdateCheckStore` — stopping, in-flight cancellation, cached prompt suppression, restart and independent manual checking |
+| `signing-import-test` | `Scripts/import-signing-certificate.sh` — the release workflow's stdin import decodes the export under a `.p12` name, which is where `security import` reads the format from, removes it afterwards, and still refuses another certificate and non-export bytes |
 | `support-test` | `Support/Model/` — when the support reminder comes due, and a clock moved backwards |
 | `ai-provider-test` | `AI/Model/` and `AISettingsStore` — instruction composition, provider requests and streams, route settings, protocol framing and CLI launch encodings |
 | `apple-intelligence-test` | On-device status, snapshot deltas, transcript assembly and error mapping; real generation is opt-in |

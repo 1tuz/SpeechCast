@@ -40,10 +40,11 @@ command -v /usr/bin/openssl >/dev/null 2>&1 || fail "/usr/bin/openssl is require
 
 # A fresh random keychain password; never the .p12 password, never printed.
 KEYCHAIN_PASSWORD="$(/usr/bin/openssl rand -hex 32)"
-P12_PATH=""
+# The private directory the stdin export is decoded into, removed on exit.
+DECODED_DIR=""
 
 cleanup() {
-    [ -z "$P12_PATH" ] || rm -f "$P12_PATH"
+    [ -z "$DECODED_DIR" ] || rm -rf "$DECODED_DIR"
 }
 trap cleanup EXIT
 
@@ -52,14 +53,14 @@ if [ "$P12" = "-" ]; then
         fail "With a stdin .p12, pass - as the password file too (secret SPEECHCAST_SIGNING_P12_PASSWORD)."
     [ -n "${SPEECHCAST_SIGNING_P12_PASSWORD:-}" ] ||
         fail "SPEECHCAST_SIGNING_P12_PASSWORD is not set."
-    P12="$(mktemp "${TMPDIR:-/tmp}/speechcast-cert.XXXXXX")"
+    DECODED_DIR="$(mktemp -d "${TMPDIR:-/tmp}/speechcast-cert.XXXXXX")"
+    # security import picks the parser from the file name, so the export must keep its .p12 suffix.
+    P12="$DECODED_DIR/SpeechCast.p12"
     base64 -D > "$P12" || fail "stdin is not valid base64."
-    P12_PATH="$P12"
     P12_PASSWORD="$SPEECHCAST_SIGNING_P12_PASSWORD"
 else
     [ -f "$P12" ] || fail "$P12 is not an existing file."
     [ -f "$PASSWORD_FILE" ] || fail "$PASSWORD_FILE is not an existing file."
-    P12_PATH=""
     P12_PASSWORD="$(cat "$PASSWORD_FILE")"
 fi
 [ -n "$P12_PASSWORD" ] || fail "The certificate password is empty."

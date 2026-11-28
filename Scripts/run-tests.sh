@@ -785,6 +785,7 @@ run index update-installation-test \
                           Tinycast/Features/Updates/Service/UpdateInstaller.swift
 run installer-fallback-test  -parse-as-library
 run signature-entitlements-test -parse-as-library
+run exclusive signing-import-test -parse-as-library
 run update-check-test      Tinycast/Features/Updates/Model/*.swift \
                            Tinycast/Features/Updates/Service/UpdateCheckStore.swift \
                            Tinycast/Platform/AppPaths.swift
