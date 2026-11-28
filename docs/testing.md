@@ -9,22 +9,24 @@ The mechanical bar, in one place so it cannot drift. All five pass before a chan
 
 | Check | Command |
 | --- | --- |
-| The harnesses | `./Scripts/run-tests.sh` |
+| The harnesses | the `Tests` workflow, on every push and pull request |
 | Lint, settings search, translations and migrations | `./Scripts/lint.sh` |
 | Pure-layer purity | `grep -rln 'import AppKit\|import SwiftUI\|import Cocoa' Tinycast/Features/*/Model/` |
 | A clean build | `xcodebuild … -configuration Debug CODE_SIGNING_ALLOWED=NO`, zero **new** warnings |
 | Docs still true | any doc your change made wrong, fixed in the same commit |
 
-There is no CI: every item is on you, run locally. CodeRabbit reviews each PR, but it is a reviewer,
-not a gate. Each is expanded below; the manual sweep at the end of this file is the sixth, judged by
-what you touched.
+The harnesses are CI's to run: `.github/workflows/tests.yml` runs the suite on every push to `main` and
+every pull request, and nobody runs all of it on a developer machine. The other items are on you, run
+locally. CodeRabbit reviews each PR, but it is a reviewer, not a gate. Each is expanded below; the manual
+sweep at the end of this file is the sixth, judged by what you touched.
 
 ## The harnesses
 
 ```sh
-./Scripts/run-tests.sh              # all of them
 ./Scripts/run-tests.sh calc-test    # just one, while iterating
 ```
+
+The whole suite is never run by hand. Push or open a pull request and read the `Tests` check.
 
 `apple-intelligence-test` runs deterministic checks by default. Its real model generation is opt-in:
 
@@ -76,8 +78,8 @@ scrypt at `-Onone` and one second at `-O`. `slow` dispatches it in the first wav
 harnesses are not still running after everything else has finished. `exclusive` runs a harness alone
 after the parallel queue completes; use it when a harness needs exclusive desktop focus.
 
-The script is the **only** place the harness set is written down. Nothing runs it for you, so run it
-before you open a PR. Adding a harness means adding one `run` line.
+The script is the **only** place the harness set is written down, and the `Tests` workflow runs exactly
+that, so nothing is skipped before a PR merges. Adding a harness means adding one `run` line.
 
 Each harness compiles the **shipped sources** it guards rather than a copy of them, which is what makes
 the pure-layer boundary real: a harness that stops *compiling* means AppKit or SwiftUI has leaked into a

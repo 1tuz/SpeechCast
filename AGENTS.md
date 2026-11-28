@@ -142,7 +142,9 @@ feature's doc, under its own `## Invariants`.
 
 Each item is explained in [testing.md](docs/testing.md#definition-of-done).
 
-- `./Scripts/run-tests.sh` passes.
+- The harnesses pass **in CI**: the `Tests` workflow runs `./Scripts/run-tests.sh` on every push and
+  pull request. Never run the suite on a developer machine — at most the one harness a change touches,
+  `./Scripts/run-tests.sh <name>`.
 - The Debug build compiles with **no new warnings**.
 - `./Scripts/lint.sh` is clean.
 - `grep -rln 'import AppKit\|import SwiftUI\|import Cocoa' Tinycast/Features/*/Model/` returns nothing.
