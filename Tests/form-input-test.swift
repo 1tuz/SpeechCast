@@ -29,6 +29,8 @@ struct FormInputTests {
             contentRect: NSRect(x: 0, y: 0, width: 300, height: height),
             styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        // Dark is where the measured text is light; a session in Aqua would render it dark.
+        window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = content
         content.layoutSubtreeIfNeeded()
         return window
