@@ -243,7 +243,8 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
             return .graphite
         case .openCamera, .settings, .about: return .gray
         case .define, .searchSnippets, .createSnippet: return .brown
-        case .joinNextMeeting, .mySchedule, .createEvent, .copyMeetingLink, .openInCalendar, .quit:
+        case .joinNextMeeting, .mySchedule, .createEvent, .copyMeetingLink, .openInCalendar, .quit,
+            .focusTime:
             return .red
         case .showNotes, .createNote, .searchNotes: return .yellow
         case .createWindowLayout, .captureWindowLayout, .switchRoom, .createRoom,
@@ -251,6 +252,10 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
             return .mint
         case .exportSettings, .importSettings, .importFromRaycast: return .cyan
         case .support: return .pink
+        case .base64Decode, .base64Encode, .convertCase, .convertColor, .formatJSON, .generateLoremIpsum,
+            .generateUUID, .hashMD5, .hashSHA256, .hexDecode, .hexEncode, .minifyJSON,
+            .timestampToDate, .urlDecode, .urlEncode:
+            return .graphite
         }
     }
 

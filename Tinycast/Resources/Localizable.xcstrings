@@ -186,7 +186,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ limit at %lld%%"
+            "value" : "%1$@ %2$@ limit at %3$lld%%"
           }
         },
         "es" : {
@@ -244,7 +244,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@ limit reset"
+            "value" : "%1$@ %2$@ limit reset"
           }
         },
         "es" : {
@@ -302,7 +302,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@: %@ used"
+            "value" : "%1$@ %2$@: %3$@ used"
           }
         },
         "es" : {
@@ -934,7 +934,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ and %@"
+            "value" : "%1$@ and %2$@"
           }
         },
         "es" : {
@@ -1407,7 +1407,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ at %@"
+            "value" : "%1$@ at %2$@"
           }
         },
         "es" : {
@@ -1581,7 +1581,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ could not start: %@"
+            "value" : "%1$@ could not start: %2$@"
           }
         },
         "es" : {
@@ -2045,7 +2045,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ exited with status %d."
+            "value" : "%1$@ exited with status %2$d."
           }
         },
         "es" : {
@@ -2619,7 +2619,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ is used by %@"
+            "value" : "%1$@ is used by %2$@"
           }
         },
         "es" : {
@@ -2909,7 +2909,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ items · Built %@"
+            "value" : "%1$@ items · Built %2$@"
           }
         },
         "es" : {
@@ -3136,7 +3136,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ of %@"
+            "value" : "%1$@ of %2$@"
           }
         },
         "es" : {
@@ -3369,7 +3369,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ sends %@, shown as ✦ in shortcuts."
+            "value" : "%1$@ sends %2$@, shown as ✦ in shortcuts."
           }
         },
         "es" : {
@@ -3821,7 +3821,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ will use the %@ keys instead of the ones you set."
+            "value" : "%1$@ will use the %2$@ keys instead of the ones you set."
           }
         },
         "es" : {
@@ -3879,7 +3879,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · %@ cached"
+            "value" : "%1$@ · %2$@ cached"
           }
         },
         "es" : {
@@ -3937,7 +3937,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · %@ thinking"
+            "value" : "%1$@ · %2$@ thinking"
           }
         },
         "es" : {
@@ -4111,7 +4111,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ · Offset %lld, %lld pt"
+            "value" : "%1$@ · Offset %2$lld, %3$lld pt"
           }
         },
         "es" : {
@@ -4227,7 +4227,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — %@ not open"
+            "value" : "%1$@ — %2$@ not open"
           }
         },
         "es" : {
@@ -4519,7 +4519,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ — remembered as %@"
+            "value" : "%1$@ — remembered as %2$@"
           }
         },
         "es" : {
@@ -4693,7 +4693,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@%@"
+            "value" : "%1$@%2$@"
           }
         },
         "es" : {
@@ -4809,7 +4809,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, %@ layout"
+            "value" : "%1$@, %2$@ layout"
           }
         },
         "es" : {
@@ -4867,7 +4867,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, number %lld in the room"
+            "value" : "%1$@, number %2$lld in the room"
           }
         },
         "es" : {
@@ -4926,7 +4926,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@, searching %@"
+            "value" : "%1$@, searching %2$@"
           }
         },
         "es" : {
@@ -5042,7 +5042,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@/%@ has no %@ folder at %@."
+            "value" : "%1$@/%2$@ has no %3$@ folder at %4$@."
           }
         },
         "es" : {
@@ -5278,7 +5278,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: app %lld needs an “app” and a “display.id”"
+            "value" : "%1$@: app %2$lld needs an “app” and a “display.id”"
           }
         },
         "es" : {
@@ -5336,7 +5336,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: no layout is called “%@”"
+            "value" : "%1$@: no layout is called “%2$@”"
           }
         },
         "es" : {
@@ -5394,7 +5394,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: no position is called “%@”"
+            "value" : "%1$@: no position is called “%2$@”"
           }
         },
         "es" : {
@@ -5452,7 +5452,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: window %lld needs an “app”"
+            "value" : "%1$@: window %2$lld needs an “app”"
           }
         },
         "es" : {
@@ -5510,7 +5510,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: “%@” already runs %@"
+            "value" : "%1$@: “%2$@” already runs %3$@"
           }
         },
         "es" : {
@@ -5568,7 +5568,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: “%@” isn't a shortcut Tinycast can bind"
+            "value" : "%1$@: “%2$@” isn't a shortcut Tinycast can bind"
           }
         },
         "es" : {
@@ -5626,7 +5626,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@: “%@” needs quotes, or null"
+            "value" : "%1$@: “%2$@” needs quotes, or null"
           }
         },
         "es" : {
@@ -12267,7 +12267,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld of %lld"
+            "value" : "%1$lld of %2$lld"
           }
         },
         "es" : {
@@ -27466,7 +27466,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Shortcut при завершении"
+            "value" : "Apple Shortcut on Finish"
           }
         },
         "es" : {
@@ -27524,7 +27524,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Apple Shortcut при запуске"
+            "value" : "Apple Shortcut on Start"
           }
         },
         "es" : {
@@ -35692,7 +35692,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot add %@ and %@."
+            "value" : "Cannot add %1$@ and %2$@."
           }
         },
         "es" : {
@@ -35982,7 +35982,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot convert %@ to %@."
+            "value" : "Cannot convert %1$@ to %2$@."
           }
         },
         "es" : {
@@ -36040,7 +36040,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cannot subtract %@ and %@."
+            "value" : "Cannot subtract %1$@ and %2$@."
           }
         },
         "es" : {
@@ -49018,7 +49018,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not access %@: %@"
+            "value" : "Could not access %1$@: %2$@"
           }
         },
         "es" : {
@@ -57795,7 +57795,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Display %lld, %@"
+            "value" : "Display %1$lld, %2$@"
           }
         },
         "es" : {
@@ -69470,7 +69470,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Found %@ at %@."
+            "value" : "Found %1$@ at %2$@."
           }
         },
         "es" : {
@@ -77584,7 +77584,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Imported %lld; %lld failed."
+            "value" : "Imported %1$lld; %2$lld failed."
           }
         },
         "es" : {
@@ -77700,7 +77700,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Importing %lld of %lld…"
+            "value" : "Importing %1$lld of %2$lld…"
           }
         },
         "es" : {
@@ -82572,7 +82572,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keyboard %@-%@"
+            "value" : "Keyboard %1$@-%2$@"
           }
         },
         "es" : {
@@ -136958,7 +136958,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Source %lld: %@, %@"
+            "value" : "Source %1$lld: %2$@, %3$@"
           }
         },
         "es" : {
@@ -138456,7 +138456,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast %@ · last synced %@"
+            "value" : "SpeechCast %1$@ · last synced %2$@"
           }
         },
         "es" : {
@@ -146604,7 +146604,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The downloaded app is version %@, not %@."
+            "value" : "The downloaded app is version %1$@, not %2$@."
           }
         },
         "es" : {
@@ -157853,7 +157853,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tools · %lld of %lld"
+            "value" : "Tools · %1$lld of %2$lld"
           }
         },
         "es" : {
@@ -164904,7 +164904,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version %@ (%@)"
+            "value" : "Version %1$@ (%2$@)"
           }
         },
         "es" : {
@@ -169443,7 +169443,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-installed-tools"
+            "value" : "Installed"
           }
         },
         "es" : {
@@ -169502,7 +169502,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-pinned-conversations"
+            "value" : "Pinned"
           }
         },
         "es" : {
@@ -169561,7 +169561,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-system-prompt-off"
+            "value" : "Off"
           }
         },
         "es" : {
@@ -169620,7 +169620,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-system-prompt-on"
+            "value" : "On"
           }
         },
         "es" : {
@@ -169679,7 +169679,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-web-search-off"
+            "value" : "Off"
           }
         },
         "es" : {
@@ -169738,7 +169738,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ai-web-search-on"
+            "value" : "On"
           }
         },
         "es" : {
@@ -170033,7 +170033,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "apple-shortcuts-empty"
+            "value" : "Nothing here yet."
           }
         },
         "es" : {
@@ -170092,7 +170092,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "apple-shortcuts-section"
+            "value" : "Shortcuts"
           }
         },
         "es" : {
@@ -170150,7 +170150,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "applications-empty"
+            "value" : "Nothing here yet."
           }
         },
         "es" : {
@@ -170384,7 +170384,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "commands-empty"
+            "value" : "Nothing here yet."
           }
         },
         "es" : {
@@ -170733,7 +170733,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "emoji-skin-tone-dark"
+            "value" : "Dark"
           }
         },
         "es" : {
@@ -170792,7 +170792,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "emoji-skin-tone-light"
+            "value" : "Light"
           }
         },
         "es" : {
@@ -170851,7 +170851,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "emoji-skin-tone-medium"
+            "value" : "Medium"
           }
         },
         "es" : {
@@ -170969,7 +170969,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "extensions-install-section"
+            "value" : "Install"
           }
         },
         "es" : {
@@ -171027,7 +171027,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "extensions-installed-section"
+            "value" : "Installed"
           }
         },
         "es" : {
@@ -171086,7 +171086,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "github-source-at-ref"
+            "value" : "%1$@ at %2$@"
           }
         },
         "es" : {
@@ -171611,7 +171611,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "macOS could not open %@.\n\n%@"
+            "value" : "macOS could not open %1$@.\n\n%2$@"
           }
         },
         "es" : {
@@ -172710,7 +172710,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "notes-use-default-folder"
+            "value" : "Use Default"
           }
         },
         "es" : {
@@ -172885,7 +172885,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "reasoning-effort-high"
+            "value" : "High"
           }
         },
         "es" : {
@@ -172944,7 +172944,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "reasoning-effort-low"
+            "value" : "Low"
           }
         },
         "es" : {
@@ -173003,7 +173003,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "reasoning-effort-medium"
+            "value" : "Medium"
           }
         },
         "es" : {
@@ -173414,7 +173414,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "snippets-use-default-folder"
+            "value" : "Use Default"
           }
         },
         "es" : {
@@ -173531,7 +173531,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "system-actions-empty"
+            "value" : "Nothing here yet."
           }
         },
         "es" : {
@@ -173589,7 +173589,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "system-settings-empty"
+            "value" : "Nothing here yet."
           }
         },
         "es" : {
@@ -173765,7 +173765,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "unit-category-time"
+            "value" : "Time"
           }
         },
         "es" : {
@@ -173941,7 +173941,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "window-position-center"
+            "value" : "Center"
           }
         },
         "es" : {
@@ -174115,7 +174115,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Блокировать приложение"
+            "value" : "Block Application"
           }
         },
         "es" : {
@@ -174173,7 +174173,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Блокируемые приложения"
+            "value" : "Blocked Applications"
           }
         },
         "es" : {
@@ -174231,7 +174231,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Блокируемые сайты"
+            "value" : "Blocked Websites"
           }
         },
         "es" : {
@@ -174289,7 +174289,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выполнение голосовых команд отключено"
+            "value" : "Voice commands are off"
           }
         },
         "es" : {
@@ -174347,7 +174347,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выполняется только однозначно распознанная команда. Для сценариев, скриптов и ссылок требуется подтверждение."
+            "value" : "Only a clearly recognized command runs. Workflows, scripts and links need confirmation."
           }
         },
         "es" : {
@@ -174405,7 +174405,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Голосовой ввод отключён в настройках AI"
+            "value" : "Voice input is off in AI settings"
           }
         },
         "es" : {
@@ -174463,7 +174463,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Голосовые команды"
+            "value" : "Voice commands"
           }
         },
         "es" : {
@@ -174521,7 +174521,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Голосовые сценарии и автоматизация"
+            "value" : "Voice Workflows and Automation"
           }
         },
         "es" : {
@@ -174579,7 +174579,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Готово"
+            "value" : "Done"
           }
         },
         "es" : {
@@ -174637,7 +174637,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Длительность: %lld мин"
+            "value" : "Duration: %lld min"
           }
         },
         "es" : {
@@ -174695,7 +174695,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавить"
+            "value" : "Add"
           }
         },
         "es" : {
@@ -174753,7 +174753,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Добавить приложение…"
+            "value" : "Add Application…"
           }
         },
         "es" : {
@@ -174811,7 +174811,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершить"
+            "value" : "Finish"
           }
         },
         "es" : {
@@ -174869,7 +174869,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершить сеанс"
+            "value" : "End Session"
           }
         },
         "es" : {
@@ -174927,7 +174927,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Завершить фокус"
+            "value" : "End Focus"
           }
         },
         "es" : {
@@ -174985,7 +174985,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Изменить голосовой псевдоним"
+            "value" : "Change voice alias"
           }
         },
         "es" : {
@@ -175043,7 +175043,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Исключить из списка блокировки"
+            "value" : "Remove from Blocked List"
           }
         },
         "es" : {
@@ -175101,7 +175101,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Какую команду выполнить?"
+            "value" : "Which command should run?"
           }
         },
         "es" : {
@@ -175159,7 +175159,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Концентрация"
+            "value" : "Focus"
           }
         },
         "es" : {
@@ -175217,7 +175217,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Название профиля"
+            "value" : "Profile Name"
           }
         },
         "es" : {
@@ -175275,7 +175275,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Например: телега; тг; телеграмм"
+            "value" : "For example: telegram; tg; telegram"
           }
         },
         "es" : {
@@ -175333,7 +175333,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настройки фокуса…"
+            "value" : "Focus Settings…"
           }
         },
         "es" : {
@@ -175391,7 +175391,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настройте профиль и запустите таймер"
+            "value" : "Set up a profile and start the timer"
           }
         },
         "es" : {
@@ -175449,7 +175449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Начать"
+            "value" : "Start"
           }
         },
         "es" : {
@@ -175507,7 +175507,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Начать сеанс"
+            "value" : "Start Session"
           }
         },
         "es" : {
@@ -175565,7 +175565,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ничего не выполнять"
+            "value" : "Do Nothing"
           }
         },
         "es" : {
@@ -175623,7 +175623,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ограничения"
+            "value" : "Limitations"
           }
         },
         "es" : {
@@ -175681,7 +175681,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отключено"
+            "value" : "Off"
           }
         },
         "es" : {
@@ -175739,7 +175739,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отмена"
+            "value" : "Cancel"
           }
         },
         "es" : {
@@ -175797,7 +175797,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пауза"
+            "value" : "Pause"
           }
         },
         "es" : {
@@ -175855,7 +175855,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Пауза фокуса"
+            "value" : "Pause Focus"
           }
         },
         "es" : {
@@ -175913,7 +175913,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поддомены блокируются вместе с основным доменом."
+            "value" : "Subdomains are blocked along with the main domain."
           }
         },
         "es" : {
@@ -175971,7 +175971,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск команды, приложения или фразы"
+            "value" : "Search a command, app or phrase"
           }
         },
         "es" : {
@@ -176029,7 +176029,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Поиск приложения"
+            "value" : "Search Applications"
           }
         },
         "es" : {
@@ -176087,7 +176087,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Показать все голосовые команды"
+            "value" : "Show all voice commands"
           }
         },
         "es" : {
@@ -176145,7 +176145,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Продолжить"
+            "value" : "Resume"
           }
         },
         "es" : {
@@ -176203,7 +176203,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Продолжить фокус"
+            "value" : "Resume Focus"
           }
         },
         "es" : {
@@ -176261,7 +176261,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Произносите команду, удерживая Hyper. Названия допускают небольшие ошибки распознавания."
+            "value" : "Say the command while holding Hyper. Names tolerate small recognition errors."
           }
         },
         "es" : {
@@ -176319,7 +176319,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Профили"
+            "value" : "Profiles"
           }
         },
         "es" : {
@@ -176377,7 +176377,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Профиль"
+            "value" : "Profile"
           }
         },
         "es" : {
@@ -176435,7 +176435,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Псевдонимы: %@"
+            "value" : "Aliases: %@"
           }
         },
         "es" : {
@@ -176493,7 +176493,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Разделяйте точкой с запятой (до 8 названий). Все работают и в поиске Tinycast. Пустое поле удаляет псевдонимы."
+            "value" : "Separate with semicolons (up to 8 names). All work in Tinycast search too. An empty field removes the aliases."
           }
         },
         "es" : {
@@ -176551,7 +176551,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Распознанное название подходит нескольким объектам. Ничего не запускается без выбора."
+            "value" : "The recognized name matches several items. Nothing launches without a choice."
           }
         },
         "es" : {
@@ -176609,7 +176609,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Совпадений нет"
+            "value" : "No matches"
           }
         },
         "es" : {
@@ -176667,7 +176667,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Создать профиль"
+            "value" : "Create Profile"
           }
         },
         "es" : {
@@ -176725,7 +176725,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сохранить"
+            "value" : "Save"
           }
         },
         "es" : {
@@ -176783,7 +176783,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сценарий при завершении"
+            "value" : "Workflow on Finish"
           }
         },
         "es" : {
@@ -176841,7 +176841,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Сценарий при запуске"
+            "value" : "Workflow on Start"
           }
         },
         "es" : {
@@ -176899,7 +176899,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Удалить профиль"
+            "value" : "Delete Profile"
           }
         },
         "es" : {
@@ -176957,7 +176957,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@/%@” is unavailable in the Raycast Store."
+            "value" : "“%1$@/%2$@” is unavailable in the Raycast Store."
           }
         },
         "es" : {
@@ -177647,7 +177647,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”: “%@” needs quotes, or null"
+            "value" : "“%1$@”: “%2$@” needs quotes, or null"
           }
         },
         "es" : {

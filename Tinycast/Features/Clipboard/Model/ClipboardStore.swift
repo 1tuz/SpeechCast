@@ -1070,29 +1070,6 @@ final class ClipboardStore {
         db = nil
     }
 
-    /// An image row lands only with its blob on disk, and a blob goes only once its delete commits.
-    @concurrent
-    nonisolated private static func deleteRows(
-        _ ids: Set<UUID>, in db: OpaquePointer?, imagesDir: URL
-    ) -> [String]? {
-        guard let stmt = prepare("DELETE FROM items WHERE id = ? RETURNING image_path", in: db) else {
-            return nil
-        }
-        defer { sqlite3_finalize(stmt) }
-        var orphaned: [String] = []
-        for id in ids {
-            sqlite3_bind_text(stmt, 1, id.uuidString, -1, SQLITE_TRANSIENT)
-            var result = sqlite3_step(stmt)
-            while result == SQLITE_ROW {
-                if let path = columnString(stmt, 0), owns(path, in: imagesDir) { orphaned.append(path) }
-                result = sqlite3_step(stmt)
-            }
-            sqlite3_reset(stmt)
-            guard result == SQLITE_DONE else { return nil }
-        }
-        return orphaned
-    }
-
     nonisolated private static func upsertRows(_ items: [ClipboardItem], in db: OpaquePointer?) -> Bool {
         guard let stmt = prepare(upsertSQL, in: db) else { return false }
         defer { sqlite3_finalize(stmt) }

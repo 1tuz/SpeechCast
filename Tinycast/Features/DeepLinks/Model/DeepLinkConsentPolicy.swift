@@ -34,9 +34,9 @@ enum DeepLinkConsentPolicy {
             requiresConsent(id)
         case .togglePalette, .settingsPane:
             false
-        case .dictation, .app, .customCommand, .systemAction, .windowCommand, .windowLayout,
-            .windowRoom, .customWindowSize, .quicklink, .quickAction, .appleShortcut, .snippet,
-            .extensionCommand:
+        case .dictation, .voiceAsk, .workflow, .app, .customCommand, .systemAction, .windowCommand,
+            .windowLayout, .windowRoom, .customWindowSize, .quicklink, .quickAction, .appleShortcut,
+            .snippet, .extensionCommand:
             true
         }
     }
@@ -46,7 +46,10 @@ enum DeepLinkConsentPolicy {
         switch id {
         case .fixGrammar, .rewrite, .translate, .summarize, .pasteSequentially, .openCamera,
             .joinNextMeeting, .copyMeetingLink, .openInCalendar, .captureWindowLayout, .openInBrowser,
-            .runShellCommand, .switchToPreviousRoom, .tidyCurrentRoom, .quit:
+            .runShellCommand, .switchToPreviousRoom, .tidyCurrentRoom, .quit, .focusTime,
+            .base64Decode, .base64Encode, .convertCase, .convertColor, .formatJSON, .generateLoremIpsum,
+            .generateUUID, .hashMD5, .hashSHA256, .hexDecode, .hexEncode, .minifyJSON,
+            .timestampToDate, .urlDecode, .urlEncode:
             true
         case .quickAI, .aiChat, .calculatorHistory, .clipboardHistory, .searchEmoji, .searchFiles,
             .searchMenuItems, .switchWindows, .switchWindowsBackwards, .createCustomCommand,

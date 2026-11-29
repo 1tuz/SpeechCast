@@ -908,6 +908,7 @@ run EphemeralSnippetTests  Tinycast/Features/Snippets/Model/EphemeralSnippet.swi
 
 run WorkflowTests  Tinycast/Features/Workflows/Model/Workflow.swift \
                    Tinycast/Features/Launcher/Model/CommandID.swift \
+                   Tinycast/DesignSystem/IconTint.swift \
                    Tinycast/Features/HotKeys/Model/HotKeyAction.swift \
                    Tinycast/Features/QuickActions/Model/QuickAction.swift \
                    Tinycast/Features/QuickActions/Model/BuiltInQuickAction.swift \

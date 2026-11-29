@@ -86,6 +86,14 @@ enum SettingsBackupCoverage {
 
     /// Keys kept out of a backup on purpose, each with the reason it has to stay out.
     static let deliberatelyExcluded: [String: String] = [
+        AppSettingsKey.dictationEnabled.rawValue:
+            "Doubles as consent to listen on the microphone and type into other apps; a flag that "
+            + "grants a capability is never carried by a backup.",
+        AppSettingsKey.dictationAutoLearnEnabled.rawValue:
+            "Arms an Accessibility monitor over what the person types after a dictation; a flag that "
+            + "grants a capability is never carried by a backup.",
+        AppSettingsKey.dictationModel.rawValue:
+            "Names a Speech Runtime model installed on this Mac; another Mac may not have it.",
         AppSettingsKey.clipboardTextSearchEnabled.rawValue:
             "Background OCR is an opt-in processing choice on this Mac; a backup must not enable it.",
         AppSettingsKey.snippetsEnabled.rawValue:
