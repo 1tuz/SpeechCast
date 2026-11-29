@@ -21,7 +21,6 @@ struct NotesEditorTests {
         testRenderingKeepsSourceAndUndo()
         testHiddenMarkersAndReveal()
         testClickAtMarkdownPrefix()
-        probeVariants()
         testClickInsideInlineDelimiter()
         testHiddenBulletCaret()
         testRestyleFollowsEdits()
@@ -453,10 +452,7 @@ struct NotesEditorTests {
                 check("the Markdown line is laid out before the click", false)
                 continue
             }
-            probeClick(
-                "prefix \(item.prefix.debugDescription) render=\(item.rendersMarkdown) reveal=\(item.revealed)",
-                CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window,
-                marker: NSRange(location: lineStart, length: item.prefix.utf16.count))
+            click(CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window)
 
             let expectedOffset = lineStart + (item.hidden ? item.prefix.utf16.count : 0)
             let description =
@@ -487,9 +483,7 @@ struct NotesEditorTests {
         for (hit, edge) in [(bold.location - 1, bold.location), (NSMaxRange(bold) + 1, NSMaxRange(bold))] {
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             let point = CGPoint(x: bounds.minX + line.locationForCharacter(at: hit).x, y: bounds.midY)
-            probeClick(
-                "inline hit=\(hit)", point, in: textView, window: editor.window,
-                marker: NSRange(location: lineStart + bold.location - 2, length: 2))
+            click(point, in: textView, window: editor.window)
             check(
                 "a click inside an inline delimiter moves next to the formatted text",
                 textView.selectedRange() == NSRange(location: lineStart + edge, length: 0))
@@ -539,149 +533,27 @@ struct NotesEditorTests {
         return (line, bounds)
     }
 
-    /// One click with the editor's selection policy taken off, then the real one.
-    private static func probeClick(
-        _ label: String, _ point: CGPoint, in textView: NSTextView, window: NSWindow,
-        marker: NSRange
-    ) {
-        guard let layout = textView.textLayoutManager, let content = textView.textContentStorage else { return }
-        let container = CGPoint(
-            x: point.x - textView.textContainerOrigin.x, y: point.y - textView.textContainerOrigin.y)
-        var segments: [CGRect] = []
-        if let start = content.location(content.documentRange.location, offsetBy: marker.location),
-            let end = content.location(start, offsetBy: marker.length)
-            , let range = NSTextRange(location: start, end: end)
-        {
-            layout.enumerateTextSegments(in: range, type: .standard, options: []) { _, frame, _, _ in
-                segments.append(frame)
-                return true
-            }
-        }
-        let fragment = layout.textLayoutFragment(for: container)
-        let delegate = textView.delegate
-        textView.delegate = nil
-        textView.setSelectedRange(NSRange(location: 0, length: 0))
-        click(point, in: textView, window: window)
-        let raw = textView.selectedRange()
-        textView.delegate = delegate
-        click(point, in: textView, window: window)
-        let font = textView.textStorage?.attribute(.font, at: marker.location, effectiveRange: nil)
-        print(
-            "PROBE \(label): click=\(point) container=\(container) raw=\(raw) selected=\(textView.selectedRange()) "
-                + "marker=\(marker) segments=\(segments) fragment=\(String(describing: fragment?.rangeInElement)) "
-                + "font=\(String(describing: font)) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
-    }
-
-    private static func parkPointer(at windowPoint: CGPoint, in window: NSWindow) {
-        let point = window.convertPoint(toScreen: windowPoint)
-        guard
-            let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) })
-                ?? NSScreen.main,
-            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
-                as? CGDirectDisplayID
-        else { return }
-        let bounds = CGDisplayBounds(number)
-        let cg = CGPoint(
-            x: bounds.minX + (point.x - screen.frame.minX),
-            y: bounds.maxY - (point.y - screen.frame.minY))
-        CGWarpMouseCursorPosition(cg)
-        CGAssociateMouseAndMouseCursorPosition(1)
-    }
-
-    /// The same click, made several ways, each on a fresh editor with the selection policy off.
-    private static func probeVariants() {
-        let intro = "Intro\n"
-        let source = intro + "- this"
-        let lineStart = intro.utf16.count
-        func fresh() -> (textView: NSTextView, window: NSWindow, point: CGPoint)? {
-            let input = NoteEditorInput(id: NoteID(rawValue: "Variants.md"), source: source, epoch: 0)
-            let editor = makeEditor(input: input, rendersMarkdown: true)
-            editor.textView.delegate = nil
-            guard let line = firstLine(at: lineStart, in: editor.textView)?.bounds else { return nil }
-            return (editor.textView, editor.window, CGPoint(x: line.minX - 1, y: line.midY))
-        }
-        func events(_ location: CGPoint, _ window: NSWindow, stamp: TimeInterval) -> [NSEvent] {
-            [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap {
-                NSEvent.mouseEvent(
-                    with: $0, location: location, modifierFlags: [], timestamp: stamp,
-                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                    pressure: $0 == .leftMouseDown ? 1 : 0)
-            }
-        }
-        final class Box: @unchecked Sendable { let event: NSEvent; init(_ e: NSEvent) { event = e } }
-        var lines: [String] = []
-        if let (textView, window, point) = fresh() {
-            lines.append("frame=\(textView.frame) bounds=\(textView.bounds) flipped=\(textView.isFlipped) visible=\(window.isVisible) clip=\((textView.enclosingScrollView?.contentView.bounds)!)")
-        }
-        // V0: what the harness does today.
-        if let (textView, window, point) = fresh() {
-            let e = events(textView.convert(point, to: nil), window, stamp: ProcessInfo.processInfo.systemUptime)
-            NSApp.postEvent(e[1], atStart: true)
-            textView.mouseDown(with: e[0])
-            lines.append("V0 pre-posted=\(textView.selectedRange())")
-        }
-        // V1: the mouse-up arrives while the drag loop is already running.
-        if let (textView, window, point) = fresh() {
-            let location = textView.convert(point, to: nil)
-            let box = Box(events(location, window, stamp: ProcessInfo.processInfo.systemUptime)[1])
-            let timer = Timer(timeInterval: 0.05, repeats: false) { _ in
-                MainActor.assumeIsolated { NSApp.postEvent(box.event, atStart: false) }
-            }
-            RunLoop.main.add(timer, forMode: .common)
-            textView.mouseDown(with: events(location, window, stamp: ProcessInfo.processInfo.systemUptime)[0])
-            lines.append("V1 timer-posted=\(textView.selectedRange())")
-        }
-        // V2: the mouse-up stamped later than the mouse-down.
-        if let (textView, window, point) = fresh() {
-            let location = textView.convert(point, to: nil)
-            let down = events(location, window, stamp: ProcessInfo.processInfo.systemUptime)[0]
-            let up = events(location, window, stamp: down.timestamp + 0.05)[1]
-            NSApp.postEvent(up, atStart: true)
-            textView.mouseDown(with: down)
-            lines.append("V2 later-stamp=\(textView.selectedRange())")
-        }
-        // V3: a text view tall enough to hold the click.
-        if let (textView, window, _) = fresh() {
-            textView.setFrameSize(NSSize(width: 320, height: 180))
-            if let line = firstLine(at: lineStart, in: textView)?.bounds {
-                let location = textView.convert(CGPoint(x: line.minX - 1, y: line.midY), to: nil)
-                let e = events(location, window, stamp: ProcessInfo.processInfo.systemUptime)
-                NSApp.postEvent(e[1], atStart: true)
-                textView.mouseDown(with: e[0])
-                lines.append("V3 tall-view frame=\(textView.frame)=\(textView.selectedRange())")
-            } else {
-                lines.append("V3 not laid out")
-            }
-        }
-        // V4: a second click on the same editor, right after the first.
-        if let (textView, window, point) = fresh() {
-            let location = textView.convert(point, to: nil)
-            for n in 0...2 {
-                let e = events(location, window, stamp: ProcessInfo.processInfo.systemUptime)
-                NSApp.postEvent(e[1], atStart: true)
-                textView.mouseDown(with: e[0])
-                lines.append("V4 click\(n)=\(textView.selectedRange())")
-            }
-        }
-        print("PROBEV \(ProcessInfo.processInfo.operatingSystemVersionString)")
-        for line in lines { print("PROBEV \(line)") }
-    }
-
     private static func click(_ point: CGPoint, in textView: NSTextView, window: NSWindow) {
         let location = textView.convert(point, to: nil)
-        print("POINTER before=\(NSEvent.mouseLocation) target=\(window.convertPoint(toScreen: location))")
-        parkPointer(at: location, in: window)
-        print("POINTER after=\(NSEvent.mouseLocation)")
-        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap {
-            NSEvent.mouseEvent(
-                with: $0, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime,
+        let stamp = ProcessInfo.processInfo.systemUptime
+        guard
+            let down = NSEvent.mouseEvent(
+                with: .leftMouseDown, location: location, modifierFlags: [], timestamp: stamp,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                pressure: $0 == .leftMouseDown ? 1 : 0)
+                pressure: 1),
+            let up = NSEvent.mouseEvent(
+                with: .leftMouseUp, location: location, modifierFlags: [], timestamp: stamp,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+                pressure: 0)
+        else { return check("the test creates a click", false) }
+        final class Box: @unchecked Sendable { let event: NSEvent; init(_ e: NSEvent) { event = e } }
+        let box = Box(up)
+        let timer = Timer(timeInterval: 0.02, repeats: false) { _ in
+            MainActor.assumeIsolated { NSApp.postEvent(box.event, atStart: true) }
         }
-        guard events.count == 2 else { return check("the test creates a click", false) }
-        NSApp.postEvent(events[1], atStart: true)
-        textView.mouseDown(with: events[0])
+        RunLoop.main.add(timer, forMode: .common)
+        textView.mouseDown(with: down)
+        print("CLICK \(point) -> \(textView.selectedRange())")
     }
 
     private static func testRestyleFollowsEdits() {
