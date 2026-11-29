@@ -1,6 +1,7 @@
 name: Tests
 
-# The harness suite is CI's to run: never the whole of it on a developer machine.
+# The PR gate. The harness suite, the build and the checks are CI's to run: never the whole of
+# them on a developer machine. Upstream syncs are gated separately, nightly, by fork-sync.yml.
 on:
   push:
     branches: [main]
@@ -16,6 +17,37 @@ permissions:
   contents: read
 
 jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Select Xcode 26
+        run: |
+          XCODE_PATH="$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n1)"
+          [ -n "$XCODE_PATH" ] || { ls /Applications | grep -i xcode; exit 1; }
+          echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
+
+      # The harnesses compile most sources, but only the app target links everything together.
+      - name: Build the app (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build \
+            > "$RUNNER_TEMP/build.log" 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -E "error:" "$RUNNER_TEMP/build.log" | sort | uniq -c | head -80
+            tail -30 "$RUNNER_TEMP/build.log"
+            exit "$status"
+          fi
+          echo "warnings: $(grep -c 'warning:' "$RUNNER_TEMP/build.log" || true)"
+
+      - name: Lint, localizations, settings search, migrations
+        run: ./Scripts/lint.sh
+
   harnesses:
     runs-on: macos-26
     timeout-minutes: 60
@@ -30,3 +62,9 @@ jobs:
 
       - name: Run the harnesses
         run: ./Scripts/run-tests.sh
+
+      # The fork's own checks that extract a policy instead of compiling AppKit.
+      - name: Shared window managers and extension install transaction
+        run: |
+          ./Scripts/test-shared-window-managers.sh
+          ./Scripts/test-extension-install-transaction.sh
