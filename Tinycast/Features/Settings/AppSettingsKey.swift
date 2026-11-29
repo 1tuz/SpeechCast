@@ -126,8 +126,5 @@ enum AppSettingsKey: String, CaseIterable {
     case quickActionLanguage = "quickActionLanguage"
     case supportReminders = "supportReminders"
     case settingsFileEnabled = "settingsFileEnabled"
-    case iCloudSyncEnabled = "iCloudSyncEnabled"
-    case iCloudSyncDisabledCategories = "iCloudSyncDisabledCategories"
-    case iCloudSyncOptedInCategories = "iCloudSyncOptedInCategories"
     case allowedDeepLinks = "allowedDeepLinks"
 }

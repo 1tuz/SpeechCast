@@ -113,7 +113,6 @@ run() {
 }
 
 L=Tinycast/Features/Launcher/Model
-# What a sync source needs from iCloud Sync, for harnesses compiling a whole Service folder.
 run slow -O FuzzTests      $L/SearchRelevance.swift $L/ScriptRomanization.swift \
                            $L/LauncherMatch.swift $L/EntryNaming.swift $L/LauncherOrder.swift \
                            $L/LauncherRankingStore.swift $L/LauncherSuggestions.swift

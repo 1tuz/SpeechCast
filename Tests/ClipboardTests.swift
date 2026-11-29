@@ -39,7 +39,6 @@ struct ClipboardTests {
         fileEntriesAreFoundByNameAndFolder()
         fileKindClassification()
         importedFilesArriveOncePerPath()
-        await syncedEntriesLandByTime()
         unreadableDatabaseIsRebuilt()
         defaultActionChords()
         plainTextSkipsTheFile()
@@ -678,32 +677,7 @@ struct ClipboardTests {
         }
     }
 
-    /// Another Mac's entries sit among this Mac's by when they were copied, on disk too.
-    static func syncedEntriesLandByTime() async {
-        let dir = scratchDirectory()
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let store = ClipboardStore(directory: dir)
-        let now = Date()
-        store.importEntries([entry("old", at: now - 300), entry("new", at: now - 100)])
-        await store.applySynced(
-            [entry("middle", at: now - 200), entry("newest", at: now)], images: [:], removing: [])
-        expect(texts(store) == ["newest", "new", "middle", "old"], "arrivals interleave by time")
-
-        let reopened = ClipboardStore(directory: dir)
-        reopened.load()
-        expect(texts(reopened) == ["newest", "new", "middle", "old"], "and rowid order agrees")
-        reopened.addText("copied", sourceBundleID: nil)
-        expect(texts(reopened).first == "copied", "a later copy still leads")
-
-        let stamp = Date()
-        let middle = item(reopened, "middle")
-        await reopened.applySynced(
-            [middle.with(pinnedAt: stamp)], images: [:], removing: [item(reopened, "old").id])
-        expect(reopened.items.count == 4, "an update reuses its row and a removal takes one")
-        expect(item(reopened, "middle").isPinned, "the update pins the row it names")
-    }
-
-    /// A file it can't read is replaced, and flagged so iCloud Sync merges rather than deletes.
+    /// A file it can't read is replaced, and flagged so the replacement is reported.
     static func unreadableDatabaseIsRebuilt() {
         let dir = scratchDirectory()
         defer { try? FileManager.default.removeItem(at: dir) }

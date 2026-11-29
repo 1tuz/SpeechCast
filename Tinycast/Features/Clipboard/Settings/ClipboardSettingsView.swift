@@ -75,11 +75,7 @@ struct ClipboardSettingsView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            if core.cloudSyncCoordinator.syncsClipboard {
-                Text("This also clears your other Macs and can't be undone.")
-            } else {
-                Text("This can't be undone.")
-            }
+            Text("This can't be undone.")
         }
     }
 }

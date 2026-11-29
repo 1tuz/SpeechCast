@@ -221,7 +221,6 @@ final class AppCore {
     var editedText: String? = "final selected"
     var onEdit: (() -> Void)?
     var messages: [String] = []
-    let cloudSyncCoordinator = CloudSyncCoordinator()
     func editClipboardText(_ text: String) async -> String? { onEdit?(); return editedText }
     func showMessage(_ text: String, tone: DialogTone = .neutral) { messages.append(text) }
     func showProgress(_ text: String) {}
@@ -233,9 +232,6 @@ final class AppCore {
 }
 
 @MainActor
-final class CloudSyncCoordinator {
-    var syncsClipboard = false
-}
 
 enum DialogTone { case neutral, danger }
 enum CommandID { case clipboardHistory, pasteSequentially }

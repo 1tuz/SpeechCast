@@ -10,30 +10,6 @@ struct MainAppStatus: Codable, Equatable, Sendable {
         var diagnostics: HyperKeyDiagnostics?
     }
 
-    struct CloudSync: Codable, Equatable, Sendable {
-        var status: CloudSyncStatus = .off
-        var stopReason: CloudSyncStopReason?
-        var counts: [SyncCategory: CloudSyncCoordinator.Counts] = [:]
-        var thisMac = ""
-        var otherDevices: [SyncDevice] = []
-    }
-
-    struct DictationModels: Codable, Equatable, Sendable {
-        var installed: Set<DictationModel> = []
-        var downloading: DictationModel?
-        var received: Int64?
-        var total: Int64?
-        var removing: DictationModel?
-        var transcribing = false
-
-        var downloadProgress: (received: Int64, total: Int64)? {
-            guard let received, let total else { return nil }
-            return (received, total)
-        }
-
-        func isInstalled(_ model: DictationModel) -> Bool { installed.contains(model) }
-    }
-
     struct Extensions: Codable, Equatable, Sendable {
         /// Moves with the main app's installed set, so Settings reads the disk again.
         var catalogRevision = 0
@@ -59,8 +35,6 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var modifierTapsNeedAccessibility = false
     var snippetsNeedAccessibility = false
     var fileIndex: FileIndexer.Status = .off
-    var cloudSync = CloudSync()
-    var dictationModels = DictationModels()
     var mcpStatuses: [UUID: MCPServerStatus] = [:]
     var mcpAuthentication: [UUID: MCPOAuthManager.Status] = [:]
     var updates = Updates()
