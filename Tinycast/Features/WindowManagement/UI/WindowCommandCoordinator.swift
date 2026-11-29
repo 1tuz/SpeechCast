@@ -459,6 +459,8 @@ final class WindowCommandCoordinator {
     private func placeWindow(_ id: WindowCommand.ID, target: WindowTarget?, voiceFeedback: Bool) {
         let outcome = windowMover.perform(
             id, target: target, gap: CGFloat(settings.windowGap), cycle: settings.windowCycle,
+            wrapsDisplays: settings.windowWrapsDisplays,
+            keepsProportions: settings.windowKeepsProportions,
             requireReadback: voiceFeedback)
         guard voiceFeedback else { return }
         switch outcome {
@@ -540,7 +542,12 @@ final class WindowCommandCoordinator {
     /// Custom frames still work for floating windows; a managed tile is not resized behind
     /// the selected manager's back, since that would fight its layout on every refresh.
     func runCustomWindowSize(id: UUID) {
-        guard settings.windowManagementEnabled, let size = customSizes.size(id: id) else { return }
+        guard let size = customSizes.size(id: id) else { return }
+        runWindowSize(size)
+    }
+
+    func runWindowSize(_ size: CustomWindowSize) {
+        guard settings.windowManagementEnabled else { return }
         switch SharedWindowManagerBridge.resolve() {
         case .native:
             windowMover.perform(size, target: handOffTarget(), gap: CGFloat(settings.windowGap))

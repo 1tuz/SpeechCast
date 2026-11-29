@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct AISettingsView: View {
@@ -41,7 +42,10 @@ struct AISettingsView: View {
                 chatSection
                 speechVoiceSection
                 aiTriggerSection
+                usageSection
+                conversationsSection
                 systemPromptSection
+                ChatPresetsSection()
                 MCPSettingsSection()
             }
             .settingsEnabled(appSettings.aiEnabled)
@@ -134,9 +138,17 @@ struct AISettingsView: View {
     private var defaultModelSection: some View {
         Section {
             // A Mac with nothing configured is the one that needs telling its free route is off.
-            if let reason = appleIntelligenceReason {
-                Label(reason, systemImage: "apple.intelligence")
-                    .foregroundStyle(.secondary)
+            if let status = appleIntelligenceStatus, let reason = status.message {
+                LabeledContent {
+                    if status.isSupported {
+                        Button("Open System Settings…") {
+                            NSWorkspace.shared.open(AppleIntelligence.settingsURL)
+                        }
+                    }
+                } label: {
+                    Label(reason, systemImage: "apple.intelligence")
+                        .foregroundStyle(.secondary)
+                }
             }
             AIModelSelectionRows(
                 selection: settings.defaultModel,
@@ -166,8 +178,8 @@ struct AISettingsView: View {
             : String(localized: "Only the selected provider is contacted.")
     }
 
-    private var appleIntelligenceReason: String? {
-        settings.isAppleIntelligenceAvailable() ? nil : AppleIntelligenceProvider.status().message
+    private var appleIntelligenceStatus: AppleIntelligenceStatus? {
+        settings.isAppleIntelligenceAvailable() ? nil : AppleIntelligenceProvider.status()
     }
 
     private var providerSummary: String {
@@ -200,6 +212,10 @@ struct AISettingsView: View {
                 SettingsRowTitle(.aiChat, "Suggested replies")
                 Text("Next steps the model offers as buttons after a reply.")
             }
+            Toggle(isOn: $settings.expandsReasoning) {
+                SettingsRowTitle(.aiChat, "Expand thinking")
+                Text("Thinking blocks start expanded instead of collapsed.")
+            }
             Picker(selection: $settings.toolRounds) {
                 ForEach(AIToolRounds.allCases) { Text($0.title).tag($0) }
             } label: {
@@ -212,6 +228,23 @@ struct AISettingsView: View {
             }
         } header: {
             SettingsSectionHeader(.aiChat)
+        }
+    }
+
+    private var usageSection: some View {
+        @Bindable var settings = settings
+        return Section {
+            Toggle(isOn: $settings.usageMenuBarEnabled) {
+                SettingsRowTitle(.aiUsage, "Show usage in menu bar")
+                Text("Claude and Codex plan limits, read from the commands signed in on this Mac.")
+            }
+            Toggle(isOn: $settings.usageAlertsEnabled) {
+                SettingsRowTitle(.aiUsage, "Usage alerts")
+                Text("A notice when a limit reaches 80 or 95 percent, and when a nearly spent one resets.")
+            }
+            .settingsEnabled(settings.usageMenuBarEnabled)
+        } header: {
+            SettingsSectionHeader(.aiUsage)
         }
     }
 

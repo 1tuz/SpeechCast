@@ -10,19 +10,19 @@ another app.
   `~/Library/Application Support/<bundle-id>/Snippets/` unless the user chooses a folder;
   `StoredSnippet.ID` is the standardized source path, and an external rename is a delete plus a create.
 - **The feature ships off, and its enable switch doubles as keyword-expansion consent.**
-  `snippetsEnabled` is excluded from settings backups, and Accessibility — the only permission it needs,
-  since the listen-only tap needs nothing more — may be requested **only** from that explicit Settings
+  `snippetsEnabled` is excluded from settings backups, and Accessibility (the only permission it needs,
+  since the listen-only tap needs nothing more) may be requested **only** from that explicit Settings
   gesture, never from startup, callbacks, watchers or health checks.
-- **All of `Model/` and `Service/` compiles into `snippets-test`** (it globs both), so the model, Markdown
+- **All of `Model/` and `Service/` compiles into `SnippetsTests`** (it globs both), so the model, Markdown
   serializer, template engine, repository and keyword policies stay Foundation-only, and the AppKit files
   there keep their dependencies to what the harness can stub.
 - **Expansion goes where the caret is, which is not the frontmost application.** Our panels are
   non-activating, so a key window of ours receives the keystrokes while `frontmostApplication` still
   names the app behind it. `InjectionTarget.current()` resolves the destination from
   `NSApp.keyWindow` first, and only falls back to the frontmost app when no window of ours holds key.
-  A key window of ours that is *not* an `InjectableTextView` — the palette's own search field, a
-  Settings form — resolves to no target at all, so a keyword typed there expands nowhere.
-- The on-disk Markdown format is user-authored and user-editable — an interchange format, not an internal
+  A key window of ours that is _not_ an `InjectableTextView` (the palette's own search field, a
+  Settings form) resolves to no target at all, so a keyword typed there expands nowhere.
+- The on-disk Markdown format is user-authored and user-editable: an interchange format, not an internal
   one.
 
 ## Storage and identity
@@ -44,7 +44,7 @@ root and bundle identifier are injectable in the standalone harness so tests can
 library.
 
 A stored snippet's identity is the standardized path of its Markdown file. Changing `name` or other
-frontmatter keeps the same identity. Renaming a file outside Tinycast appears as deletion of the old
+frontmatter keeps the same identity. Renaming a file outside SpeechCast appears as deletion of the old
 record plus creation of a new one. Saving always updates the existing path; creating snippets with
 the same name uses distinct filename suffixes.
 
@@ -56,24 +56,24 @@ The store runs only while the feature is enabled: launch starts it for an enable
 user who never enables snippets pays for no load, no directory watcher and no event tap.
 
 **Settings → Snippets** carries the feature switch and its launcher-visibility companion. The switch
-is the whole feature, keyword expansion included — there is no separate expansion toggle — so
+is the whole feature, keyword expansion included (there is no separate expansion toggle), so
 enabling it doubles as keyword-expansion consent: it confirms with an explanation first, then
-requests Accessibility, and it ships off. Switching it off is a full teardown — the keyword listener,
-the store and its watchers stop, and the launcher section disappears — while the files and the toggle
+requests Accessibility, and it ships off. Switching it off is a full teardown (the keyword listener,
+the store and its watchers stop, and the launcher section disappears) while the files and the toggle
 states survive for re-enabling. "Show in launcher" takes the section and the two Snippet commands out
 of the launcher together; keyword expansion and the browser's shortcut keep working.
 `snippetsShowInLauncher` travels in settings backups; `snippetsEnabled` deliberately does not, so an
-import can never enable keystroke listening — which is why either importer's summary says the switch is
+import can never enable keystroke listening, which is why either importer's summary says the switch is
 still off when snippets land, so a dormant keyword doesn't read as a broken one. `AppCore`'s settings
 sinks re-project on every change.
 
 ## Importing from Raycast
 
 The encrypted `.rayconfig` flow in **Settings → Backup** can import Raycast's built-in snippets as
-an independently selectable category. Tinycast reads `title`, `text` and the optional `keyword` from
+an independently selectable category. SpeechCast reads `title`, `text` and the optional `keyword` from
 the export's `snippets.snippets` collection. Invalid entries are skipped; valid entries are added in
 source order without overwriting the existing library. Duplicate names receive the same filename
-suffixes as snippets created in Tinycast, and duplicate keywords are preserved.
+suffixes as snippets created in SpeechCast, and duplicate keywords are preserved.
 
 Imported snippets are enabled and launcher-visible, with their confirmation off. Importing
 never enables automatic keyword expansion. A failure writing the snippet files is reported in the
@@ -98,12 +98,13 @@ Template body
 ```
 
 `name` is optional when reading and defaults from the filename, and `keyword` is optional. `enabled`
-defaults to `true`; `show_confirmation` defaults to `false`.
+defaults to `true`; `show_confirmation` defaults to `false`. `pinned` defaults to `false` and is
+written, last, only when `true`, so an unpinned snippet serializes exactly as before.
 
 String values must use double quotes. The codec escapes and decodes `\\`, `\"`, `\n`, `\r`, and
 `\t`; unsupported escapes, unquoted strings, duplicate or unknown keys, non-exact delimiters, and
 booleans other than lowercase `true` or `false` are rejected. Keys are matched case-insensitively;
-there are no aliases, so a key Tinycast does not know names itself in the error.
+there are no aliases, so a key SpeechCast does not know names itself in the error.
 
 Everything after the closing delimiter's line terminator is the body. Leading and trailing blank
 lines, CR/LF choices, Unicode, and later lines containing `---` are preserved exactly when parsing.
@@ -117,30 +118,30 @@ history, selected text, clock, calendar, locale, time zone, and a UUID source. E
 needs is injected, so the whole placeholder surface is covered by the standalone harness. If arguments
 require a prompt, the same context is reused afterward, so nothing can drift while the prompt is open.
 
-The token set follows [Raycast's dynamic placeholders](https://manual.raycast.com/dynamic-placeholders)
-so a migrated snippet keeps working.
+The token set covers what an imported snippet uses, so it keeps working.
 
-| Token                                      | Result                                                                                                                                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `{clipboard}`                              | Captured plain-text clipboard value                                                                                                                                                                                |
-| `{clipboard offset=1}`                     | Nth most recent clipboard text; `offset=1` is the one before the current                                                                                                                                           |
-| `{selection}` · `{selectedText}`           | Captured selected text from the target app, when Accessibility can read it. `{selectedText}` is Raycast's spelling, accepted on the way in; `{selection}` is the canonical one and the only one **Insert…** writes |
-| `{date}` · `{time}` · `{datetime}`         | Captured date / time / both, in the context locale                                                                                                                                                                 |
-| `{day}`                                    | Weekday name                                                                                                                                                                                                       |
-| `{uuid}`                                   | A fresh UUID per token                                                                                                                                                                                             |
-| `{date format="yyyy-MM-dd"}`               | Any `DateFormatter` format                                                                                                                                                                                         |
-| `{date locale="fr-FR"}`                    | Renders in another locale; cannot be combined with `format`                                                                                                                                                        |
-| `{time offset="+3h +30m"}`                 | Signed offsets, space-separated: `m` minutes, `h` hours, `d` days, `M` months, `y` years                                                                                                                           |
-| `{argument}` · `{query}`                   | An argument named `Argument`. `{query}` is Raycast's spelling, accepted on the way in; `{argument}` is the canonical one and the only one **Insert…** writes                                                         |
-| `{argument name="Recipient"}`              | A named argument requested before expansion                                                                                                                                                                        |
-| `{argument default="Hi"}`                  | Optional argument — the default expands without prompting                                                                                                                                                          |
-| `{argument options="a, b, c"}`             | The prompt offers a picker instead of a text field                                                                                                                                                                 |
-| `{snippet:Name}` · `{snippet name="Name"}` | Another snippet resolved by name, then keyword                                                                                                                                                                     |
-| `{cursor}`                                 | Final insertion point                                                                                                                                                                                              |
+| Token                                      | Result                                                                                                                                                                                                                        |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `{clipboard}`                              | Captured plain-text clipboard value                                                                                                                                                                                           |
+| `{clipboard offset=1}`                     | Nth most recent clipboard text; `offset=1` is the one before the current                                                                                                                                                      |
+| `{selection}` · `{selectedText}`           | Captured selected text from the target app, when Accessibility can read it. `{selectedText}` is an alias accepted on the way in; `{selection}` is the canonical one and the only one **Insert Placeholder** writes            |
+| `{date}` · `{time}` · `{datetime}`         | Captured date / time / both, in the context locale                                                                                                                                                                            |
+| `{day}`                                    | Weekday name                                                                                                                                                                                                                  |
+| `{uuid}`                                   | A fresh UUID per token                                                                                                                                                                                                        |
+| `{date format="yyyy-MM-dd"}`               | Any `DateFormatter` format                                                                                                                                                                                                    |
+| `{date locale="fr-FR"}`                    | Renders in another locale; cannot be combined with `format`                                                                                                                                                                   |
+| `{time offset="+3h +30m"}`                 | Signed offsets, space-separated: `m` minutes, `h` hours, `d` days, `M` months, `y` years                                                                                                                                      |
+| `{argument}` · `{query}`                   | An argument named `Argument`. `{query}` is an alias accepted on the way in; `{argument}` is the canonical one and the only one **Insert Placeholder** writes                                                                  |
+| `{argument name="Recipient"}`              | A named argument requested before expansion                                                                                                                                                                                   |
+| `{argument default="Hi"}`                  | Optional argument: the default expands without prompting                                                                                                                                                                      |
+| `{argument options="a, b, c"}`             | The prompt offers a list instead of a text field, starting on its first option                                                                                                                                                |
+| `{snippet:Name}` · `{snippet name="Name"}` | Another snippet resolved by name, then keyword                                                                                                                                                                                |
+| `{cursor}`                                 | Final insertion point                                                                                                                                                                                                         |
 
-The editor's **Insert…** menu lists every token above; parameters and modifiers are typed by hand. A
+The editor's **Insert Placeholder** menu lists every token above; parameters and modifiers are typed by hand. A
 parameter value needs quotes only to carry a `|`: an unquoted one runs to the next `key=`, so
-`{date format=MMMM d, yyyy}` keeps its spaces the way Raycast writes it.
+`{date format=MMMM d, yyyy}` keeps its spaces. Curly quotes (`“…”`) delimit
+a value exactly as straight ones do, since a text editor's smart-quote substitution writes them.
 
 Any value-producing token accepts a modifier pipeline, applied left to right:
 `{clipboard | trim | uppercase}`. The modifiers are `uppercase`, `lowercase`, `trim`,
@@ -150,17 +151,19 @@ automatic formatting the _result_ asks for. A snippet asks for none, so `raw` is
 quicklink expanding into a URL percent-encodes every value, and `raw` is how a template opts one out.
 `{cursor}` and snippet references are structural, so they take no modifiers.
 
-A token Tinycast cannot parse — an unknown name, an unknown modifier, a duplicated or unsupported
-parameter, an unterminated quote — is left in the text exactly as written rather than silently
+A token SpeechCast cannot parse (an unknown name, an unknown modifier, a duplicated or unsupported
+parameter, an unterminated quote) is left in the text exactly as written rather than silently
 dropped. `{browser-tab}` and `{calculator}` are not supported: the first needs a browser extension,
 and the second has no defined input inside a snippet.
 
 Arguments are unique and requested in first-appearance order, including arguments inside referenced
-snippets. Inserted clipboard, selection, and argument values are literal: token-shaped text inside a
-value is not expanded again.
+snippets. The prompt is a dialog driven from the keyboard: ⇥/⇧⇥ walk its fields, ↑/↓ move an
+options list's choice, ↵ expands and Esc cancels; double-clicking an option picks it and expands.
+Inserted clipboard, selection, and argument values are literal: token-shaped text inside a value is
+not expanded again.
 
-`{selection}` is read through Accessibility. When that reads nothing, a snippet you insert yourself —
-from the launcher, Search Snippets or its shortcut — falls back to a ⌘C, as described in
+`{selection}` is read through Accessibility. When that reads nothing, a snippet you insert yourself
+(from the launcher, Search Snippets or its shortcut) falls back to a ⌘C, as described in
 [quick-actions.md](quick-actions.md#reading-the-selection). Keyword expansion never sends one: a typed
 keyword leaves nothing selected.
 
@@ -189,7 +192,7 @@ it is missing. The flag is intentionally excluded from settings backups, so impo
 enable keystroke listening.
 
 **Accessibility is the only permission snippets need.** The keyword listener installs a listen-only
-`CGEventTap`, which the Accessibility grant already authorizes — the same grant `HyperKeyTap` uses for
+`CGEventTap`, which the Accessibility grant already authorizes, the same grant `HyperKeyTap` uses for
 its _modifying_ tap, and the same one clipboard pasting needs. Input Monitoring is deliberately not
 used: `CGPreflightListenEventAccess()` reports success whenever Accessibility is granted, so a second
 permission would show as permanently granted while never appearing in System Settings, which cannot be
@@ -197,16 +200,16 @@ managed or revoked. It is managed where it always was, in **Settings → Permiss
 
 Runtime status is explicit:
 
-- **Off** — the feature is disabled and no keyword tap is retained.
-- **Needs Accessibility** — the feature is enabled, but the grant, an active session, or a live event tap is missing.
-- **Active** — both grants are present and the listen-only event tap is running.
+- **Off**: the feature is disabled and no keyword tap is retained.
+- **Needs Accessibility**: the feature is enabled, but the grant, an active session, or a live event tap is missing.
+- **Active**: both grants are present and the listen-only event tap is running.
 
 The listener never prompts from startup, a callback, or its health check. It preflights grants,
 installs or repairs the tap when they become available, and tears it down after revocation, logout, or
 disabling the setting. `stop()` is authoritative and clears the buffer. The buffer also resets on app
 or session changes, Secure Event Input, navigation and modifier shortcuts, and 15 seconds of
 inactivity. It is capped at 256 characters. Keywords are matched case-insensitively by longest suffix;
-duplicates resolve by file identity. Tinycast-tagged synthetic events are ignored.
+duplicates resolve by file identity. SpeechCast-tagged synthetic events are ignored.
 
 A match is delivered on a later main-actor turn, never inside the tap callback, so the triggering
 keystroke reaches the target before the argument dialog can take focus. The target is still
@@ -224,31 +227,40 @@ global shortcut recorded in **Settings → Snippets**. Like Search Quicklinks it
 cycle and exits with Escape or a bare backspace, and like the clipboard it splits into a list and a
 preview.
 
-The list is every **enabled** snippet — a disabled one is absent here exactly as it is absent from the
-launcher — filtered by name *or* keyword, with **pinned** snippets leading under their own header.
-Substring matching, not the launcher's fuzzy scorer: this is
-a library being browsed rather than a query racing apps and commands for a rank. Pinning is a
-frontmatter key (`pinned: true`, written only when set), toggled from the menu or ⌘., and it
-survives edits because the editor carries the flag through.
+The list is `SnippetsStore.browserRows(matching:)`: every **enabled** snippet (a disabled one is
+absent here exactly as it is absent from the launcher), filtered by name _or_ keyword, pinned ones
+first, each block in the store's name order under a **Pinned** or **Snippets** header, as Quicklinks
+does. Substring matching, not the launcher's fuzzy scorer: this is a library being browsed rather
+than a query racing apps and commands for a rank. Launcher search ignores pins.
+
+A pin is the `pinned` frontmatter key, so it lives in the file and follows it across a folder change.
+`toggleSnippetPinned` (⌘.) is an ordinary revision-checked save; afterwards the selection follows the
+row into or out of the pinned block, as the clipboard's does.
 
 The preview shows the **raw template**, never an expansion. Expanding per selection would capture the
 clipboard, read the target's selected text and burn a `{uuid}` on every arrow key, and a snippet
 carrying `{argument}` would raise its prompt just to draw a pane. Beside it sits the name, keyword,
 shortcut, file name and character count.
 
-↵ performs the **default action** chosen in **Settings → Snippets → Default action** — Paste, the
-original behavior, or Copy to Clipboard, which expands the template and copies it unmarked so it
-enters clipboard history like any other copy. ⌘↵ performs the other one, so both are always one
-keystroke away. Paste goes through `SnippetCoordinator.expandSnippetFromPalette`,
-which reads `previousApp` before hiding the panel and then calls the same `expandSnippet` funnel a
-launcher row does — so template expansion, cursor placement, the Accessibility prompt, the
-confirmation HUD and the pasteboard lease are the ones described below, not a second copy of them.
-Copy shares that funnel up to delivery, substituting a plain copy and its own confirmation.
-The rest of the menu is **Edit Snippet** (⌘E) and **Create Snippet** (⌘N), which open the launcher
-editor, **Pin/Unpin Snippet** (⌘.), **Show in Finder** (⌘F), and **Delete Snippet** (⌃X), separated
-at the bottom in red. Deletion
-always confirms before removing the snippet file and reports a failure without losing the record.
-These shortcuts also work with the menu closed; ⌘N works even when the browser has no rows.
+↵ runs the **default action** chosen in **Settings → Snippets** (`AppSettings.snippetDefaultAction`)
+and ⌘↵ the other one, exactly as the clipboard's
+**Default action** swaps its chords; the ⌘K menu lists the two in that order with those keycaps.
+**Paste Snippet** goes through `SnippetCoordinator.expandSnippetFromPalette`, which reads
+`previousApp` before hiding the panel and then calls the same `expandSnippet` funnel a launcher row
+does, so template expansion, cursor placement, the Accessibility prompt, the confirmation HUD and the
+pasteboard lease are the ones described below, not a second copy of them.
+
+**Copy Snippet** goes through `copySnippetFromPalette`: the same template expansion and argument
+prompt, then `Paster.copyPlainText`, unmarked so the result enters clipboard history like any copy.
+It needs no Accessibility and borrows no ⌘C, so `{selection}` reads only through Accessibility and
+`{cursor}` is dropped. `show_confirmation` raises a "Copied" HUD instead of "Inserted". Keyword
+expansion, snippet hotkeys and launcher rows always paste.
+
+The rest of the menu is **Edit Snippet** (⌘E), **Create Snippet** (⌘N), which open the launcher
+editor, **Pin Snippet** / **Unpin Snippet** (⌘.), **Show in Finder** (⌘F), and **Delete Snippet**
+(⌃X), separated at the bottom in red. Deletion always confirms before removing the snippet file and
+reports a failure without losing the record. These shortcuts also work with the menu closed; ⌘N works
+even when the browser has no rows.
 
 `Create Snippet` is a launcher command as well as a menu row because the palette swallows ⌘K when a
 screen has no rows: an empty library would otherwise open a browser with nothing to do.
@@ -258,14 +270,17 @@ screen has no rows: an empty library would otherwise open a browser with nothing
 `SnippetCoordinator` owns a `SnippetEditorSession`, presented by `SnippetEditorScreen` in
 `PaletteMode.snippetEditor`. **Create Snippet**, **Edit Snippet** (⌘E) in the browser or root search,
 and the settings library's **New Snippet** and **Edit** buttons open this same editor; Settings has no
-second editor. The fields stay inside `Features/Snippets/UI/`, not in the palette shell or the extension form.
+second editor. The **Create Snippet** command alone (from the launcher, a hotkey or a link) starts
+from the text selected in the app in front, read through `AccessibilityText.selection(in:)` and never
+by sending ⌘C; the browser's ⌘N and Settings start empty. The fields stay inside `Features/Snippets/UI/`, not in the palette shell or the extension form.
 
-The template is on the left, with its own **Insert…** placeholder menu, separate from Actions.
+The template is on the left, with its own **Insert Placeholder** placeholder menu, separate from Actions.
 It uses the palette's searchable popup, keeping its existing placeholder groups.
 **Name**, **Keyword**, **Enabled** and **Show confirmation** are on the right. The draft keeps the
 loaded record and its source revision; no file is created or changed before **Save Snippet**.
 The template grows with its text; only the whole form scrolls, never an individual field or column.
-A blank name disables Save.
+A blank name disables Save. A successful save confirms with a HUD: "Snippet created", or
+"Snippet saved" for an edit.
 An IO or revision failure leaves the draft open and shows the error beside its fields.
 
 **⌘↵** saves; plain **↵** inserts a template line break. **Tab** and **Shift-Tab** walk the fields,
@@ -278,8 +293,8 @@ Each snippet can hold a global shortcut, recorded on its row in **Settings → S
 as keycaps on its launcher and browser rows. `SnippetCoordinator.expandSnippetFromHotKey` refuses
 while the feature or the snippet is off, then calls the same `expandSnippet` funnel a launcher row
 does. Its target is `InjectionTarget.current()`, or what the palette covered while the palette is
-open. A window of ours that is not an editor resolves no target — Settings, straight after recording
-the shortcut — so the press shows a HUD asking for a text field rather than doing nothing.
+open. A window of ours that is not an editor resolves no target (Settings, straight after recording
+the shortcut), so the press shows a HUD asking for a text field rather than doing nothing.
 
 **The shortcut's own modifiers are still held when delivery starts.** A keyboard event built from
 `.combinedSessionState` inherits them, so a Unicode keystroke clears its flags like every other
@@ -290,7 +305,7 @@ deleted files are in [hotkeys.md](hotkeys.md#persistence).
 
 The confirmation is per snippet and off by default: the only gate is `show_confirmation: true`, set
 from the launcher editor. Nothing about it reaches settings backups.
-The feature switch — which carries keyword-monitoring consent — is likewise excluded from backups.
+The feature switch, which carries keyword-monitoring consent, is likewise excluded from backups.
 
 `MessageHUDController` is shared rather than snippet-specific. It takes a message and a `DialogTone`
 (defaulting to `.success`), the same tone vocabulary `DialogController`'s dialogs use, so a
@@ -299,27 +314,27 @@ success/info feedback uses it too (see [launcher.md](launcher.md#system-actions)
 trailing glyph, after the message, carries the tint. Its capsule uses `Theme.frosted(in:)`, the same
 whitish-tinted glass as the rest of the app's floating controls (see [ui.md](../ui.md#liquid-glass)).
 
-After either launcher or keyword delivery is confirmed, Tinycast may show a brief non-activating,
+After either launcher or keyword delivery is confirmed, SpeechCast may show a brief non-activating,
 click-through overlay with the snippet name. The AppCore-owned controller replaces and restarts a
 visible HUD on repeated deliveries, follows the existing cursor-screen preference, and never prompts
-for permissions or activates Tinycast. Failed, cancelled, rejected, or prompt-cancelled expansions do
+for permissions or activates SpeechCast. Failed, cancelled, rejected, or prompt-cancelled expansions do
 not report completion and therefore cannot show it.
 
 ## Text delivery and pasteboard safety
 
 There are two delivery tiers, and the target picks which one runs.
 
-`InjectionTarget.ownEditor` is one of our own views — `NoteTextView` and AI Chat's
+`InjectionTarget.ownEditor` is one of our own views: `NoteTextView` and AI Chat's
 `ComposerTextView`, which opt in by adopting `InjectableTextView`. It is written in process with
 `insertText(_:replacementRange:)`:
 undoable in the editor's own `UndoManager`, and needing no Accessibility grant, no pasteboard lease,
-no app activation and no event posting. Rules 1, 3 and 4 below do not apply — our own storage is
+no app activation and no event posting. Rules 1, 3 and 4 below do not apply; our own storage is
 authoritative, so there is nothing to sniff for and nothing to read back.
 
 **Rule 2 applies to it more sharply than to any renderer.** The tap is `headInsertEventTap`, so it
-fires *before* AppKit delivers the keystroke to our own view: the first look is always one character
+fires _before_ AppKit delivers the keystroke to our own view: the first look is always one character
 stale. `.pending` only covers a document shorter than the keyword; with anything typed before it, the
-same staleness reads as `.rejected` and fails closed. So this tier **leads with the wait** — it sleeps
+same staleness reads as `.rejected` and fails closed. So this tier **leads with the wait**: it sleeps
 one convergence interval before it inspects at all, then polls on the shared budget. In practice the
 keyword has landed after a single 5 ms pass.
 
@@ -335,13 +350,13 @@ where every clause is a rule in it.
 
 **Rule 1: a renderer's Accessibility surface is not authoritative.** Chromium and Monaco publish
 selection as opaque text markers, and their `AXValue` either trails the editor by a few milliseconds
-or — in VSCodium — stays empty and caret-zero indefinitely while the real editor holds the text. A
+or (in VSCodium) stays empty and caret-zero indefinitely while the real editor holds the text. A
 marker range is the reliable tell, so those targets never take the Accessibility write at all.
 `accessibilityTextState` skips them for the same reason: a value that never moves cannot confirm a
 paste either.
 
 **Rule 2: too little text is not the same as the wrong text.** `TextReplacementPolicy`
-`.pending` means the value is shorter than the keyword — the renderer has not caught up — and is
+`.pending` means the value is shorter than the keyword (the renderer has not caught up) and is
 retried for up to eight 5 ms passes. `.rejected` means there was enough text and it was not the
 keyword, which is a genuine mismatch and stops delivery. Only an automatic expansion waits; an
 interactive one has no keyword race to lose. The convergence window is why an empty Monaco snapshot
@@ -358,30 +373,30 @@ The fallback deletes the keyword first, waits for deletion to settle, then inser
 Short single-line expansions of at most 100 characters use Unicode keyboard events.
 
 **A Unicode keystroke carries at most four UTF-16 units.** Blink stores one key event's text in a
-fixed `WebKeyboardEvent::kTextLengthCap` array, so a Chromium target — Brave, Chrome, Electron, VS
-Code, Slack — silently drops everything past the fourth unit of a single event. `UnicodeTypingChunk`
+fixed `WebKeyboardEvent::kTextLengthCap` array, so a Chromium target (Brave, Chrome, Electron, VS
+Code, Slack) silently drops everything past the fourth unit of a single event. `UnicodeTypingChunk`
 splits the text into four-unit keystrokes on scalar boundaries, because a lone surrogate half is not
 text and a scalar never exceeds four units on its own. The chunks post through the same spaced,
 re-gated loop the deletions use, so a target that goes away mid-word stops the rest.
 
-Longer or multiline fallback text uses a temporary paste. Tinycast snapshots every item, type and data
-payload, then **lends a board holding nothing but the expansion** — one item carrying the plain text
-and Tinycast's own marker type — and restores by rewriting the snapshot whole.
+Longer or multiline fallback text uses a temporary paste. SpeechCast snapshots every item, type and data
+payload, then **lends a board holding nothing but the expansion** (one item carrying the plain text
+and SpeechCast's own marker type) and restores by rewriting the snapshot whole.
 
 **The loan carries no other flavour of the old clipboard.** Keeping the original item's shape and
 swapping only its `.string` would leave `public.html`, `public.rtf` and the rest describing the
-*previous* copy, and a rich-text editor prefers those: ChatGPT's ProseMirror composer takes Chromium's
+_previous_ copy, and a rich-text editor prefers those: ChatGPT's ProseMirror composer takes Chromium's
 `text/html` over its `text/plain`, so a snippet pasted over an HTML-bearing clipboard inserted the
-previous copy instead. A representation Tinycast cannot rewrite to mean the expansion is one it must
-not lend, and the whitelist of text-bearing UTIs it *could* rewrite would never be complete. Rewriting
-the snapshot therefore clears before a fallible write — the risk a same-shape loan bought off — which
+previous copy instead. A representation SpeechCast cannot rewrite to mean the expansion is one it must
+not lend, and the whitelist of text-bearing UTIs it _could_ rewrite would never be complete. Rewriting
+the snapshot therefore clears before a fallible write (the risk a same-shape loan bought off), which
 is the trade a correct paste is worth, and the items are built from the in-memory snapshot before the
 clear so the write has nothing left to fail on.
 
 An empty or image-only clipboard lends the same single item; declining the loan there would have sent
 a long multiline expansion down the keystroke path a character at a time. The pasteboard change count
 is checked before restoration, so a newer copy is never overwritten, and the clipboard poller
-synchronizes to Tinycast's ownership changes so temporary or restored text is not added as new history.
+synchronizes to SpeechCast's ownership changes so temporary or restored text is not added as new history.
 Because the marker type lives only on the lent item, a restored clipboard carries none of it, and the
 poller keeps seeing the user's own copy.
 
@@ -392,11 +407,11 @@ that confirmation or delay and after pasteboard restoration. Delivery completion
 once only after the Accessibility replacement or event fallback (including requested cursor movement)
 finishes successfully. Disabling automatic expansion or
 terminating the app cancels pending delivery and deferred cursor movement; termination also completes
-any pasteboard restoration still owned by Tinycast.
+any pasteboard restoration still owned by SpeechCast.
 
 **Rule 5, and the keystroke that outruns it.** An automatic expansion is speculative, so the reader's
-next real keystroke or click cancels whatever is still in flight — the listener reports every
-non-ignored input to `cancelAutomaticExpansion`, and Tinycast's own tagged synthetic events classify
+next real keystroke or click cancels whatever is still in flight: the listener reports every
+non-ignored input to `cancelAutomaticExpansion`, and SpeechCast's own tagged synthetic events classify
 as `.ignored`, so a fallback never cancels itself. The argument prompt is the one exception: while
 `isPromptingForArguments` is set, the listener neither matches nor reports activity, because typing
 into the prompt and clicking **Expand** is the reader finishing the expansion, not abandoning it.
@@ -417,7 +432,7 @@ for one channel share a serialized owner, and each mutation uses `NSFileCoordina
 revalidating the path and source revision immediately beside the atomic write or removal. Cooperative
 writers therefore produce a conflict instead of being overwritten. macOS path-based APIs cannot
 provide a true compare-and-swap against an uncooperative process that writes in the final interval
-between revalidation and mutation, so Tinycast does not claim that impossible guarantee.
+between revalidation and mutation, so SpeechCast does not claim that impossible guarantee.
 
 An editor open over a file that changed underneath it does not reconcile silently: the save is
 rejected with the conflict above, and reopening the snippet shows what is now on disk.
@@ -428,10 +443,10 @@ Run the real model, codec, template engine, repository, keyword listener with a 
 main-actor watcher against temporary roots:
 
 ```sh
-./Scripts/run-tests.sh snippets-test
+./Scripts/run-tests.sh SnippetsTests
 ```
 
-The delivery contract's two judgements — `keywordState` and `confirmsReplacement` — are pure, so the
+The delivery contract's two judgements, `keywordState` and `confirmsReplacement`, are pure, so the
 harness drives renderer lag, a genuine mismatch, an empty editor snapshot, a false-success setter and
 a write that landed elsewhere without an editor in the room. The tiers themselves are not: which rule
 a given app takes is a manual check.
@@ -445,7 +460,7 @@ a given app takes is a manual check.
 - Cancel a new draft: no file appears. Change an edited file externally: Save reports a conflict and
   keeps the draft, without overwriting the external edit.
 - Type a keyword in the **ChatGPT composer inside a Chromium browser**: it expands. This is rule 1 and
-  rule 4 together — the composer is skipped over Accessibility and typed into in four-unit keystrokes.
+  rule 4 together: the composer is skipped over Accessibility and typed into in four-unit keystrokes.
 - Type one in a **VSCodium editor pane**: it expands, where the Accessibility value stays empty.
 - Type one in **Notes or Mail**: still the atomic Accessibility replacement, not events.
 - Type a keyword, then keep typing before the expansion lands: the expansion is abandoned rather than
