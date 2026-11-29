@@ -571,8 +571,27 @@ struct NotesEditorTests {
                 + "font=\(String(describing: font)) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
     }
 
+    private static func parkPointer(at windowPoint: CGPoint, in window: NSWindow) {
+        let point = window.convertPoint(toScreen: windowPoint)
+        guard
+            let screen = NSScreen.screens.first(where: { NSMouseInRect(point, $0.frame, false) })
+                ?? NSScreen.main,
+            let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+                as? CGDirectDisplayID
+        else { return }
+        let bounds = CGDisplayBounds(number)
+        let cg = CGPoint(
+            x: bounds.minX + (point.x - screen.frame.minX),
+            y: bounds.maxY - (point.y - screen.frame.minY))
+        CGWarpMouseCursorPosition(cg)
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
     private static func click(_ point: CGPoint, in textView: NSTextView, window: NSWindow) {
         let location = textView.convert(point, to: nil)
+        print("POINTER before=\(NSEvent.mouseLocation) target=\(window.convertPoint(toScreen: location))")
+        parkPointer(at: location, in: window)
+        print("POINTER after=\(NSEvent.mouseLocation)")
         let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap {
             NSEvent.mouseEvent(
                 with: $0, location: location, modifierFlags: [],
