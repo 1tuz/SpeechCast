@@ -50,8 +50,7 @@ struct WindowManagementSettingsView: View {
         }
         .onChange(of: sharedManagerMode) { _, _ in
             guard case .native = SharedWindowManagerBridge.resolve() else {
-                core.windowLayoutCoordinator.suspendRunsForSharedManager()
-                core.roomCoordinator.suspendForSharedManager()
+                mainApp.send(.suspendForSharedManager)
                 return
             }
         }
@@ -144,7 +143,7 @@ struct WindowManagementSettingsView: View {
                     .fixedSize()
                     Button("Apply") {
                         guard let chosenPreset else { return }
-                        Task { await core.windowShortcutPresetCoordinator.apply(chosenPreset) }
+                        mainApp.send(.applyWindowShortcutPreset(chosenPreset))
                     }
                     // Live bindings decide, so one edit to an applied preset re-enables it.
                     .disabled(

@@ -148,6 +148,25 @@ final class SettingsProcessController {
         case .restartHyperKey:
             core.hyperKey.restart()
             inspectHyperKey(diagnostics: true)
+        case .focusStart(let profileID, let minutes):
+            core.focus.start(profileID: profileID, minutes: minutes)
+        case .focusPause:
+            core.focus.pause()
+        case .focusResume:
+            core.focus.resume()
+        case .focusFinish:
+            core.focus.finish()
+        case .suspendForSharedManager:
+            core.windowLayoutCoordinator.suspendRunsForSharedManager()
+            core.roomCoordinator.suspendForSharedManager()
+        case .applyWindowShortcutPreset(let preset):
+            Task { await core.windowShortcutPresetCoordinator.apply(preset) }
+        case .showVoiceCommandCatalog:
+            core.voiceCommandCatalogWindow.show()
+        case .checkVoiceAskAvailability:
+            core.speechVoice.checkAvailability()
+        case .voiceCommandsChanged:
+            _ = core.applyInstalledAILifecycle()
         case .editCustomCommand(let id):
             core.customCommandCoordinator.editCustomCommand(id.flatMap(core.customCommands.command(id:)))
         case .deleteCustomCommand(let id):
@@ -392,6 +411,11 @@ final class SettingsProcessController {
             modifierTapsNeedAccessibility: core.hotKeys.modifierTapMonitor.needsAccessibility,
             snippetsNeedAccessibility: core.snippetListener.status == .needsAccessibility,
             fileIndex: core.fileIndexer.status,
+            focus: MainAppStatus.Focus(
+                isActive: core.focus.isActive, isPaused: core.focus.isPaused,
+                remainingSeconds: core.focus.remainingSeconds,
+                profileName: core.focus.activeProfile?.name),
+            voiceAskAvailability: core.speechVoice.availability,
             mcpStatuses: Dictionary(
                 uniqueKeysWithValues: core.mcpSettings.servers.map {
                     ($0.id, core.mcpCoordinator.status(of: $0.id))

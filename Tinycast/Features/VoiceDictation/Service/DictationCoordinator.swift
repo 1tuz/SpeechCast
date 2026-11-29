@@ -441,6 +441,11 @@ final class DictationCoordinator {
 
     // MARK: - Dictionary
 
+    /// The dictionary is edited from Settings' own process; the file is what both share.
+    func reloadDictionary() {
+        dictionary = store.load()
+    }
+
     @discardableResult
     func addEntry(spoken: String, replacement: String, kind: DictationEntry.Kind = .term,
                   scopeBundleID: String? = nil) -> DictationEntry? {

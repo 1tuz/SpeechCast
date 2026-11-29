@@ -49,6 +49,9 @@ extension SettingsBackup {
             snippetsShowInLauncher: s.snippetsShowInLauncher,
             snippetDefaultAction: s.snippetDefaultAction.rawValue,
             navigationEnabled: s.navigationEnabled,
+            dictationCleanupEnabled: s.dictationCleanupEnabled,
+            dictationShortcutMode: s.dictationShortcutMode.rawValue,
+            voiceShortcutMode: s.voiceShortcutMode.rawValue,
             menuSearchDisabledApps: s.menuSearchDisabledApps,
             menuSearchShowsAppleMenu: s.menuSearchShowsAppleMenu,
             windowManagementEnabled: s.windowManagementEnabled,
@@ -353,6 +356,15 @@ extension SettingsBackup {
         if let raw = s.snippetDefaultAction, let action = SnippetDefaultAction(rawValue: raw) {
             settings.snippetDefaultAction = action
             count += 1
+        }
+        if let flag = s.dictationCleanupEnabled {
+            settings.dictationCleanupEnabled = flag
+        }
+        if let raw = s.dictationShortcutMode, let mode = VoiceShortcutMode(rawValue: raw) {
+            settings.dictationShortcutMode = mode
+        }
+        if let raw = s.voiceShortcutMode, let mode = VoiceShortcutMode(rawValue: raw) {
+            settings.voiceShortcutMode = mode
         }
         if let flag = s.navigationEnabled {
             settings.navigationEnabled = flag

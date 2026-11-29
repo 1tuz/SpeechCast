@@ -17,6 +17,7 @@ struct HotKeyDispatchTests {
         allowance()
         crossProcess()
         externalConflicts()
+        holdKeys()
         print("\(checks) dispatch checks; \(failures) failures")
         if failures > 0 { exit(1) }
     }
@@ -146,6 +147,34 @@ struct HotKeyDispatchTests {
         check(
             "Hyper selects the other action in a shared registration",
             palette == 3 && commands == beforeCommand + 1)
+    }
+
+    /// The fork's voice keys report both edges and stay out of the Secure Input equivalents.
+    static func holdKeys() {
+        let domain = "tinycast.hold-key-test.\(UUID())"
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let manager = HotKeyManager(defaults: defaults)
+        let center = HotKeyCenter.current!
+        manager.activate()
+        var downs = 0
+        var ups = 0
+        manager.onVoiceAskKeyDown = { downs += 1 }
+        manager.onVoiceAskKeyUp = { ups += 1 }
+        let chord = KeyShortcut.hyperChord(includesShift: false)
+        let hyper = KeyShortcut(
+            carbonKeyCode: kVK_ANSI_H, carbonModifiers: KeyShortcut.carbonModifiers(from: chord))
+        manager.setBinding(.combo(hyper), for: .voiceAsk)
+        let key = HotKeyAction.voiceAsk
+        let entry = center.entries[key.defaultsKey]!
+        entry.onKeyDown(0)
+        entry.onKeyUp?()
+        check("a voice hold reports both edges", downs == 1 && ups == 1)
+        manager.setSecureInputEquivalents(includesShift: false)
+        check(
+            "a hold key gets no Secure Input equivalent",
+            center.entries["secureInputEquivalent." + key.defaultsKey] == nil)
+        manager.setSecureInputEquivalents(includesShift: nil)
     }
 
     static func allowance() {

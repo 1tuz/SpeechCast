@@ -5,6 +5,15 @@ enum SettingsAction: Codable, Sendable {
     case resetLauncherRanking
     case inspectHyperKey(diagnostics: Bool)
     case restartHyperKey
+    case focusStart(UUID?, Int?)
+    case focusPause
+    case focusResume
+    case focusFinish
+    case suspendForSharedManager
+    case applyWindowShortcutPreset(WindowShortcutPreset)
+    case showVoiceCommandCatalog
+    case checkVoiceAskAvailability
+    case voiceCommandsChanged
     case editCustomCommand(UUID?)
     case deleteCustomCommand(UUID)
     case editQuicklink(UUID?)

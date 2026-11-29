@@ -18,6 +18,26 @@ struct FocusProfileTest {
         let decoded = try JSONDecoder().decode(FocusSavedState.self, from: JSONEncoder().encode(saved))
         precondition(decoded.profiles == [profile])
         precondition(decoded.session?.profileID == profile.id)
+
+        // Both processes read one file: a selection that names a deleted profile falls back.
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("focus-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("focus-sessions.json")
+        precondition(FocusSavedState.read(from: file) == nil, "a missing file reads as nothing")
+        let second = FocusProfile(name: "Чтение", durationMinutes: 30)
+        let stale = FocusSavedState(profiles: [profile, second], selectedProfileID: UUID(), session: nil)
+        try JSONEncoder().encode(stale).write(to: file)
+        let read = FocusSavedState.read(from: file)
+        precondition(read?.profiles == [profile, second] && read?.selectedProfileID == profile.id)
+        precondition(read?.session == nil, "a saved nil session stays nil")
+        try JSONEncoder().encode(saved).write(to: file)
+        precondition(FocusSavedState.read(from: file)?.session?.profileID == profile.id)
+        try Data("not json".utf8).write(to: file)
+        precondition(FocusSavedState.read(from: file) == nil, "an unreadable file reads as nothing")
+        let empty = FocusSavedState(profiles: [], selectedProfileID: profile.id, session: nil)
+        try JSONEncoder().encode(empty).write(to: file)
+        precondition(FocusSavedState.read(from: file) == nil, "a file with no profile reads as nothing")
         print("Focus models: all assertions passed")
     }
 }

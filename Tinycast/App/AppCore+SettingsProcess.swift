@@ -45,6 +45,24 @@ extension AppCore {
             .init(
                 observe: { [calcHistory] in _ = calcHistory.entries },
                 reload: { [calcHistory] in calcHistory.reload() })
+        case .workflows:
+            .init(
+                observe: { [workflows] in _ = workflows.workflows },
+                reload: { [workflows] in
+                    workflows.load()
+                    workflows.onChange?()
+                })
+        case .focusProfiles:
+            .init(
+                observe: { [focus] in
+                    _ = focus.profiles
+                    _ = focus.selectedProfileID
+                },
+                reload: { [focus] in focus.reloadProfiles() })
+        case .dictationDictionary:
+            .init(
+                observe: { [dictation] in _ = dictation.dictionary.entries },
+                reload: { [dictation] in dictation.reloadDictionary() })
         }
     }
 

@@ -8,6 +8,7 @@ struct AISettingsView: View {
     @AppStorage("speechVoice.commandsEnabled") private var speechCommandsEnabled = true
     @State private var aiTriggers: [AIVoiceTrigger] = AIVoiceTriggerStore.triggers()
     @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
     @Environment(AISettingsStore.self) private var settings
     @Environment(AppSettings.self) private var appSettings
     @Environment(ChatGPTSubscriptionManager.self) private var subscription
@@ -81,22 +82,22 @@ struct AISettingsView: View {
             }
             Toggle("Run Tinycast voice commands", isOn: $speechCommandsEnabled)
             Button("Показать все голосовые команды") {
-                core.voiceCommandCatalogWindow.show()
+                mainApp.send(.showVoiceCommandCatalog)
             }
             Toggle("Send transcript automatically to Quick AI", isOn: $speechAutoSend)
             LabeledContent("Global shortcut") { ShortcutRecorder(action: .voiceAsk) }
             LabeledContent("Service") {
-                Text(core.speechVoice.availability)
+                Text(mainApp.status.voiceAskAvailability)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.trailing)
             }
-            Button("Check connection") { core.speechVoice.checkAvailability() }
+            Button("Check connection") { mainApp.send(.checkVoiceAskAvailability) }
         } header: {
             Text("Voice Ask · Speech Runtime")
         } footer: {
             Text("Speech Runtime handles recognition locally. Recognized commands run through Tinycast; other speech goes to Quick AI. Hold an unused Hyper key for push-to-talk.")
         }
-        .onAppear { core.speechVoice.checkAvailability() }
+        .onAppear { mainApp.send(.checkVoiceAskAvailability) }
     }
 
     private var aiTriggerSection: some View {

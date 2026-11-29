@@ -10,6 +10,13 @@ struct MainAppStatus: Codable, Equatable, Sendable {
         var diagnostics: HyperKeyDiagnostics?
     }
 
+    struct Focus: Codable, Equatable, Sendable {
+        var isActive = false
+        var isPaused = false
+        var remainingSeconds = 0
+        var profileName: String?
+    }
+
     struct Extensions: Codable, Equatable, Sendable {
         /// Moves with the main app's installed set, so Settings reads the disk again.
         var catalogRevision = 0
@@ -38,5 +45,7 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var mcpStatuses: [UUID: MCPServerStatus] = [:]
     var mcpAuthentication: [UUID: MCPOAuthManager.Status] = [:]
     var updates = Updates()
+    var focus = Focus()
     var extensions = Extensions()
+    var voiceAskAvailability = ""
 }

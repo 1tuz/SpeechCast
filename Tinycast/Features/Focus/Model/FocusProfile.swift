@@ -46,6 +46,22 @@ struct FocusSavedState: Codable, Sendable {
     var session: FocusSession?
 }
 
+extension FocusSavedState {
+    /// Nil when the file is missing, unreadable or holds no profile: the caller keeps its defaults.
+    static func read(from fileURL: URL) -> FocusSavedState? {
+        guard let data = try? Data(contentsOf: fileURL),
+            let saved = try? JSONDecoder().decode(Self.self, from: data),
+            !saved.profiles.isEmpty
+        else { return nil }
+        guard saved.profiles.contains(where: { $0.id == saved.selectedProfileID }) else {
+            return Self(
+                profiles: saved.profiles, selectedProfileID: saved.profiles[0].id,
+                session: saved.session)
+        }
+        return saved
+    }
+}
+
 enum FocusDomain {
     /// Accept bare domains and https:// URLs. Do not store paths, wildcards or arbitrary scripts.
     static func normalize(_ text: String) -> String? {

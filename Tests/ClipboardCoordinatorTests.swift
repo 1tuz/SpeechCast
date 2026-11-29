@@ -231,8 +231,6 @@ final class AppCore {
     ) async -> Bool { false }
 }
 
-@MainActor
-
 enum DialogTone { case neutral, danger }
 enum CommandID { case clipboardHistory, pasteSequentially }
 

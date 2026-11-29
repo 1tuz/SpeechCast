@@ -17,6 +17,17 @@ enum SharedStateMirrorTests {
 
         try checkDefaultsRoundTrip(check)
 
+        // The fork's own stores travel as domains too, each naming what the other process re-reads.
+        for domain in [SharedDomain.workflows, .focusProfiles, .dictationDictionary] {
+            let change = SharedChange.domain(domain)
+            let decoded = try JSONDecoder().decode(SharedChange.self, from: JSONEncoder().encode(change))
+            guard case .domain(let roundTripped) = decoded else {
+                check("the \(domain.rawValue) domain round-trips", false)
+                continue
+            }
+            check("the \(domain.rawValue) domain round-trips", roundTripped == domain)
+        }
+
         print("\(checks - failures)/\(checks) shared state checks passed")
         if failures > 0 { exit(1) }
     }
