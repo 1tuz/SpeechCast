@@ -636,14 +636,6 @@ A lookup that fails is skipped rather than reported, so a flaky network never in
 Updating is a store install of that listing, which replaces only the extension's directory; its
 preferences, storage and icon carry over.
 
-## iCloud Sync
-
-[iCloud Sync](icloud-sync.md) carries the same tracked set (store installs only) to the user's
-other Macs, found again by handle and name, and installs one only where Extensions is on. An
-uninstall reaches every Mac syncing extensions, and its confirmation says so. Text, checkbox and
-dropdown preferences travel; passwords, file and folder paths, local storage and OAuth tokens stay.
-Which commands show in the launcher stays per Mac.
-
 ## Shortcuts
 
 A global shortcut binds to a **command**, not to an extension: a shortcut has to land on one thing to
@@ -680,21 +672,21 @@ or Reinstall action. Nothing installs or runs until asked. When extensions are d
 opens their Settings pane so they can be enabled through the usual consent flow.
 
 `raycast://extensions/<owner>/<extension>/<command>` runs an installed command from outside the app
-(a browser link, another app, a Shortcut), and `tinycast://` mirrors it so our own links never
+(a browser link, another app, a Shortcut), and `speechcast://` mirrors it so our own links never
 depend on Raycast winning the scheme. Both accept Raycast's query parameters: `arguments` as
 URL-encoded JSON, `fallbackText`, `context` (or `launchContext`) as a URL-encoded JSON object that
 arrives as `props.launchContext`, and `launchType=background`, which only a no-view command
 receives; a view command always takes over the palette, so it launches as `userInitiated`. The
 owner is a hint: a scoped install matches by `owner/extension` first and falls back to the bare
 slug, so short links keep working. Anything else on a Raycast scheme just reopens the palette, and
-an unknown command says so rather than failing silently. Every other `tinycast://` link is a
+an unknown command says so rather than failing silently. Every other `speechcast://` link is a
 built-in's, and never reaches `ExtensionDeepLink`. `ExtensionDeepLink` owns the claimed schemes and
 the parsing,
 covered by `Tests/ExtensionTests.swift`. Two-segment links without `source=webstore` keep running commands
 as `<extension>/<command>`; three-segment command links keep running even with that parameter.
 An extension's own `open("raycast://…")` resolves through the same
 `ExtensionManager.resolve(_:)` instead of launching Raycast. Copy Deeplink on a command's launcher
-row, or on its Settings shortcut field, writes the `tinycast://extensions/…` form, with any typed
+row, or on its Settings shortcut field, writes the `speechcast://extensions/…` form, with any typed
 arguments as `arguments`; built-in rows have their own links, in [deeplinks.md](deeplinks.md).
 
 For view commands, nonempty `fallbackText` also prefills the search field: lists and grids filter
@@ -932,7 +924,7 @@ node test.mjs ~/.config/raycast/extensions/<uuid> [command]
 
 # 3. the real Swift engine, against JavaScriptCore
 Scripts/run-tests.sh ExtensionTests
-"${TMPDIR:-/tmp}"/tinycast-harness/ExtensionTests ~/Library/Application\ Support/com.abueammar.tinycast.dev/extensions/<name> [command]
+"${TMPDIR:-/tmp}"/tinycast-harness/ExtensionTests ~/Library/Application\ Support/com.tinycast.app.dev/extensions/<name> [command]
 ```
 
 `ExtensionTests` compiles the real engine sources; there is no copy to keep in sync. `EXT_TEST_VERBOSE=1`
@@ -947,7 +939,7 @@ status items stay hidden so a test run cannot interfere with the running app's m
 
 ```sh
 EXT_TEST_MENU_BAR=1 "${TMPDIR:-/tmp}/tinycast-harness/ExtensionTests" \
-  "$HOME/Library/Application Support/com.abueammar.tinycast.dev/extensions/opencodex-usage" usage-menu-bar
+  "$HOME/Library/Application Support/com.tinycast.app.dev/extensions/opencodex-usage" usage-menu-bar
 ```
 
 ### Debugging a failing extension

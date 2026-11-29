@@ -914,11 +914,11 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 
 ### Deeplinks
 
-Debug answers `tinycast-dev://`; use that scheme for every link below.
+Debug answers `speechcast-dev://`; use that scheme for every link below.
 
 - ⇧⌘C on a command, window command, system action, quicklink and extension row says Deeplink
   copied; ⌘K lists Copy Deeplink there, and not on an application or a System Settings pane. A
-  built-in row's link starts `tinycast-dev://`, and so does an extension row's
+  built-in row's link starts `speechcast-dev://`, and so does an extension row's
 - Type into a quicklink's and a custom command's argument fields, then ⇧⌘C: the link carries the
   values, and opening it fills the same fields
 - Right-click a shortcut field in Settings (a command, a quicklink, an extension command): Copy
@@ -961,9 +961,9 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
   window to 800 pt by 60%; `"width":"0"` reports the link
 - `?arguments=nope` on any link: a HUD says it can't open it, and nothing runs
 - `settings/permissions` opens Settings on Permissions; `settings/nope` shows the HUD
-- A quicklink whose link is `tinycast-dev://window-command/left-half` moves the window without
+- A quicklink whose link is `speechcast-dev://window-command/left-half` moves the window without
   asking. One whose link is another quicklink's says it can't, and nothing loops
-- `raycast://extensions/<owner>/<ext>/<cmd>` and `tinycast-dev://extensions/<owner>/<ext>/<cmd>`
+- `raycast://extensions/<owner>/<ext>/<cmd>` and `speechcast-dev://extensions/<owner>/<ext>/<cmd>`
   still run an installed extension command; `?context=` with a JSON object reaches it as
   `props.launchContext`
 
@@ -996,7 +996,7 @@ Debug answers `tinycast-dev://`; use that scheme for every link below.
 - Activity Monitor shows a SpeechCast Dev (Settings) row while Settings is open, and it is gone a moment
   after the window closes; the main app's own footprint stays flat after visiting every pane
 - Settings comes to the front from the menu bar, ⌘, in the palette, the launcher's Settings command,
-  About, `tinycast-dev://settings/<pane>` sent from another app, and the Dock icon's reopen
+  About, `speechcast-dev://settings/<pane>` sent from another app, and the Dock icon's reopen
 - ⌘Q in Settings closes only Settings; quitting or killing the main app closes Settings too
 - Close Settings and immediately open it on another pane. The new process lands on the requested
   pane. Repeat after saving a shortcut and verify the shortcut is still bound.

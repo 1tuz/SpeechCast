@@ -2,11 +2,11 @@
 
 Every launcher row that can take a hotkey can also be run by URL, and so can a note, a saved AI chat
 and a one-off window size. Karabiner-Elements, a Shortcut, a script, a Stream Deck or a web page can
-drive Tinycast without a chord of its own:
+drive SpeechCast without a chord of its own:
 
 ```sh
-open -g "tinycast://command/clipboard-history"
-open -g "tinycast://command/search-files?fallbackText=~/Downloads/"
+open -g "speechcast://command/clipboard-history"
+open -g "speechcast://command/search-files?fallbackText=~/Downloads/"
 ```
 
 A link can carry input: text, field values and an editor's contents. **Copy Deeplink** gives the
@@ -42,7 +42,7 @@ Settings shortcut field; only the Settings window sets it.
   or a link opened at login before the first scan, still runs.
 - **A link that launches the app waits for `start`.** `AppCore.handleOpenURL` queues until every
   handler is wired, then runs the queue in order.
-- **The scheme is the channel's own.** Release answers `tinycast://`, Debug `tinycast-dev://`, set by
+- **The scheme is the channel's own.** Release answers `speechcast://`, Debug `speechcast-dev://`, set by
   `TINYCAST_URL_SCHEME` in `project.yml` and read through `AppURLScheme`. `raycast://` and
   `com.raycast:` never reach a built-in.
 - **The built-in router never touches extension types.** `DeepLinkCoordinator.handles(_:)` leaves
@@ -64,27 +64,27 @@ Settings shortcut field; only the Settings window sets it.
 
 | Link                                        | Does                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |
-| `tinycast://`                               | Opens the launcher                                              |
-| `tinycast://search?fallbackText=2%2B2`      | Opens the launcher with the text typed                          |
-| `tinycast://command/<slug>`                 | Runs a built-in command                                         |
-| `tinycast://window-command/left-half`       | Runs a window command                                           |
-| `tinycast://system-action/lock-screen`      | Runs a system action                                            |
-| `tinycast://window-size/<uuid>`             | Applies a saved window size                                     |
-| `tinycast://window-size?arguments={…}`      | Applies a size spelled out in the link                          |
-| `tinycast://window-layout/<uuid>`           | Applies a window layout                                         |
-| `tinycast://window-room/<uuid>`             | Enters a room                                                   |
-| `tinycast://quick-action/<uuid>`            | Runs a custom Quick Action                                      |
-| `tinycast://custom-command/<uuid>`          | Runs a custom command                                           |
-| `tinycast://quicklink/<uuid>`               | Opens a quicklink                                               |
-| `tinycast://apple-shortcut/<uuid>`          | Runs an Apple Shortcut                                          |
-| `tinycast://snippet/<percent-encoded path>` | Expands a snippet                                               |
-| `tinycast://note/<file name>`               | Opens that note                                                 |
-| `tinycast://chat/<uuid>`                    | Opens that saved chat in the AI Chat window                     |
-| `tinycast://settings/<tab>`                 | Opens Settings on a tab (`SettingsTab.slug`)                    |
-| `tinycast://extensions/<owner>/<ext>/<cmd>` | Extension command, see [extensions.md](extensions.md#deeplinks) |
+| `speechcast://`                               | Opens the launcher                                              |
+| `speechcast://search?fallbackText=2%2B2`      | Opens the launcher with the text typed                          |
+| `speechcast://command/<slug>`                 | Runs a built-in command                                         |
+| `speechcast://window-command/left-half`       | Runs a window command                                           |
+| `speechcast://system-action/lock-screen`      | Runs a system action                                            |
+| `speechcast://window-size/<uuid>`             | Applies a saved window size                                     |
+| `speechcast://window-size?arguments={…}`      | Applies a size spelled out in the link                          |
+| `speechcast://window-layout/<uuid>`           | Applies a window layout                                         |
+| `speechcast://window-room/<uuid>`             | Enters a room                                                   |
+| `speechcast://quick-action/<uuid>`            | Runs a custom Quick Action                                      |
+| `speechcast://custom-command/<uuid>`          | Runs a custom command                                           |
+| `speechcast://quicklink/<uuid>`               | Opens a quicklink                                               |
+| `speechcast://apple-shortcut/<uuid>`          | Runs an Apple Shortcut                                          |
+| `speechcast://snippet/<percent-encoded path>` | Expands a snippet                                               |
+| `speechcast://note/<file name>`               | Opens that note                                                 |
+| `speechcast://chat/<uuid>`                    | Opens that saved chat in the AI Chat window                     |
+| `speechcast://settings/<tab>`                 | Opens Settings on a tab (`SettingsTab.slug`)                    |
+| `speechcast://extensions/<owner>/<ext>/<cmd>` | Extension command, see [extensions.md](extensions.md#deeplinks) |
 
 A row's path is its `AppEntry.id` with the first `:` turned into `/`: `command:clipboard-history`
-becomes `tinycast://command/clipboard-history`. Built-in commands use their `CommandID` slug. Quick
+becomes `speechcast://command/clipboard-history`. Built-in commands use their `CommandID` slug. Quick
 AI keeps the slug it shipped with, `ai-chat`, and the AI Chat window is `ai-chat-window`. Rows you
 create are keyed by UUID, which survives a rename. A note is known only by its file name, so
 renaming a note breaks its link; the store then reports the missing file.
@@ -206,7 +206,7 @@ Sequentially want `open -g`.
         }
       },
       "to": [
-        { "shell_command": "open -g 'tinycast://command/clipboard-history'" }
+        { "shell_command": "open -g 'speechcast://command/clipboard-history'" }
       ]
     }
   ]

@@ -82,7 +82,7 @@ Release distribution — the CI signing secrets and runbook — is described in
 ## Compatibility
 
 The app retains bundle ID `com.tinycast.app`, existing preference locations, backup format and
-`tinycast://` links. The installer migrates `Tinycast.app` and `VoiceCast.app` to `SpeechCast.app`
+`speechcast://` links (`tinycast://` still answers). The installer migrates `Tinycast.app` and `VoiceCast.app` to `SpeechCast.app`
 without deleting user data. The updater accepts only the pinned release certificate.
 
 Changing from an older certificate requires one installation through the script and can require

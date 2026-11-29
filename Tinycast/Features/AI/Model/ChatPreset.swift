@@ -63,7 +63,7 @@ enum ChatPresetError: Error, LocalizedError, Equatable {
         case .emptyInstructions: return String(localized: "Tell the model what these chats are for.")
         case .invalidCharacter:
             return String(localized: "The name contains a character Tinycast can't store.")
-        case .storageUnavailable: return String(localized: "Tinycast couldn't save to its presets file.")
+        case .storageUnavailable: return String(localized: "SpeechCast couldn't save to its presets file.")
         }
     }
 }

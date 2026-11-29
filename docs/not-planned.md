@@ -34,7 +34,7 @@ launchers. We accept that to keep the app simple.
 - **A beta switch in the regular app.** Stable and beta stay separate until at least version 1.0.
   ([#1411](https://github.com/abue-ammar/tinycast/issues/1411))
 - **Updates on accounts without admin rights.** The built-in updater must write to the Applications
-  folder. **Instead:** install and update with Homebrew. ([#1340](https://github.com/abue-ammar/tinycast/issues/1340))
+  folder. **Instead:** install with the one-line installer and update in the app; SpeechCast has no Homebrew cask. ([#1340](https://github.com/abue-ammar/tinycast/issues/1340))
 - **Import from Alfred, or from old Raycast exports.** Import works with Raycast v2 exports only.
   ([#624](https://github.com/abue-ammar/tinycast/issues/624), [#1373](https://github.com/abue-ammar/tinycast/issues/1373))
 

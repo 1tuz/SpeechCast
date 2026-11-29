@@ -69,7 +69,7 @@ struct GeneralSettingsView: View {
                     Button("Show Again") { mainApp.send(.showOnboarding) }
                 } label: {
                     SettingsRowTitle(.generalGeneral, "Welcome guide")
-                    Text("The steps Tinycast showed on first launch.")
+                    Text("The steps SpeechCast showed on first launch.")
                 }
             } header: {
                 SettingsSectionHeader(.generalGeneral)

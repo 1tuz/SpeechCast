@@ -3073,54 +3073,54 @@
         }
       }
     },
-    "%@ now opens Tinycast" : {
+    "%@ now opens SpeechCast" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ öffnet jetzt Tinycast"
+            "value" : "%@ öffnet jetzt SpeechCast"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ahora abre Tinycast"
+            "value" : "%@ ahora abre SpeechCast"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ ouvre désormais Tinycast"
+            "value" : "%@ ouvre désormais SpeechCast"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ でTinycastが開くようになりました"
+            "value" : "%@ でSpeechCastが開くようになりました"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이제 %@(으)로 Tinycast가 열립니다"
+            "value" : "이제 %@(으)로 SpeechCast가 열립니다"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ abre agora o Tinycast"
+            "value" : "%@ abre agora o SpeechCast"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Теперь %@ открывает Tinycast"
+            "value" : "Теперь %@ открывает SpeechCast"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "现在按 %@ 即可打开 Tinycast"
+            "value" : "现在按 %@ 即可打开 SpeechCast"
           }
         }
       }
@@ -20547,54 +20547,54 @@
         }
       }
     },
-    "Accessibility lets Tinycast paste clipboard items and insert snippets." : {
+    "Accessibility lets SpeechCast paste clipboard items and insert snippets." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit Zugriff auf die Bedienungshilfen kann Tinycast Inhalte aus der Zwischenablage und Textbausteine einsetzen."
+            "value" : "Mit Zugriff auf die Bedienungshilfen kann SpeechCast Inhalte aus der Zwischenablage und Textbausteine einsetzen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El permiso de accesibilidad permite a Tinycast pegar elementos del portapapeles e insertar fragmentos."
+            "value" : "El permiso de accesibilidad permite a SpeechCast pegar elementos del portapapeles e insertar fragmentos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’autorisation d’accessibilité permet à Tinycast de coller le contenu du presse-papiers et d’insérer vos extraits."
+            "value" : "L’autorisation d’accessibilité permet à SpeechCast de coller le contenu du presse-papiers et d’insérer vos extraits."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アクセシビリティを許可すると、Tinycastでクリップボードの項目をペーストしたり、スニペットを挿入したりできます。"
+            "value" : "アクセシビリティを許可すると、SpeechCastでクリップボードの項目をペーストしたり、スニペットを挿入したりできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "손쉬운 사용을 허용하면 Tinycast가 클립보드 항목을 붙여넣고 스니펫을 삽입할 수 있습니다."
+            "value" : "손쉬운 사용을 허용하면 SpeechCast가 클립보드 항목을 붙여넣고 스니펫을 삽입할 수 있습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Com acesso aos recursos de acessibilidade, o Tinycast pode colar itens da área de transferência e inserir trechos."
+            "value" : "Com acesso aos recursos de acessibilidade, o SpeechCast pode colar itens da área de transferência e inserir trechos."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "С разрешением на универсальный доступ Tinycast может вставлять объекты из буфера обмена и сниппеты."
+            "value" : "С разрешением на универсальный доступ SpeechCast может вставлять объекты из буфера обмена и сниппеты."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "获得辅助功能权限后，Tinycast 可以粘贴剪贴板项目和插入文本片段。"
+            "value" : "获得辅助功能权限后，SpeechCast 可以粘贴剪贴板项目和插入文本片段。"
           }
         }
       }
@@ -25813,106 +25813,106 @@
         }
       }
     },
-    "An app or web page asked Tinycast to run this with “%@”. Allow only links you trust." : {
+    "An app or web page asked SpeechCast to run this with “%@”. Allow only links you trust." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine App oder Webseite hat Tinycast gebeten, dies mit „%@“ auszuführen. Erlaube nur Links, denen du vertraust."
+            "value" : "Eine App oder Webseite hat SpeechCast gebeten, dies mit „%@“ auszuführen. Erlaube nur Links, denen du vertraust."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una app o página web ha pedido a Tinycast que ejecute esto con “%@”. Permite solo enlaces de confianza."
+            "value" : "Una app o página web ha pedido a SpeechCast que ejecute esto con “%@”. Permite solo enlaces de confianza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une app ou une page web a demandé à Tinycast d’exécuter ceci avec « %@ ». N’autorisez que les liens de confiance."
+            "value" : "Une app ou une page web a demandé à SpeechCast d’exécuter ceci avec « %@ ». N’autorisez que les liens de confiance."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリまたは Web ページが Tinycast に「%@」でこの実行を求めました。信頼できるリンクだけを許可してください。"
+            "value" : "アプリまたは Web ページが SpeechCast に「%@」でこの実行を求めました。信頼できるリンクだけを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앱 또는 웹 페이지가 Tinycast에 “%@”(으)로 이 항목의 실행을 요청했습니다. 신뢰할 수 있는 링크만 허용하십시오."
+            "value" : "앱 또는 웹 페이지가 SpeechCast에 “%@”(으)로 이 항목의 실행을 요청했습니다. 신뢰할 수 있는 링크만 허용하십시오."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um app ou página web pediu ao Tinycast para executar isto com “%@”. Permita apenas links confiáveis."
+            "value" : "Um app ou página web pediu ao SpeechCast para executar isto com “%@”. Permita apenas links confiáveis."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Приложение или веб-страница попросили Tinycast выполнить это с «%@». Разрешайте только ссылки, которым доверяете."
+            "value" : "Приложение или веб-страница попросили SpeechCast выполнить это с «%@». Разрешайте только ссылки, которым доверяете."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "某个应用或网页请求 Tinycast 以“%@”运行此项。请只允许你信任的链接。"
+            "value" : "某个应用或网页请求 SpeechCast 以“%@”运行此项。请只允许你信任的链接。"
           }
         }
       }
     },
-    "An app or web page asked Tinycast to run this. Allow only links you trust." : {
+    "An app or web page asked SpeechCast to run this. Allow only links you trust." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine App oder Webseite hat Tinycast gebeten, dies auszuführen. Erlaube nur Links, denen du vertraust."
+            "value" : "Eine App oder Webseite hat SpeechCast gebeten, dies auszuführen. Erlaube nur Links, denen du vertraust."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Una app o página web ha pedido a Tinycast que ejecute esto. Permite solo enlaces de confianza."
+            "value" : "Una app o página web ha pedido a SpeechCast que ejecute esto. Permite solo enlaces de confianza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une app ou une page web a demandé à Tinycast d’exécuter ceci. N’autorisez que les liens de confiance."
+            "value" : "Une app ou une page web a demandé à SpeechCast d’exécuter ceci. N’autorisez que les liens de confiance."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アプリまたは Web ページが Tinycast にこの実行を求めました。信頼できるリンクだけを許可してください。"
+            "value" : "アプリまたは Web ページが SpeechCast にこの実行を求めました。信頼できるリンクだけを許可してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앱 또는 웹 페이지가 Tinycast에 이 항목의 실행을 요청했습니다. 신뢰할 수 있는 링크만 허용하십시오."
+            "value" : "앱 또는 웹 페이지가 SpeechCast에 이 항목의 실행을 요청했습니다. 신뢰할 수 있는 링크만 허용하십시오."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um app ou página web pediu ao Tinycast para executar isto. Permita apenas links confiáveis."
+            "value" : "Um app ou página web pediu ao SpeechCast para executar isto. Permita apenas links confiáveis."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Приложение или веб-страница попросили Tinycast выполнить это. Разрешайте только ссылки, которым доверяете."
+            "value" : "Приложение или веб-страница попросили SpeechCast выполнить это. Разрешайте только ссылки, которым доверяете."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "某个应用或网页请求 Tinycast 运行此项。请只允许你信任的链接。"
+            "value" : "某个应用或网页请求 SpeechCast 运行此项。请只允许你信任的链接。"
           }
         }
       }
@@ -26307,54 +26307,54 @@
         }
       }
     },
-    "Another Mac uses a newer Tinycast. Update this one to keep syncing." : {
+    "Another Mac uses a newer SpeechCast. Update this one to keep syncing." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Mac verwendet ein neueres Tinycast. Aktualisiere diesen, um weiter zu synchronisieren."
+            "value" : "Ein anderer Mac verwendet ein neueres SpeechCast. Aktualisiere diesen, um weiter zu synchronisieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro Mac usa una versión más reciente de Tinycast. Actualiza este para seguir sincronizando."
+            "value" : "Otro Mac usa una versión más reciente de SpeechCast. Actualiza este para seguir sincronizando."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre Mac utilise une version plus récente de Tinycast. Mettez celui-ci à jour pour continuer la synchronisation."
+            "value" : "Un autre Mac utilise une version plus récente de SpeechCast. Mettez celui-ci à jour pour continuer la synchronisation."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "別のMacでより新しいTinycastが使われています。同期を続けるには、このMacのTinycastをアップデートしてください。"
+            "value" : "別のMacでより新しいSpeechCastが使われています。同期を続けるには、このMacのSpeechCastをアップデートしてください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다른 Mac에서 더 최신 Tinycast를 사용 중입니다. 계속 동기화하려면 이 Mac의 Tinycast를 업데이트하십시오."
+            "value" : "다른 Mac에서 더 최신 SpeechCast를 사용 중입니다. 계속 동기화하려면 이 Mac의 SpeechCast를 업데이트하십시오."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro Mac usa uma versão mais recente do Tinycast. Atualize este para continuar sincronizando."
+            "value" : "Outro Mac usa uma versão mais recente do SpeechCast. Atualize este para continuar sincronizando."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На другом Mac установлена более новая версия Tinycast. Обновите эту, чтобы продолжить синхронизацию."
+            "value" : "На другом Mac установлена более новая версия SpeechCast. Обновите эту, чтобы продолжить синхронизацию."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "另一台 Mac 使用的是较新版本的 Tinycast。请更新此 Mac 上的 Tinycast 以继续同步。"
+            "value" : "另一台 Mac 使用的是较新版本的 SpeechCast。请更新此 Mac 上的 SpeechCast 以继续同步。"
           }
         }
       }
@@ -57264,54 +57264,54 @@
         }
       }
     },
-    "Disable or change it where it’s assigned to use it in Tinycast." : {
+    "Disable or change it where it’s assigned to use it in SpeechCast." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deaktiviere oder ändere den Kurzbefehl dort, wo er zugewiesen ist, um ihn in Tinycast zu verwenden."
+            "value" : "Deaktiviere oder ändere den Kurzbefehl dort, wo er zugewiesen ist, um ihn in SpeechCast zu verwenden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva o cambia el atajo donde esté asignado para poder usarlo en Tinycast."
+            "value" : "Desactiva o cambia el atajo donde esté asignado para poder usarlo en SpeechCast."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivez ou modifiez ce raccourci dans l’app ou le réglage qui l’utilise pour l’attribuer à Tinycast."
+            "value" : "Désactivez ou modifiez ce raccourci dans l’app ou le réglage qui l’utilise pour l’attribuer à SpeechCast."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast で使うには、割り当て元のアプリやシステム設定で無効にするか変更してください。"
+            "value" : "SpeechCast で使うには、割り当て元のアプリやシステム設定で無効にするか変更してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast에서 사용하려면 이 단축키가 지정된 앱이나 시스템 설정에서 비활성화하거나 변경하세요."
+            "value" : "SpeechCast에서 사용하려면 이 단축키가 지정된 앱이나 시스템 설정에서 비활성화하거나 변경하세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desative ou altere o atalho onde está atribuído para o poder utilizar no Tinycast."
+            "value" : "Desative ou altere o atalho onde está atribuído para o poder utilizar no SpeechCast."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Чтобы использовать сочетание в Tinycast, отключите или измените его в приложении или системных настройках, где оно назначено."
+            "value" : "Чтобы использовать сочетание в SpeechCast, отключите или измените его в приложении или системных настройках, где оно назначено."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "若要在 Tinycast 中使用此快捷键，请在原应用或系统设置中停用或更改它。"
+            "value" : "若要在 SpeechCast 中使用此快捷键，请在原应用或系统设置中停用或更改它。"
           }
         }
       }
@@ -68298,6 +68298,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修正语法"
+          }
+        }
+      }
+    },
+    "Fixing Grammar…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grammatik wird korrigiert …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigiendo gramática…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correction de la grammaire…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文法を修正中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문법 수정 중…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigindo gramática…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исправление грамматики…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在修正语法…"
           }
         }
       }
@@ -86552,54 +86604,54 @@
         }
       }
     },
-    "Lost the connection to Tinycast." : {
+    "Lost the connection to SpeechCast." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Verbindung zu Tinycast wurde unterbrochen."
+            "value" : "Die Verbindung zu SpeechCast wurde unterbrochen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se perdió la conexión con Tinycast."
+            "value" : "Se perdió la conexión con SpeechCast."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La connexion à Tinycast a été interrompue."
+            "value" : "La connexion à SpeechCast a été interrompue."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast との接続が切れました。"
+            "value" : "SpeechCast との接続が切れました。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast와의 연결이 끊겼습니다."
+            "value" : "SpeechCast와의 연결이 끊겼습니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A conexão com o Tinycast foi interrompida."
+            "value" : "A conexão com o SpeechCast foi interrompida."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Соединение с Tinycast потеряно."
+            "value" : "Соединение с SpeechCast потеряно."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "与 Tinycast 的连接已断开。"
+            "value" : "与 SpeechCast 的连接已断开。"
           }
         }
       }
@@ -105951,6 +106003,58 @@
         }
       }
     },
+    "Open SpeechCast with %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast mit %@ öffnen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Abrir SpeechCast con %@?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir SpeechCast avec %@ ?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ でSpeechCastを開きますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@(으)로 SpeechCast를 열까요?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir o SpeechCast com %@?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открывать SpeechCast сочетанием %@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 %@ 打开 SpeechCast？"
+          }
+        }
+      }
+    },
     "Open System Setting" : {
       "localizations" : {
         "de" : {
@@ -106121,58 +106225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开系统设置…"
-          }
-        }
-      }
-    },
-    "Open Tinycast with %@?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast mit %@ öffnen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Abrir Tinycast con %@?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir Tinycast avec %@ ?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ でTinycastを開きますか？"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@(으)로 Tinycast를 열까요?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir o Tinycast com %@?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Открывать Tinycast сочетанием %@?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用 %@ 打开 Tinycast？"
           }
         }
       }
@@ -111808,54 +111860,54 @@
         }
       }
     },
-    "Press %@ to open Tinycast, or type a new shortcut." : {
+    "Press %@ to open SpeechCast, or type a new shortcut." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drücke %@, um Tinycast zu öffnen, oder tippe einen neuen Kurzbefehl."
+            "value" : "Drücke %@, um SpeechCast zu öffnen, oder tippe einen neuen Kurzbefehl."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa %@ para abrir Tinycast o escribe un atajo nuevo."
+            "value" : "Pulsa %@ para abrir SpeechCast o escribe un atajo nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur %@ pour ouvrir Tinycast, ou saisissez un nouveau raccourci."
+            "value" : "Appuyez sur %@ pour ouvrir SpeechCast, ou saisissez un nouveau raccourci."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ を押すとTinycastが開きます。新しいショートカットを入力することもできます。"
+            "value" : "%@ を押すとSpeechCastが開きます。新しいショートカットを入力することもできます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@을(를) 눌러 Tinycast를 열거나 새 단축키를 입력하세요."
+            "value" : "%@을(를) 눌러 SpeechCast를 열거나 새 단축키를 입력하세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pressione %@ para abrir o Tinycast ou introduza um novo atalho."
+            "value" : "Pressione %@ para abrir o SpeechCast ou introduza um novo atalho."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите %@, чтобы открыть Tinycast, или введите новое сочетание."
+            "value" : "Нажмите %@, чтобы открыть SpeechCast, или введите новое сочетание."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按 %@ 打开 Tinycast，或输入新的快捷键。"
+            "value" : "按 %@ 打开 SpeechCast，或输入新的快捷键。"
           }
         }
       }
@@ -121106,54 +121158,54 @@
         }
       }
     },
-    "Required to finish setting up Tinycast." : {
+    "Required to finish setting up SpeechCast." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erforderlich, um die Einrichtung von Tinycast abzuschließen."
+            "value" : "Erforderlich, um die Einrichtung von SpeechCast abzuschließen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Es necesario para terminar de configurar Tinycast."
+            "value" : "Es necesario para terminar de configurar SpeechCast."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Requis pour terminer la configuration de Tinycast."
+            "value" : "Requis pour terminer la configuration de SpeechCast."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycastの設定を完了するには必須です。"
+            "value" : "SpeechCastの設定を完了するには必須です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast 설정을 완료하려면 필요합니다."
+            "value" : "SpeechCast 설정을 완료하려면 필요합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Necessário para concluir a configuração do Tinycast."
+            "value" : "Necessário para concluir a configuração do SpeechCast."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Требуется, чтобы завершить настройку Tinycast."
+            "value" : "Требуется, чтобы завершить настройку SpeechCast."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成 Tinycast 设置所必需。"
+            "value" : "完成 SpeechCast 设置所必需。"
           }
         }
       }
@@ -122870,6 +122922,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改写"
+          }
+        }
+      }
+    },
+    "Rewriting…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird umgeschrieben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescribiendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réécriture…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き換え中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시 쓰는 중…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescrevendo…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переписывание…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在改写…"
           }
         }
       }
@@ -138237,6 +138341,220 @@
         }
       }
     },
+    "SpeechCast %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@"
+          }
+        }
+      }
+    },
+    "SpeechCast %@ could not be installed. Check for updates to try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@ konnte nicht installiert werden. Suche nach Updates, um es erneut zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo instalar SpeechCast %@. Busca actualizaciones para volver a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@ n’a pas pu être installé. Recherchez les mises à jour pour réessayer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@ をインストールできませんでした。もう一度アップデートを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@을(를) 설치할 수 없습니다. 업데이트를 다시 확인해 보세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível instalar o SpeechCast %@. Procure atualizações para tentar novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось установить SpeechCast %@. Проверьте обновления, чтобы повторить попытку."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法安装 SpeechCast %@。请检查更新后重试。"
+          }
+        }
+      }
+    },
+    "SpeechCast %@ · last synced %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · zuletzt synchronisiert %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %@ · last synced %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · última sincronización %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · dernière synchronisation %2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · 最終同期：%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · 마지막 동기화: %2$@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · última sincronização %2$@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · последняя синхронизация: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast %1$@ · 上次同步：%2$@"
+          }
+        }
+      }
+    },
+    "SpeechCast can’t open this link" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast kann diesen Link nicht öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast no puede abrir este enlace"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast ne peut pas ouvrir ce lien"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast はこのリンクを開けません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast에서 이 링크를 열 수 없음"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SpeechCast não consegue abrir este link"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast не может открыть эту ссылку"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast 无法打开此链接"
+          }
+        }
+      }
+    },
     "SpeechCast could not be replaced. %@" : {
       "localizations" : {
         "de" : {
@@ -138349,6 +138667,162 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SpeechCast 无法连接到 GitHub。"
+          }
+        }
+      }
+    },
+    "SpeechCast couldn't save to its presets file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast konnte seine Voreinstellungsdatei nicht speichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast no pudo guardar su archivo de preajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast n’a pas pu enregistrer son fichier de préréglages."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCastはプリセットファイルに保存できませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast가 프리셋 파일에 저장할 수 없습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SpeechCast não conseguiu salvar no arquivo de predefinições."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast не смог сохранить данные в файл шаблонов."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast 无法保存到预设文件。"
+          }
+        }
+      }
+    },
+    "SpeechCast learns what you pick on each Mac, so ranking stays there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast lernt auf jedem Mac, was du auswählst, deshalb bleibt die Reihenfolge dort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast aprende lo que eliges en cada Mac, así que la clasificación se queda en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast apprend ce que vous choisissez sur chaque Mac, donc le classement y reste."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCastは各Macで選んだ項目を学習するため、順位付けはそのMacに残ります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast는 각 Mac에서 선택한 항목을 학습하므로 순위는 해당 Mac에 남습니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SpeechCast aprende o que você escolhe em cada Mac, então a classificação fica nele."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast запоминает ваш выбор на каждом Mac, поэтому ранжирование остаётся на нём."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast 会学习你在每台 Mac 上的选择，因此排序保留在该 Mac 上。"
+          }
+        }
+      }
+    },
+    "SpeechCast was updated while it was running. Open Settings again after it relaunches." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast wurde aktualisiert, während es lief. Öffne die Einstellungen nach dem Neustart erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast se actualizó mientras estaba abierto. Abre Ajustes de nuevo cuando vuelva a abrirse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast a été mis à jour pendant son exécution. Rouvrez les Réglages après son redémarrage."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCastは実行中にアップデートされました。再起動後に、もう一度設定を開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast가 실행 중에 업데이트되었습니다. 다시 실행한 후 설정을 다시 여십시오."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O SpeechCast foi atualizado enquanto estava aberto. Abra os Ajustes novamente depois que ele reabrir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast обновился во время работы. Откройте настройки снова после перезапуска."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SpeechCast 在运行期间已更新。请在它重新打开后再次打开“设置”。"
           }
         }
       }
@@ -140643,6 +141117,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "总结"
+          }
+        }
+      }
+    },
+    "Summarizing…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird zusammengefasst…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumiendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résumé en cours…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要約中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "요약 중…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumindo…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Составление краткого изложения…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在总结…"
           }
         }
       }
@@ -150237,54 +150763,54 @@
         }
       }
     },
-    "The steps Tinycast showed on first launch." : {
+    "The steps SpeechCast showed on first launch." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Schritte, die Tinycast beim ersten Start gezeigt hat."
+            "value" : "Die Schritte, die SpeechCast beim ersten Start gezeigt hat."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los pasos que Tinycast mostró en el primer inicio."
+            "value" : "Los pasos que SpeechCast mostró en el primer inicio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les étapes présentées par Tinycast au premier lancement."
+            "value" : "Les étapes présentées par SpeechCast au premier lancement."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "初回起動時にTinycastが表示した手順です。"
+            "value" : "初回起動時にSpeechCastが表示した手順です。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "처음 실행할 때 Tinycast가 보여 준 단계입니다."
+            "value" : "처음 실행할 때 SpeechCast가 보여 준 단계입니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os passos que o Tinycast mostrou no primeiro arranque."
+            "value" : "Os passos que o SpeechCast mostrou no primeiro arranque."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Шаги, которые Tinycast показал при первом запуске."
+            "value" : "Шаги, которые SpeechCast показал при первом запуске."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast 首次启动时显示的步骤。"
+            "value" : "SpeechCast 首次启动时显示的步骤。"
           }
         }
       }
@@ -151931,60 +152457,60 @@
         }
       }
     },
-    "This backup was made by a different version of Tinycast (format %lld, expected %lld). Export again from the Mac that has your setup." : {
+    "This backup was made by a different version of SpeechCast (format %lld, expected %lld). Export again from the Mac that has your setup." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Backup wurde mit einer anderen Tinycast-Version erstellt (Format %lld, erwartet %lld). Exportiere es erneut auf dem Mac mit deiner Einrichtung."
+            "value" : "Dieses Backup wurde mit einer anderen SpeechCast-Version erstellt (Format %lld, erwartet %lld). Exportiere es erneut auf dem Mac mit deiner Einrichtung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This backup was made by a different version of Tinycast (format %lld, expected %lld). Export again from the Mac that has your setup."
+            "value" : "This backup was made by a different version of SpeechCast (format %lld, expected %lld). Export again from the Mac that has your setup."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta copia de seguridad se creó con otra versión de Tinycast (formato %lld, se esperaba %lld). Vuelve a exportarla desde el Mac que tiene tu configuración."
+            "value" : "Esta copia de seguridad se creó con otra versión de SpeechCast (formato %lld, se esperaba %lld). Vuelve a exportarla desde el Mac que tiene tu configuración."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette sauvegarde a été créée par une autre version de Tinycast (format %lld, attendu %lld). Exportez à nouveau depuis le Mac contenant votre configuration."
+            "value" : "Cette sauvegarde a été créée par une autre version de SpeechCast (format %lld, attendu %lld). Exportez à nouveau depuis le Mac contenant votre configuration."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このバックアップは、別のバージョンのTinycastで作成されました（フォーマット%lld、想定は%lld）。設定済みのMacからもう一度書き出してください。"
+            "value" : "このバックアップは、別のバージョンのSpeechCastで作成されました（フォーマット%lld、想定は%lld）。設定済みのMacからもう一度書き出してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "이 백업은 다른 버전의 Tinycast에서 생성되었습니다(형식 %1$lld, 예상 형식 %2$lld). 설정이 있는 Mac에서 다시 내보내십시오."
+            "value" : "이 백업은 다른 버전의 SpeechCast에서 생성되었습니다(형식 %1$lld, 예상 형식 %2$lld). 설정이 있는 Mac에서 다시 내보내십시오."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este backup foi criado por outra versão do Tinycast (formato %1$lld, esperado %2$lld). Exporte novamente do Mac com a sua configuração."
+            "value" : "Este backup foi criado por outra versão do SpeechCast (formato %1$lld, esperado %2$lld). Exporte novamente do Mac com a sua configuração."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Эта резервная копия создана другой версией Tinycast (формат %1$lld, ожидается %2$lld). Экспортируйте заново с Mac, где находится ваша конфигурация."
+            "value" : "Эта резервная копия создана другой версией SpeechCast (формат %1$lld, ожидается %2$lld). Экспортируйте заново с Mac, где находится ваша конфигурация."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此备份由不同版本的 Tinycast 创建（格式 %lld，预期 %lld）。请从保存有你的配置的 Mac 上重新导出。"
+            "value" : "此备份由不同版本的 SpeechCast 创建（格式 %lld，预期 %lld）。请从保存有你的配置的 Mac 上重新导出。"
           }
         }
       }
@@ -154296,168 +154822,6 @@
         }
       }
     },
-    "Tinycast %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@"
-          }
-        }
-      }
-    },
-    "Tinycast %@ could not be installed. Check for updates to try again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@ konnte nicht installiert werden. Suche nach Updates, um es erneut zu versuchen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo instalar Tinycast %@. Busca actualizaciones para volver a intentarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@ n’a pas pu être installé. Recherchez les mises à jour pour réessayer."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@ をインストールできませんでした。もう一度アップデートを確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@을(를) 설치할 수 없습니다. 업데이트를 다시 확인해 보세요."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível instalar o Tinycast %@. Procure atualizações para tentar novamente."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Не удалось установить Tinycast %@. Проверьте обновления, чтобы повторить попытку."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法安装 Tinycast %@。请检查更新后重试。"
-          }
-        }
-      }
-    },
-    "Tinycast %@ · last synced %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · zuletzt synchronisiert %2$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %@ · last synced %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · última sincronización %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · dernière synchronisation %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · 最終同期：%2$@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · 마지막 동기화: %2$@"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · última sincronização %2$@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · последняя синхронизация: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast %1$@ · 上次同步：%2$@"
-          }
-        }
-      }
-    },
     "Tinycast Needs Accessibility Access" : {
       "localizations" : {
         "de" : {
@@ -154686,58 +155050,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 可以为每个文件夹建立索引。"
-          }
-        }
-      }
-    },
-    "Tinycast can’t open this link" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast kann diesen Link nicht öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast no puede abrir este enlace"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast ne peut pas ouvrir ce lien"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast はこのリンクを開けません"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast에서 이 링크를 열 수 없음"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast não consegue abrir este link"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast не может открыть эту ссылку"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 无法打开此链接"
           }
         }
       }
@@ -155264,58 +155576,6 @@
         }
       }
     },
-    "Tinycast couldn't save to its presets file." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast konnte seine Voreinstellungsdatei nicht speichern."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast no pudo guardar su archivo de preajustes."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast n’a pas pu enregistrer son fichier de préréglages."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastはプリセットファイルに保存できませんでした。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast가 프리셋 파일에 저장할 수 없습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast não conseguiu salvar no arquivo de predefinições."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast не смог сохранить данные в файл шаблонов."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 无法保存到预设文件。"
-          }
-        }
-      }
-    },
     "Tinycast has no access to the camera." : {
       "localizations" : {
         "de" : {
@@ -155544,58 +155804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 已准备就绪。在设置中指定快捷键，即可随时唤出。"
-          }
-        }
-      }
-    },
-    "Tinycast learns what you pick on each Mac, so ranking stays there." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast lernt auf jedem Mac, was du auswählst, deshalb bleibt die Reihenfolge dort."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast aprende lo que eliges en cada Mac, así que la clasificación se queda en él."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast apprend ce que vous choisissez sur chaque Mac, donc le classement y reste."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastは各Macで選んだ項目を学習するため、順位付けはそのMacに残ります。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast는 각 Mac에서 선택한 항목을 학습하므로 순위는 해당 Mac에 남습니다."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast aprende o que você escolhe em cada Mac, então a classificação fica nele."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast запоминает ваш выбор на каждом Mac, поэтому ранжирование остаётся на нём."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 会学习你在每台 Mac 上的选择，因此排序保留在该 Mac 上。"
           }
         }
       }
@@ -156176,58 +156384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tinycast 会自行设置 %@，因此不会使用此值。"
-          }
-        }
-      }
-    },
-    "Tinycast was updated while it was running. Open Settings again after it relaunches." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast wurde aktualisiert, während es lief. Öffne die Einstellungen nach dem Neustart erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast se actualizó mientras estaba abierto. Abre Ajustes de nuevo cuando vuelva a abrirse."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast a été mis à jour pendant son exécution. Rouvrez les Réglages après son redémarrage."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastは実行中にアップデートされました。再起動後に、もう一度設定を開いてください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast가 실행 중에 업데이트되었습니다. 다시 실행한 후 설정을 다시 여십시오."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O Tinycast foi atualizado enquanto estava aberto. Abra os Ajustes novamente depois que ele reabrir."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast обновился во время работы. Откройте настройки снова после перезапуска."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast 在运行期间已更新。请在它重新打开后再次打开“设置”。"
           }
         }
       }
@@ -158601,6 +158757,58 @@
         }
       }
     },
+    "Translating…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird übersetzt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduciendo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻訳中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "번역 중…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduzindo…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перевод…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在翻译…"
+          }
+        }
+      }
+    },
     "Transportation" : {
       "localizations" : {
         "de" : {
@@ -159679,54 +159887,54 @@
         }
       }
     },
-    "Turn off Spotlight’s shortcut and use it for Tinycast." : {
+    "Turn off Spotlight’s shortcut and use it for SpeechCast." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deaktiviere den Spotlight-Kurzbefehl und verwende ihn für Tinycast."
+            "value" : "Deaktiviere den Spotlight-Kurzbefehl und verwende ihn für SpeechCast."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva el atajo de Spotlight y úsalo para Tinycast."
+            "value" : "Desactiva el atajo de Spotlight y úsalo para SpeechCast."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivez le raccourci de Spotlight et utilisez-le pour Tinycast."
+            "value" : "Désactivez le raccourci de Spotlight et utilisez-le pour SpeechCast."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotlightのショートカットをオフにして、Tinycastで使います。"
+            "value" : "Spotlightのショートカットをオフにして、SpeechCastで使います。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spotlight 단축키를 끄고 Tinycast에 사용합니다."
+            "value" : "Spotlight 단축키를 끄고 SpeechCast에 사용합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desative o atalho do Spotlight e utilize-o para o Tinycast."
+            "value" : "Desative o atalho do Spotlight e utilize-o para o SpeechCast."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Отключите сочетание клавиш Spotlight и используйте его для Tinycast."
+            "value" : "Отключите сочетание клавиш Spotlight и используйте его для SpeechCast."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭 Spotlight 的快捷键，改用于 Tinycast。"
+            "value" : "关闭 Spotlight 的快捷键，改用于 SpeechCast。"
           }
         }
       }
@@ -160606,54 +160814,54 @@
         }
       }
     },
-    "Type the shortcut you want to open Tinycast with." : {
+    "Type the shortcut you want to open SpeechCast with." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drücke den Kurzbefehl, mit dem du Tinycast öffnen möchtest."
+            "value" : "Drücke den Kurzbefehl, mit dem du SpeechCast öffnen möchtest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa el atajo con el que quieres abrir Tinycast."
+            "value" : "Pulsa el atajo con el que quieres abrir SpeechCast."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur le raccourci qui ouvrira Tinycast."
+            "value" : "Appuyez sur le raccourci qui ouvrira SpeechCast."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycastを開くのに使うショートカットを押してください。"
+            "value" : "SpeechCastを開くのに使うショートカットを押してください。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tinycast를 열 때 사용할 단축키를 누르세요."
+            "value" : "SpeechCast를 열 때 사용할 단축키를 누르세요."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pressione o atalho com que pretende abrir o Tinycast."
+            "value" : "Pressione o atalho com que pretende abrir o SpeechCast."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Нажмите сочетание клавиш, которым хотите открывать Tinycast."
+            "value" : "Нажмите сочетание клавиш, которым хотите открывать SpeechCast."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按下您想用来打开 Tinycast 的快捷键。"
+            "value" : "按下您想用来打开 SpeechCast 的快捷键。"
           }
         }
       }
@@ -160776,7 +160984,6 @@
     },
     "URL" : {
       "comment" : "Subtitle on the Open in Browser row for a typed web address",
-      "shouldTranslate" : false,
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -160832,7 +161039,8 @@
             "value" : "URL"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "URL Decode" : {
       "localizations" : {
@@ -170692,7 +170900,6 @@
     },
     "esc" : {
       "comment" : "Escape keycap legend; keep it short",
-      "shouldTranslate" : false,
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -170748,7 +170955,8 @@
             "value" : "esc"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "extensions-install-section" : {
       "localizations" : {
@@ -170927,7 +171135,6 @@
       "shouldTranslate" : false
     },
     "https://example.com" : {
-      "shouldTranslate" : false,
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -170983,7 +171190,8 @@
             "value" : "https://example.com"
           }
         }
-      }
+      },
+      "shouldTranslate" : false
     },
     "in %@" : {
       "comment" : "A countdown, e.g. “in 5 min”",
@@ -177657,266 +177865,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "⌘↵ 存储。"
-          }
-        }
-      }
-    },
-    "Fixing Grammar…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Grammatik wird korrigiert …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrigiendo gramática…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correction de la grammaire…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文法を修正中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문법 수정 중…"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrigindo gramática…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Исправление грамматики…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在修正语法…"
-          }
-        }
-      }
-    },
-    "Relaunch Tinycast?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast neu starten?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Volver a abrir Tinycast?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Relancer Tinycast ?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycastを再起動しますか?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tinycast를 다시 실행하시겠습니까?"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reabrir o Tinycast?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перезапустить Tinycast?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要重新打开 Tinycast 吗？"
-          }
-        }
-      }
-    },
-    "Rewriting…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird umgeschrieben …"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reescribiendo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réécriture…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書き換え中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "다시 쓰는 중…"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reescrevendo…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Переписывание…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在改写…"
-          }
-        }
-      }
-    },
-    "Summarizing…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird zusammengefasst…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resumiendo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résumé en cours…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要約中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "요약 중…"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resumindo…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Составление краткого изложения…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在总结…"
-          }
-        }
-      }
-    },
-    "Translating…" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird übersetzt…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduciendo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduction…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "翻訳中…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "번역 중…"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Traduzindo…"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Перевод…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在翻译…"
           }
         }
       }

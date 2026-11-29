@@ -9,7 +9,7 @@ enum OnboardingSetupPages {
             VStack(spacing: compact ? Theme.Spacing.xl : Theme.Spacing.xxl) {
                 Icon(symbol: "accessibility", compact: compact)
                 Header(title: "Paste in Active App") {
-                    Text("Accessibility lets Tinycast paste clipboard items and insert snippets.")
+                    Text("Accessibility lets SpeechCast paste clipboard items and insert snippets.")
                         .foregroundStyle(.secondary)
                 }
                 VStack(spacing: Theme.Spacing.lg) {
@@ -29,7 +29,7 @@ enum OnboardingSetupPages {
                     .background(Theme.Colors.cardFill, in: Capsule())
                     .accessibilityElement(children: .combine)
                     if !trusted {
-                        Text("Required to finish setting up Tinycast.")
+                        Text("Required to finish setting up SpeechCast.")
                             .font(.callout).foregroundStyle(.secondary)
                     }
                 }
