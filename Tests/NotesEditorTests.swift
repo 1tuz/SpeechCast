@@ -452,7 +452,10 @@ struct NotesEditorTests {
                 check("the Markdown line is laid out before the click", false)
                 continue
             }
-            click(CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window)
+            probeClick(
+                "prefix \(item.prefix.debugDescription) render=\(item.rendersMarkdown) reveal=\(item.revealed)",
+                CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window,
+                marker: NSRange(location: lineStart, length: item.prefix.utf16.count))
 
             let expectedOffset = lineStart + (item.hidden ? item.prefix.utf16.count : 0)
             let description =
@@ -483,7 +486,9 @@ struct NotesEditorTests {
         for (hit, edge) in [(bold.location - 1, bold.location), (NSMaxRange(bold) + 1, NSMaxRange(bold))] {
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             let point = CGPoint(x: bounds.minX + line.locationForCharacter(at: hit).x, y: bounds.midY)
-            click(point, in: textView, window: editor.window)
+            probeClick(
+                "inline hit=\(hit)", point, in: textView, window: editor.window,
+                marker: NSRange(location: lineStart + bold.location - 2, length: 2))
             check(
                 "a click inside an inline delimiter moves next to the formatted text",
                 textView.selectedRange() == NSRange(location: lineStart + edge, length: 0))
@@ -531,6 +536,39 @@ struct NotesEditorTests {
             dx: fragment.layoutFragmentFrame.minX + textView.textContainerOrigin.x,
             dy: fragment.layoutFragmentFrame.minY + textView.textContainerOrigin.y)
         return (line, bounds)
+    }
+
+    /// One click with the editor's selection policy taken off, then the real one.
+    private static func probeClick(
+        _ label: String, _ point: CGPoint, in textView: NSTextView, window: NSWindow,
+        marker: NSRange
+    ) {
+        guard let layout = textView.textLayoutManager, let content = textView.textContentStorage else { return }
+        let container = CGPoint(
+            x: point.x - textView.textContainerOrigin.x, y: point.y - textView.textContainerOrigin.y)
+        var segments: [CGRect] = []
+        if let start = content.location(content.documentRange.location, offsetBy: marker.location),
+            let end = content.location(start, offsetBy: marker.length)
+            , let range = NSTextRange(location: start, end: end)
+        {
+            layout.enumerateTextSegments(in: range, type: .standard, options: []) { _, frame, _, _ in
+                segments.append(frame)
+                return true
+            }
+        }
+        let fragment = layout.textLayoutFragment(for: container)
+        let delegate = textView.delegate
+        textView.delegate = nil
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        click(point, in: textView, window: window)
+        let raw = textView.selectedRange()
+        textView.delegate = delegate
+        click(point, in: textView, window: window)
+        let font = textView.textStorage?.attribute(.font, at: marker.location, effectiveRange: nil)
+        print(
+            "PROBE \(label): click=\(point) container=\(container) raw=\(raw) selected=\(textView.selectedRange()) "
+                + "marker=\(marker) segments=\(segments) fragment=\(String(describing: fragment?.rangeInElement)) "
+                + "font=\(String(describing: font)) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
     }
 
     private static func click(_ point: CGPoint, in textView: NSTextView, window: NSWindow) {
