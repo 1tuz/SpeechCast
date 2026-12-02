@@ -7,6 +7,21 @@ struct SpeechRuntimeRule: Equatable, Sendable {
 }
 
 extension SpeechRuntimeHTTP {
+    func normalizeDictation(_ rawText: String) async throws -> String {
+        let body = try json(["text": rawText, "cleanup": false])
+        let data = try await request("POST", "/v1/text/normalize", body: body,
+                                     contentType: "application/json")
+        let response = try JSONDecoder().decode(NormalizationResponse.self, from: data)
+        guard response.raw_text == rawText else {
+            throw SpeechVoiceFailure(detail: "Speech Runtime returned an invalid normalization response")
+        }
+        return response.text
+    }
+
+    private struct NormalizationResponse: Decodable {
+        let raw_text: String
+        let text: String
+    }
     /// Transcript-only cleanup and exact substitution, performed entirely by the Runtime.
     func processDictation(text: String, cleanup: Bool, rules: [SpeechRuntimeRule]) async throws -> String {
         try await processDictation(text: text, cleanup: cleanup, rules: rules) { body in
