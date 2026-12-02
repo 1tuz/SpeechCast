@@ -5,10 +5,13 @@ import SwiftUI
 struct FocusSettingsView: View {
     @Environment(AppCore.self) private var core
     @Environment(FocusSessionCoordinator.self) private var focus
+    @Environment(MainAppLink.self) private var mainApp
     @State private var siteInput = ""
     @State private var showingAppPicker = false
 
     private var profile: FocusProfile? { focus.selectedProfile }
+    /// The session belongs to the main app; the pane shows what the link mirrors.
+    private var session: MainAppStatus.Focus { mainApp.status.focus }
 
     var body: some View {
         Form {
@@ -46,10 +49,11 @@ struct FocusSettingsView: View {
                     .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(.secondary)
                 VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                    Text(focus.activeProfile?.name ?? "Сеанс не запущен")
+                    Text(session.profileName ?? "Сеанс не запущен")
                         .font(.headline)
-                    if focus.isActive {
-                        Text(focus.clockText + (focus.isPaused ? " · Пауза" : ""))
+                    if session.isActive {
+                        Text(FocusSessionCoordinator.clock(session.remainingSeconds)
+                            + (session.isPaused ? " · Пауза" : ""))
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(.secondary)
                     } else {
@@ -59,13 +63,13 @@ struct FocusSettingsView: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if focus.isActive {
-                    Button(focus.isPaused ? "Продолжить" : "Пауза") {
-                        if focus.isPaused { focus.resume() } else { focus.pause() }
+                if session.isActive {
+                    Button(session.isPaused ? "Продолжить" : "Пауза") {
+                        mainApp.send(session.isPaused ? .focusResume : .focusPause)
                     }
-                    Button("Завершить") { focus.finish() }
+                    Button("Завершить") { mainApp.send(.focusFinish) }
                 } else {
-                    Button("Начать") { _ = focus.start() }
+                    Button("Начать") { mainApp.send(.focusStart(nil, nil)) }
                         .buttonStyle(.borderedProminent)
                 }
             }

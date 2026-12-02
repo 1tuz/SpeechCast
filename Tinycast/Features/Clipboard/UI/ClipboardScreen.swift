@@ -131,7 +131,8 @@ struct ClipboardScreen: PaletteScreen {
                     if let imageURL = store.imageURL(for: item) {
                         ClipboardImageAnnotationSheet(imageURL: imageURL) { image in
                             await store.addImage(
-                                image, sourceBundleID: item.sourceBundleID, requireDatabaseWrite: true)
+                                image, sourceBundleID: item.sourceBundleID,
+                                capture: store.captureGeneration, requireDatabaseWrite: true)
                         }
                         .frame(minWidth: 560, minHeight: 440)
                     } else {

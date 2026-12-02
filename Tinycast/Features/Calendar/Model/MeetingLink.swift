@@ -156,6 +156,49 @@ extension MeetingLink {
             }
         }
 
+        /// Host suffixes, matched whole or as a subdomain. Disjoint by construction.
+        private static let hostSuffixes: [Provider: [String]] = [
+            .zoom: ["zoom.us", "zoom.com", "zoomgov.com"],
+            .googleMeet: ["meet.google.com"],
+            .teams: ["teams.microsoft.com", "teams.microsoft.us", "teams.live.com"],
+            .webex: ["webex.com", "webex.com.cn"],
+            .jitsi: ["meet.jit.si", "8x8.vc"],
+            .whereby: ["whereby.com"],
+            .chime: ["chime.aws"],
+            .gotoMeeting: ["gotomeeting.com", "gotomeet.me", "app.goto.com"],
+            .blueJeans: ["bluejeans.com"],
+            .skype: ["join.skype.com"],
+            .telemost: ["telemost.yandex.ru", "telemost.yandex.com", "telemost.360.yandex.ru"]
+        ]
+
+        /// The conversation providers match the host exactly — their documented invite
+        /// forms all live on one fixed host, and `evil.t.me` is not Telegram.
+        private static let exactHosts: [String: Provider] = [
+            "t.me": .telegram,
+            "chat.whatsapp.com": .whatsapp,
+            "wa.me": .whatsapp,
+            "signal.me": .signal,
+            "signal.link": .signal,
+            "signal.group": .signal,
+            "discord.gg": .discord,
+            "discord.com": .discord,
+            "invite.viber.com": .viber,
+            "chat.viber.com": .viber,
+            "m.me": .messenger,
+            "line.me": .line,
+            "chat.weixin.qq.com": .wechat,
+            "open.kakao.com": .kakaotalk,
+            "pf.kakao.com": .kakaotalk,
+        ]
+
+        init?(host: String) {
+            if let exact = Self.exactHosts[host] { self = exact; return }
+            guard let match = Self.hostSuffixes.first(where: { _, suffixes in
+                suffixes.contains { host == $0 || host.hasSuffix("." + $0) }
+            }) else { return nil }
+            self = match.key
+        }
+
         /// Whether opening this link is a conversation action rather than joining a call.
         /// Per-URL, because Signal mixes both: `signal.link/#key=…` is a call, while
         /// `signal.me/#p/…` and `signal.group/…` open a chat. Everything else is one or
@@ -177,58 +220,6 @@ extension MeetingLink {
             isConversation(url: url) ? String(localized: "Open") : String(localized: "Join")
         }
 
-        /// Two matchers: the classic meeting services match whole host or any subdomain
-        /// of it, because enterprises put their own rooms on `acme.zoom.us`. The
-        /// conversation providers match the host exactly — their documented invite
-        /// forms all live on one fixed host, and `evil.t.me` is not Telegram.
-        private static let subdomainProviders: [(Provider, [String])] = [
-            (.zoom, ["zoom.us", "zoom.com", "zoomgov.com"]),
-            (.googleMeet, ["meet.google.com"]),
-            (.teams, ["teams.microsoft.com", "teams.microsoft.us", "teams.live.com"]),
-            (.webex, ["webex.com", "webex.com.cn"]),
-            (.jitsi, ["meet.jit.si", "8x8.vc"]),
-            (.whereby, ["whereby.com"]),
-            (.chime, ["chime.aws"]),
-            (.gotoMeeting, ["gotomeeting.com", "gotomeet.me", "app.goto.com"]),
-            (.blueJeans, ["bluejeans.com"]),
-            (.skype, ["join.skype.com"]),
-            (.telemost, ["telemost.yandex.ru", "telemost.yandex.com", "telemost.360.yandex.ru"]),
-        ]
-
-        private static let exactHosts: [String: Provider] = [
-            "t.me": .telegram,
-            "chat.whatsapp.com": .whatsapp,
-            "wa.me": .whatsapp,
-            "signal.me": .signal,
-            "signal.link": .signal,
-            "signal.group": .signal,
-            "discord.gg": .discord,
-            "discord.com": .discord,
-            "invite.viber.com": .viber,
-            "chat.viber.com": .viber,
-            "m.me": .messenger,
-            "line.me": .line,
-            "chat.weixin.qq.com": .wechat,
-            "open.kakao.com": .kakaotalk,
-            "pf.kakao.com": .kakaotalk,
-        ]
-
-        /// Flattened and ordered longest-first, so `meet.jit.si` can never be
-        /// mistaken for a shorter suffix it ends with.
-        private static let suffixLookup: [(suffix: String, provider: Provider)] =
-            subdomainProviders.flatMap { provider, suffixes in
-                suffixes.map { (suffix: $0, provider: provider) }
-            }
-            .sorted { $0.suffix.count > $1.suffix.count }
-
-        init?(host: String) {
-            if let exact = Self.exactHosts[host] { self = exact; return }
-            guard let match = Self.suffixLookup.first(where: { suffix, _ in
-                host == suffix || host.hasSuffix("." + suffix)
-            }) else { return nil }
-            self = match.provider
-        }
-
         /// Whether the URL's shape is the provider's documented meeting or conversation
         /// entry point, rather than a download page, a profile, or one of the site's
         /// other pages. Takes the whole URL because some providers keep the interesting
@@ -244,9 +235,8 @@ extension MeetingLink {
                 return segments.count == 1 && segments[0] != "tel"
             case .teams:
                 return segments.contains("meetup-join") || segments.contains("meet")
-            // Telemost: telemost.yandex.ru/j/<id>, and the room id never has a slash.
             case .telemost:
-                return segments.first == "j" && segments.count == 2
+                return segments.first == "j" && segments.count > 1
             // Telegram (core.telegram.org/api/links): t.me/+<hash> and
             // t.me/joinchat/<hash> private invites, t.me/addlist/<hash> folder invites,
             // and t.me/<username> or t.me/<username>/<message id> for a public chat.

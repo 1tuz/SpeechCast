@@ -14,7 +14,7 @@ final class FocusSessionCoordinator {
     private(set) var lastError: String?
 
     @ObservationIgnored private weak var core: AppCore?
-    @ObservationIgnored private let fileURL = AppPaths.applicationSupport()
+    private static let fileURL = AppPaths.applicationSupport()
         .appendingPathComponent("focus-sessions.json")
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var appObserver: NSObjectProtocol?
@@ -33,14 +33,18 @@ final class FocusSessionCoordinator {
         let defaults = FocusProfile.initial
         profiles = defaults
         selectedProfileID = defaults[0].id
-        if let data = try? Data(contentsOf: fileURL),
-           let saved = try? JSONDecoder().decode(FocusSavedState.self, from: data),
-           !saved.profiles.isEmpty {
+        if let saved = Self.readProfiles() {
             profiles = saved.profiles
-            selectedProfileID = saved.profiles.contains { $0.id == saved.selectedProfileID }
-                ? saved.selectedProfileID : saved.profiles[0].id
+            selectedProfileID = saved.selectedProfileID
             session = saved.session
         }
+    }
+
+    /// Profiles are edited from Settings' own process; the file is what both share.
+    func reloadProfiles() {
+        guard let saved = Self.readProfiles() else { return }
+        profiles = saved.profiles
+        selectedProfileID = saved.selectedProfileID
     }
 
     var selectedProfile: FocusProfile? { profiles.first { $0.id == selectedProfileID } }
@@ -50,9 +54,15 @@ final class FocusSessionCoordinator {
     }
     var isActive: Bool { session != nil }
     var isPaused: Bool { session?.pausedSeconds != nil }
-    var clockText: String {
-        let seconds = max(0, remainingSeconds)
+    var clockText: String { Self.clock(remainingSeconds) }
+
+    static func clock(_ remaining: Int) -> String {
+        let seconds = max(0, remaining)
         return String(format: "%02d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)
+    }
+
+    private static func readProfiles() -> FocusSavedState? {
+        FocusSavedState.read(from: fileURL)
     }
 
     func startMonitoring() {
@@ -380,11 +390,12 @@ final class FocusSessionCoordinator {
 
     private func persist() {
         let saved = FocusSavedState(
-            profiles: profiles, selectedProfileID: selectedProfileID, session: session)
+            profiles: profiles, selectedProfileID: selectedProfileID,
+            session: ProcessRole.current == .main ? session : Self.readProfiles()?.session)
         do {
             try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(saved).write(to: fileURL, options: .atomic)
+                at: Self.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(saved).write(to: Self.fileURL, options: .atomic)
             lastError = nil
         } catch {
             lastError = error.localizedDescription

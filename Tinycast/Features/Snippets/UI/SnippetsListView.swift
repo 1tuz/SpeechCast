@@ -48,38 +48,65 @@ struct SnippetsList: View {
     let onActivate: () -> Void
     let onActions: (SnippetBrowserRow) -> Void
 
+    private enum Row: Identifiable {
+        case header(String)
+        case item(SnippetBrowserRow)
+        var id: String {
+            switch self {
+            case .header(let title): return "header-" + title
+            case .item(let record): return record.id
+            }
+        }
+    }
+
     private var firstRowSelected: Bool {
         selectedID != nil && selectedID == results.first?.id
     }
 
+    /// Responses lead, then the store's pinned-first order, so this emits a header on each boundary.
+    private var rows: [Row] {
+        var rows: [Row] = []
+        var currentTitle: String?
+        for record in results {
+            let title: String
+            if record.isResponse {
+                title = String(localized: "Recent AI Responses")
+            } else if record.snippet?.isPinned == true {
+                title = String(localized: "Pinned")
+            } else {
+                title = String(localized: "Snippets")
+            }
+            if title != currentTitle {
+                rows.append(.header(title))
+                currentTitle = title
+            }
+            rows.append(.item(record))
+        }
+        return rows
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
+        let rows = rows
+        return ScrollViewReader { proxy in
             ScrollView {
                 LazyVStack(spacing: 0) {
-                    ForEach(results) { record in
-                        if record.isResponse, record.id == results.first?.id {
-                            SectionHeader(title: "Recent AI Responses", isFirst: true)
-                        } else if record.isPinned,
-                            record.id == results.first(where: { $0.isPinned && !$0.isResponse })?.id
-                        {
-                            SectionHeader(title: "Pinned")
-                        } else if !record.isResponse, !record.isPinned,
-                            record.id
-                                == results.first(where: { !$0.isResponse && !$0.isPinned })?.id
-                        {
-                            SectionHeader(title: "Snippets")
+                    ForEach(rows) { row in
+                        switch row {
+                        case .header(let title):
+                            SectionHeader(title: title, isFirst: row.id == rows.first?.id)
+                        case .item(let record):
+                            SnippetRow(row: record, selected: record.id == selectedID)
+                                .selectionFrame(record.id == selectedID)
+                                .contentShape(Rectangle())
+                                .onTapGesture { onSelect(record) }
+                                .simultaneousGesture(
+                                    TapGesture(count: 2).onEnded {
+                                        onSelect(record)
+                                        onActivate()
+                                    }
+                                )
+                                .onRightClick { onActions(record) }
                         }
-                        SnippetRow(row: record, selected: record.id == selectedID)
-                            .selectionFrame(record.id == selectedID)
-                            .contentShape(Rectangle())
-                            .onTapGesture { onSelect(record) }
-                            .simultaneousGesture(
-                                TapGesture(count: 2).onEnded {
-                                    onSelect(record)
-                                    onActivate()
-                                }
-                            )
-                            .onRightClick { onActions(record) }
                     }
                 }
                 .padding(.horizontal, metrics.spacing.md)
@@ -113,8 +140,9 @@ private struct SnippetRow: View {
     var body: some View {
         IconCache.observeStyle()
         return HStack(spacing: metrics.spacing.lg) {
-            Image(nsImage: IconCache.symbolIcon(named: row.isResponse ? "sparkles" : "curlybraces"))
-                .resizable()
+            IconTile(
+                symbol: row.isResponse ? "sparkles" : "curlybraces",
+                tint: SettingsTab.snippets.tint, extent: IconCache.appIconBody)
                 .frame(width: metrics.size.resultRowIcon, height: metrics.size.resultRowIcon)
             Text(row.name)
                 .font(metrics.typography.rowTitle)
@@ -176,18 +204,8 @@ private struct SnippetInfoSection: View {
 
     private struct InfoRow: Identifiable {
         let label: String
-        let value: Text
+        let value: String
         var id: String { label }
-
-        init(label: String, value: String) {
-            self.label = label
-            self.value = Text(value)
-        }
-
-        init(label: String, keycaps: [String]) {
-            self.label = label
-            value = KeyCapChip.inlineText(keycaps)
-        }
     }
 
     private var rows: [InfoRow] {
@@ -196,7 +214,7 @@ private struct SnippetInfoSection: View {
             rows.append(InfoRow(label: String(localized: "Keyword"), value: keyword))
         }
         if let keycaps = hotKeys.binding(for: .snippet(id: record.id))?.keycaps {
-            rows.append(InfoRow(label: String(localized: "Shortcut"), keycaps: keycaps))
+            rows.append(InfoRow(label: String(localized: "Shortcut"), value: keycaps.joined()))
         }
         rows.append(
             InfoRow(label: String(localized: "File"), value: record.fileURL.lastPathComponent))
@@ -219,7 +237,7 @@ private struct SnippetInfoSection: View {
                     HStack(spacing: metrics.spacing.sm) {
                         Text(row.label).foregroundStyle(.secondary)
                         Spacer(minLength: metrics.spacing.lg)
-                        row.value.lineLimit(1).truncationMode(.middle)
+                        Text(row.value).lineLimit(1).truncationMode(.middle)
                     }
                     .font(metrics.typography.keyCap)
                     .padding(.vertical, metrics.spacing.xs)

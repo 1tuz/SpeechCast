@@ -7,7 +7,6 @@ struct HIDKeyMapping: Hashable, Codable, Sendable {
 
     static let capsLock: UInt64 = 0x7_0000_0039
     static let f18: UInt64 = 0x7_0000_006D
-    static let f20: UInt64 = 0x7_0000_006F
     static let rightControl: UInt64 = 0x7_0000_00E4
 
     static let capsLockToF18 = HIDKeyMapping(source: capsLock, destination: f18)

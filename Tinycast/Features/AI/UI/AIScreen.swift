@@ -109,7 +109,6 @@ struct AIScreen: PaletteScreen {
 
     func secondary(at selection: Int) -> Bool { false }
 
-    /// Raycast's chords where it has one; ⌘Y is History, as in Safari, and ⌘. is Stop.
     func perform(_ shortcut: PaletteShortcut, at selection: Int) -> Bool {
         switch shortcut {
         case .continueInChat: coordinator.continueInChat()
@@ -195,6 +194,7 @@ private struct AIChatView: View {
                     surface: .palette,
                     onChoose: chat.isStreaming || !settings.choicesEnabled ? nil : onChoose,
                     onPin: onPin)
+                .environment(\.chatExpandsReasoning, settings.expandsReasoning)
             }
         }
         .onAppear(perform: onAppear)
