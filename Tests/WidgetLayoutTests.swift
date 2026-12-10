@@ -17,6 +17,12 @@ struct WidgetLayoutTest {
         precondition(wide == 208)
         precondition(WidgetLayout.cardWidth(span: .compact, unit: 100, gap: 8) == 100)
 
+        let widths: [CGFloat] = [100, 208, 100, 100]
+        precondition(WidgetLayout.step(offset: 108, widths: widths, gap: 8, viewport: 180, inset: 36, forward: true) == 324)
+        precondition(WidgetLayout.step(offset: 324, widths: widths, gap: 8, viewport: 180, inset: 36, forward: false) == 108)
+        precondition(WidgetLayout.step(offset: 0, widths: [100], gap: 8, viewport: 200, inset: 36, forward: true) == 0)
+        precondition(WidgetLayout.step(offset: 400, widths: widths, gap: 8, viewport: 180, inset: 36, forward: true) == 424)
+
         var board = WidgetBoard.standard
         precondition(board.enabled)
         precondition(board.slots.map(\.id) == ["speech", "clipboard", "calendar", "system"])

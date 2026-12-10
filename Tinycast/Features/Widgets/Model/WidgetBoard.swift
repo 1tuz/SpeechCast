@@ -146,6 +146,23 @@ enum WidgetLayout {
         return min(nearest, maxOffset)
     }
 
+    static func step(
+        offset: CGFloat, widths: [CGFloat], gap: CGFloat, viewport: CGFloat, inset: CGFloat, forward: Bool
+    ) -> CGFloat {
+        guard !widths.isEmpty, viewport > 0 else { return 0 }
+        let content = widths.reduce(0, +) + gap * CGFloat(max(0, widths.count - 1)) + inset * 2
+        let limit = max(0, content - viewport)
+        var cursor: CGFloat = 0
+        var targets: [CGFloat] = [0]
+        for width in widths.dropLast() {
+            cursor += width + gap
+            targets.append(min(cursor, limit))
+        }
+        targets.append(limit)
+        if forward { return targets.first(where: { $0 > offset + 0.5 }) ?? limit }
+        return targets.reversed().first(where: { $0 < offset - 0.5 }) ?? 0
+    }
+
     static func cardWidth(span: WidgetSpan, unit: CGFloat, gap: CGFloat) -> CGFloat {
         span == .wide ? unit * 2 + gap : unit
     }

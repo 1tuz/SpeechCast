@@ -34,6 +34,17 @@ enum Theme {
         static let planUsageSectionBottom: CGFloat = 16
     }
 
+    enum Widget {
+        static let horizontalPadding = Spacing.xl
+        static let verticalPadding = Spacing.lg
+        static let cardGap = Spacing.sm
+        static let containerInset = Spacing.md
+        static let navigationWidth: CGFloat = 28
+        static let navigationHeight: CGFloat = 36
+        static let navigationSymbol: CGFloat = 12
+        static let cardFill = Colors.cardFill.opacity(0.55)
+    }
+
     enum Radius {
         static let panel: CGFloat = 26
         static let row: CGFloat = 10

@@ -3,7 +3,7 @@ import SwiftUI
 
 enum WidgetStripGeometry {
     static func cardHeight(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(112) }
-    static func inset(_ metrics: InterfaceMetrics) -> CGFloat { metrics.spacing.md }
+    static func inset(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(Theme.Widget.containerInset) }
     static func topGap(_ metrics: InterfaceMetrics) -> CGFloat { metrics.spacing.lg }
     static func totalHeight(_ metrics: InterfaceMetrics) -> CGFloat {
         topGap(metrics) + cardHeight(metrics) + inset(metrics) * 2
@@ -16,9 +16,18 @@ struct WidgetCarousel: View {
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
     @State private var showCatalog = false
+    @State private var navigationRevision = 0
+    @State private var navigationTarget: CGFloat = 0
 
-    private var unit: CGFloat { (metrics.size.panelWidth - metrics.spacing.md * 2 - gap * 3) / 4 }
-    private var gap: CGFloat { metrics.spacing.sm }
+    private var navigationWidth: CGFloat { metrics.scaled(Theme.Widget.navigationWidth) }
+    private var horizontalInset: CGFloat {
+        let units = widgets.board.slots.reduce(0) { $0 + ($1.span == .wide ? 2 : 1) }
+        return metrics.scaled(Theme.Widget.containerInset) + (units > 4 ? navigationWidth : 0)
+    }
+    private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
+    private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
+    private var widths: [CGFloat] { widgets.board.slots.map { width($0.span) } }
+    private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
     private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
 
     var body: some View {
@@ -31,11 +40,11 @@ struct WidgetCarousel: View {
                     }
                 }
                 .scrollTargetLayout()
-                .padding(.horizontal, metrics.spacing.md)
                 .background {
                     WidgetWheelBridge(
-                        widths: widgets.board.slots.map { width($0.span) }, gap: gap, inset: metrics.spacing.md,
-                        restore: widgets.board.scrollOffset
+                        widths: widths, gap: gap, inset: 0,
+                        restore: widgets.board.scrollOffset, navigationRevision: navigationRevision,
+                        navigationTarget: navigationTarget
                     ) { offset, viewport, content, persist in
                         widgets.noteStrip(offset: offset, viewport: viewport, content: content, persist: persist)
                     }
@@ -44,13 +53,25 @@ struct WidgetCarousel: View {
             .scrollTargetBehavior(.viewAligned)
             .frame(height: height)
             .mask { edgeFade }
+            .padding(.horizontal, horizontalInset)
             .padding(.vertical, WidgetStripGeometry.inset(metrics))
+            .overlay {
+                if canScroll {
+                    HStack {
+                        navigationButton(forward: false)
+                        Spacer(minLength: 0)
+                        navigationButton(forward: true)
+                    }
+                    .padding(.horizontal, metrics.spacing.md)
+                }
+            }
             .background {
                 let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
                 if isCollapsed {
                     Color.clear
                         .glassEffect(.clear, in: shape)
                         .overlay { shape.fill(Theme.Colors.panelScrim) }
+                        .clipShape(shape)
                 } else {
                     shape.fill(Theme.Colors.cardFill)
                 }
@@ -70,6 +91,27 @@ struct WidgetCarousel: View {
                 .frame(width: metrics.scaled(420), height: metrics.scaled(480))
         }
         .onAppear { widgets.noteScroll(widgets.board.scrollOffset) }
+    }
+
+    private func navigationButton(forward: Bool) -> some View {
+        let enabled = forward
+            ? widgets.stripOffset + widgets.stripViewport < widgets.stripContent - 1
+            : widgets.stripOffset > 1
+        return Button {
+            navigationTarget = WidgetLayout.step(
+                offset: widgets.stripOffset, widths: widths, gap: gap,
+                viewport: widgets.stripViewport, inset: 0, forward: forward)
+            navigationRevision += 1
+        } label: {
+            Image(systemName: forward ? "chevron.right" : "chevron.left")
+                .font(.system(size: metrics.scaled(Theme.Widget.navigationSymbol), weight: .semibold))
+                .frame(width: navigationWidth, height: metrics.scaled(Theme.Widget.navigationHeight))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(WidgetNavigationStyle())
+        .disabled(!enabled)
+        .help(forward ? String(localized: "Next") : String(localized: "Back"))
+        .accessibilityLabel(forward ? Text("Next") : Text("Back"))
     }
 
     private func width(_ span: WidgetSpan) -> CGFloat {
@@ -111,11 +153,12 @@ struct WidgetCardChrome<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(metrics.spacing.lg)
+        .padding(.horizontal, metrics.scaled(Theme.Widget.horizontalPadding))
+        .padding(.vertical, metrics.scaled(Theme.Widget.verticalPadding))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
             RoundedRectangle(cornerRadius: metrics.radius.card, style: .continuous)
-                .fill(Theme.Colors.cardFill)
+                .fill(Theme.Widget.cardFill)
         }
         .clipShape(RoundedRectangle(cornerRadius: metrics.radius.card, style: .continuous))
     }
@@ -319,11 +362,25 @@ struct WidgetActionStyle: ButtonStyle {
 
 /// Turns a vertical wheel into horizontal scrolling while the pointer is over the strip.
 /// Local monitor only, and only after the pointer enters this view. No global tap.
+private struct WidgetNavigationStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Theme.Colors.textPrimary.opacity(
+                !isEnabled ? 0.22 : configuration.isPressed || hovering ? 1 : 0.55))
+            .onHover { hovering = $0 }
+    }
+}
+
 struct WidgetWheelBridge: NSViewRepresentable {
     var widths: [CGFloat]
     var gap: CGFloat
     var inset: CGFloat
     var restore: CGFloat
+    var navigationRevision: Int
+    var navigationTarget: CGFloat
     var onMetrics: (CGFloat, CGFloat, CGFloat, Bool) -> Void
 
     func makeNSView(context: Context) -> WheelView {
@@ -342,6 +399,11 @@ struct WidgetWheelBridge: NSViewRepresentable {
         nsView.inset = inset
         nsView.restore = restore
         nsView.onMetrics = onMetrics
+        if nsView.navigationRevision != navigationRevision {
+            nsView.navigationRevision = navigationRevision
+            let target = navigationTarget
+            DispatchQueue.main.async { nsView.navigate(to: target) }
+        }
     }
 
     final class WheelView: NSView {
@@ -349,11 +411,13 @@ struct WidgetWheelBridge: NSViewRepresentable {
         var gap: CGFloat = 6
         var inset: CGFloat = 0
         var restore: CGFloat = 0
+        var navigationRevision = 0
         var onMetrics: (CGFloat, CGFloat, CGFloat, Bool) -> Void = { _, _, _, _ in }
         private var didRestore = false
         private var monitor: Any?
         private var snapTimer: Timer?
         private var sampleTimer: Timer?
+        private var persistTimer: Timer?
 
         override func updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -374,7 +438,10 @@ struct WidgetWheelBridge: NSViewRepresentable {
         override func mouseEntered(with event: NSEvent) { install() }
         override func mouseExited(with event: NSEvent) { removeMonitor() }
 
-        isolated deinit { removeMonitor() }
+        isolated deinit {
+            removeMonitor()
+            NotificationCenter.default.removeObserver(self)
+        }
 
         private func install() {
             guard monitor == nil else { return }
@@ -433,11 +500,47 @@ struct WidgetWheelBridge: NSViewRepresentable {
         private func applyRestore() {
             guard let scroll = enclosingScrollView else { return }
             let clip = scroll.contentView
+            clip.postsBoundsChangedNotifications = true
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(boundsChanged), name: NSView.boundsDidChangeNotification, object: clip)
+            if let document = scroll.documentView {
+                document.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(boundsChanged), name: NSView.frameDidChangeNotification, object: document)
+            }
             var origin = clip.bounds.origin
             origin.x = restore
             clip.scroll(to: origin)
             scroll.reflectScrolledClipView(clip)
             report(scroll, persist: true)
+        }
+
+        @objc private func boundsChanged() {
+            guard let scroll = enclosingScrollView else { return }
+            DispatchQueue.main.async { [weak self, weak scroll] in
+                guard let self, let scroll else { return }
+                self.report(scroll, persist: false)
+                self.persistTimer?.invalidate()
+                self.persistTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: false) { [weak self, weak scroll] _ in
+                    MainActor.assumeIsolated {
+                        guard let self, let scroll else { return }
+                        self.report(scroll, persist: true)
+                    }
+                }
+            }
+        }
+
+        func navigate(to offset: CGFloat) {
+            guard let scroll = enclosingScrollView, let document = scroll.documentView else { return }
+            snapTimer?.invalidate()
+            let clip = scroll.contentView
+            let origin = NSPoint(x: min(max(0, offset), max(0, document.bounds.width - clip.bounds.width)),
+                                 y: clip.bounds.origin.y)
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.18
+                clip.animator().setBoundsOrigin(origin)
+                scroll.reflectScrolledClipView(clip)
+            }
         }
 
         private func report(_ scroll: NSScrollView, persist: Bool) {
