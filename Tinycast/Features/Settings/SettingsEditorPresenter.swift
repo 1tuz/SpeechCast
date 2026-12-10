@@ -421,6 +421,8 @@ private struct SettingsEnvironment: ViewModifier {
             .environment(core.customWindowSizeCoordinator)
             .environment(core.calendarStore)
             .environment(core.focus)
+            .environment(core.widgets)
+            .environment(core.meetingClock)
             .environment(core.dictation)
             .environment(core.aiSettings)
             .environment(core.mcpSettings)

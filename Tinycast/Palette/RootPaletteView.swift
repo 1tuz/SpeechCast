@@ -3,6 +3,7 @@ import SwiftUI
 struct RootPaletteView: View {
     @AppStorage("speechVoice.enabled") private var speechVoiceEnabled = false
     @Environment(AppCore.self) private var core
+    @Environment(WidgetCoordinator.self) private var widgets
     @Environment(PaletteState.self) private var vm
     @Environment(AppIndex.self) private var appIndex
     @Environment(ClipboardStore.self) private var store
@@ -47,6 +48,16 @@ struct RootPaletteView: View {
 
     /// Compact vs. full; the source of truth is on `AppCore`, so the two can't disagree.
     private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
+
+    /// Cards stay in the fixed panel: the list gives up the rows, the window does not grow.
+    private var showsWidgets: Bool {
+        guard vm.mode == .launcher, !isCollapsed, widgets.board.enabled else { return false }
+        return vm.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private func refreshWidgetStrip() {
+        widgets.setLive(vm.isVisible && showsWidgets)
+    }
 
     private var renderingOutset: CGFloat { isCollapsed ? Theme.Size.paletteGlassOutset : 0 }
 
@@ -341,7 +352,12 @@ struct RootPaletteView: View {
                         screen.body(selection: sel, scroll: scroll)
                     }
                 }
-                .safeAreaInset(edge: .top, spacing: 0) { header }
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    VStack(spacing: 0) {
+                        header
+                        if showsWidgets { WidgetCarousel() }
+                    }
+                }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     if !isCollapsed {
                         bottomBar(
@@ -424,7 +440,10 @@ struct RootPaletteView: View {
                 resetCompactSelection()
                 searchFocused = !screen.hidesSearchField
             }
-            .onChange(of: vm.isVisible) { resetCompactSelection() }
+            .onChange(of: vm.isVisible) {
+                resetCompactSelection()
+                refreshWidgetStrip()
+            }
             .onChange(of: vm.isComposing) {
                 if vm.isComposing { resetCompactSelection() }
             }
@@ -435,6 +454,7 @@ struct RootPaletteView: View {
             .modifier(PaletteHideObserver { if menuOpen { closeMenus() } })
             .onChange(of: vm.query) {
                 resetCompactSelection()
+                refreshWidgetStrip()
                 if vm.collapseQueryLineBreaks() { return }
                 land(restoringSelection: true)
                 if vm.mode == .fileSearch { fileSearch.search(vm.query, filter: vm.fileSearchFilter) }

@@ -241,6 +241,8 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var speechRuntime = SpeechRuntimeService()
     /// Focus runs without Speech Runtime, but shares the existing voice command router.
     @ObservationIgnored private(set) lazy var focus = FocusSessionCoordinator(core: self)
+    /// Launcher cards under the search field. Dictation and Focus keep their own services.
+    @ObservationIgnored private(set) lazy var widgets = WidgetCoordinator()
     /// Its own window and lifecycle; the catalog and disambiguation UI share one surface.
     @ObservationIgnored private(set) lazy var voiceCommandCatalogWindow =
         SpeechVoiceCommandCatalogWindow(core: self)
