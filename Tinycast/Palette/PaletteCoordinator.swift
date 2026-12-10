@@ -10,6 +10,7 @@ final class PaletteCoordinator {
     private let menuSearch: MenuSearchSession
     private let windowSwitch: WindowSwitchSession
     private let windowController: PaletteWindowController
+    private let launcherWidgetsEnabled: () -> Bool
     /// Features whose launcher rows are read from outside Tinycast re-read them on each open.
     var onLauncherShown: (() -> Void)?
     /// Screens that snapshot other apps re-read them on every open, a restored one included.
@@ -22,7 +23,8 @@ final class PaletteCoordinator {
         fileSearch: FileSearchSession,
         menuSearch: MenuSearchSession,
         windowSwitch: WindowSwitchSession,
-        windowController: PaletteWindowController
+        windowController: PaletteWindowController,
+        launcherWidgetsEnabled: @escaping () -> Bool = { false }
     ) {
         self.palette = palette
         self.settings = settings
@@ -31,6 +33,7 @@ final class PaletteCoordinator {
         self.menuSearch = menuSearch
         self.windowSwitch = windowSwitch
         self.windowController = windowController
+        self.launcherWidgetsEnabled = launcherWidgetsEnabled
     }
 
     // MARK: - Palette control
@@ -94,7 +97,10 @@ final class PaletteCoordinator {
         }
         if let query { palette.query = query }
         // A restored empty field has nothing to keep open, so compact mode summons the bar again.
-        if !windowController.isVisible, queryIsBlank { palette.forceExpanded = false }
+        if !windowController.isVisible, queryIsBlank {
+            palette.forceExpanded =
+                settings.compactMode && mode == .launcher && launcherWidgetsEnabled()
+        }
         // Before the show: `targetApp` must still name the app in front, and no row may pop in.
         onScreenOpening?(palette.mode)
         windowController.show()
@@ -139,6 +145,7 @@ final class PaletteCoordinator {
             && !palette.forceExpanded
             && palette.mode == .launcher
             && queryIsBlank
+            && !launcherWidgetsEnabled()
     }
 
     private var queryIsBlank: Bool {

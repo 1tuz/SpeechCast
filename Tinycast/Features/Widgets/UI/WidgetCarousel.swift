@@ -36,8 +36,11 @@ struct WidgetCarousel: View {
         }
         .padding(.bottom, metrics.spacing.xs)
         .contextMenu {
-            Button("Widget Catalog") { showCatalog = true }
-            Button(widgets.board.enabled ? "Hide Widgets" : "Show Widgets") {
+            Button(String(localized: "Widget Catalog")) { showCatalog = true }
+            Button(
+                widgets.board.enabled
+                    ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
+            ) {
                 widgets.setEnabled(!widgets.board.enabled)
             }
         }
@@ -60,7 +63,7 @@ struct WidgetCarousel: View {
                 .frame(width: metrics.scaled(36), height: height)
         }
         .buttonStyle(.plain)
-        .help("Widgets")
+        .help(String(localized: "Widgets"))
         .focusable(false)
     }
 

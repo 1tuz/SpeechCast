@@ -115,6 +115,7 @@ extension SettingsAnchor {
     static let calendarCalendars = Self(tab: .calendar, title: "Calendars")
 
     static let widgetsCarousel = Self(tab: .widgets, title: "Launcher Carousel")
+    static let widgetsBoard = Self(tab: .widgets, title: "Widget Cards")
     static let widgetsCustom = Self(tab: .widgets, title: "Custom JSON Widgets")
 
     static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")

@@ -151,9 +151,10 @@ struct CompactBar: View {
     ) -> some View {
         SymbolImage(
             name: command.sfSymbol, size: metrics.scaled(Theme.Typography.headerIconSize),
-            monochrome: selection == command
+            monochrome: true
         )
-        .environment(\.symbolVariants, .none)
+        .environment(\.symbolVariants, .fill)
+        .fontWeight(.medium)
         .foregroundStyle(
             selection == command ? Theme.Colors.compactShortcutSelectedInk : Theme.Colors.textSecondary
         )

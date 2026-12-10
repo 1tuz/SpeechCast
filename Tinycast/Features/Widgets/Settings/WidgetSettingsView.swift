@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WidgetSettingsView: View {
     @Environment(AppCore.self) private var core
+    @Environment(AppSettings.self) private var settings
     @Environment(WidgetCoordinator.self) private var widgets
     @State private var selected: String?
     @State private var jsonName = "my-widget"
@@ -11,13 +12,31 @@ struct WidgetSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Show widgets under launcher search", isOn: enabled)
-                if let slot = previewSlot {
+                Toggle(isOn: enabled) {
+                    SettingsRowTitle(.widgetsCarousel, "Enable widgets")
+                    Text(
+                        "A horizontal card strip under the launcher search field when the field is empty."
+                    )
+                }
+                if settings.compactMode {
+                    Text(
+                        "With widgets on, the launcher opens expanded so the strip fits. Compact shortcuts return when widgets are off."
+                    )
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                }
+                if widgets.board.enabled, let slot = previewSlot {
                     WidgetFace(slot: slot)
                         .frame(height: 84)
                 }
             } header: {
                 SettingsSectionHeader(.widgetsCarousel)
+            } footer: {
+                if widgets.board.enabled {
+                    Text("Open the launcher (global shortcut), leave search empty, and scroll the strip horizontally.")
+                } else {
+                    Text("Turn on Enable widgets to show the strip in the launcher.")
+                }
             }
 
             Section {
@@ -44,9 +63,9 @@ struct WidgetSettingsView: View {
                 slotSettings
                 addMenu
             } header: {
-                SettingsSectionHeader(.widgetsCarousel)
+                SettingsSectionHeader(.widgetsBoard)
             } footer: {
-                Text("Drag rows to reorder. The strip keeps its scroll position when you hide it with search.")
+                Text("Drag rows to reorder. Typing in search hides the strip until you clear the field.")
             }
 
             Section {

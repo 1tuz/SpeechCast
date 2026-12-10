@@ -598,8 +598,14 @@ enum SettingsSearchCatalog {
 
     private static let widgets: [SettingsSearchEntry] = [
         .init(
-            .widgetsCarousel, "Launcher widgets",
-            keywords: ["carousel", "cards", "speech", "clipboard", "strip", "search"]),
+            .widgetsCarousel, "Enable widgets",
+            keywords: [
+                "carousel", "cards", "speech", "clipboard", "strip", "search", "launcher",
+                "виджет", "карусель", "включить"
+            ]),
+        .init(
+            .widgetsBoard, "Widget cards",
+            keywords: ["order", "reorder", "weather", "focus", "git", "size", "remove", "add"]),
         .init(
             .widgetsCustom, "Custom JSON widgets",
             keywords: ["json", "script", "status", "list", "configure", "file"])

@@ -7,7 +7,9 @@ struct WidgetCatalogView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            Toggle("Show widgets under search", isOn: enabled)
+            Toggle(isOn: enabled) {
+                Text(String(localized: "Enable widgets"))
+            }
             if let slot = widgets.board.slots.first(where: { $0.id == selected }) ?? widgets.board.slots.first {
                 WidgetFace(slot: slot)
                     .frame(height: 84)

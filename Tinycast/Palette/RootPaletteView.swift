@@ -444,6 +444,12 @@ struct RootPaletteView: View {
                 resetCompactSelection()
                 refreshWidgetStrip()
             }
+            .onChange(of: widgets.board.enabled) {
+                refreshWidgetStrip()
+                guard vm.isVisible, vm.mode == .launcher else { return }
+                if widgets.board.enabled, settings.compactMode { vm.forceExpanded = true }
+                core.paletteCoordinator.syncPaletteSize()
+            }
             .onChange(of: vm.isComposing) {
                 if vm.isComposing { resetCompactSelection() }
             }
