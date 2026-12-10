@@ -19,6 +19,7 @@ extension SettingsAnchor {
     static let generalSearch = Self(tab: .general, title: "Search")
     static let generalHyperKey = Self(tab: .general, title: "Hyper Key")
     static let generalAppearance = Self(tab: .general, title: "Appearance")
+    static let generalWidgets = Self(tab: .general, title: "Widgets")
     static let generalCompactShortcuts = Self(tab: .general, title: "Compact Shortcuts")
     static let generalWorkflows = Self(tab: .general, title: "Workflows")
     static let generalCalculator = Self(tab: .general, title: "Calculator")

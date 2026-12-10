@@ -830,6 +830,8 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
                            Tinycast/Platform/AppPaths.swift
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 
+run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
+
 run VoiceCommandTests  Tinycast/Features/Launcher/Model/SearchRelevance.swift \
                        Tinycast/Features/Launcher/Model/ScriptRomanization.swift \
                        Tinycast/Features/VoiceAsk/SpeechVoiceCommandParser.swift \

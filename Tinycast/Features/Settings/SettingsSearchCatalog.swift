@@ -168,6 +168,9 @@ enum SettingsSearchCatalog {
             .generalAppearance, "Drag to move the launcher",
             keywords: ["move", "position", "window"]),
         .init(
+            .generalWidgets, "Widgets",
+            keywords: ["carousel", "cards", "dashboard", "speech", "clipboard"]),
+        .init(
             .generalHyperKey, "Hyper Key",
             keywords: ["modifier", "remap", "caps lock", "capslock"]),
         .init(
