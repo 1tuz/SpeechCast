@@ -326,18 +326,24 @@ private struct NowPlayingWidget: View {
         WidgetCardChrome(title: WidgetKind.nowPlaying.title, symbol: WidgetKind.nowPlaying.symbol) {
             VStack(alignment: .leading, spacing: 2) {
                 if playing?.hasItem == true {
+                    if let app = playing?.appName, !app.isEmpty {
+                        Text(app).font(.caption2).foregroundStyle(Theme.Colors.textTertiary).lineLimit(1)
+                    }
                     Text(playing?.title ?? "").font(.caption.weight(.medium)).lineLimit(1)
                     Text(playing?.artist ?? "").font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                 } else {
-                    Text("Apple Music is idle")
+                    Text(String(localized: "Nothing playing"))
                         .font(.caption)
                         .foregroundStyle(Theme.Colors.textTertiary)
-                    Text("Other players have no public now-playing API.")
+                    Text(String(localized: "Start playback in any app that feeds Control Center."))
                         .font(.caption2)
                         .foregroundStyle(Theme.Colors.textTertiary)
                         .lineLimit(2)
                 }
                 HStack(spacing: 10) {
+                    Button { Task.detached { NowPlayingProbe.previous() } } label: {
+                        Image(systemName: "backward.fill")
+                    }
                     Button { Task.detached { NowPlayingProbe.toggle() } } label: {
                         Image(systemName: playing?.playing == true ? "pause.fill" : "play.fill")
                     }

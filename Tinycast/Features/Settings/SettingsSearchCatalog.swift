@@ -108,7 +108,7 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
-        + navigation + notes + calendar + focus + emoji + voice + ai + quickActions + extensions
+        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + quickActions + extensions
         + permissions + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -167,9 +167,6 @@ enum SettingsSearchCatalog {
         .init(
             .generalAppearance, "Drag to move the launcher",
             keywords: ["move", "position", "window"]),
-        .init(
-            .generalWidgets, "Widgets",
-            keywords: ["carousel", "cards", "dashboard", "speech", "clipboard"]),
         .init(
             .generalHyperKey, "Hyper Key",
             keywords: ["modifier", "remap", "caps lock", "capslock"]),
@@ -597,6 +594,15 @@ enum SettingsSearchCatalog {
             "concentration", "pomodoro", "timer", "blocking", "focus session",
             "таймер", "концентрация", "блокировка", "профили"
         ])
+    ]
+
+    private static let widgets: [SettingsSearchEntry] = [
+        .init(
+            .widgetsCarousel, "Launcher widgets",
+            keywords: ["carousel", "cards", "speech", "clipboard", "strip", "search"]),
+        .init(
+            .widgetsCustom, "Custom JSON widgets",
+            keywords: ["json", "script", "status", "list", "configure", "file"])
     ]
 
     private static let calendar: [SettingsSearchEntry] = [

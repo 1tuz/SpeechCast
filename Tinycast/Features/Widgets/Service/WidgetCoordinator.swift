@@ -131,6 +131,68 @@ final class WidgetCoordinator {
         reloadDocuments()
     }
 
+    var widgetsFolder: URL { widgetsDirectory }
+
+    func customWidgetFileNames() -> [String] {
+        let urls = (try? FileManager.default.contentsOfDirectory(
+            at: widgetsDirectory, includingPropertiesForKeys: nil)) ?? []
+        return urls.compactMap { url -> String? in
+            let name = url.lastPathComponent
+            if name.hasSuffix(".widget.json") {
+                return String(name.dropLast(".widget.json".count))
+            }
+            if name.hasSuffix(".widget.js") {
+                return String(name.dropLast(".widget.js".count))
+            }
+            return nil
+        }.sorted()
+    }
+
+  func saveCustomWidget(name: String, contents: String, script: Bool) -> String? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil
+        else {
+            return String(localized: "Use letters, numbers, dots, dashes or underscores for the name.")
+        }
+        let result: Result<JSONWidgetDocument, WidgetFailure> =
+            script ? WidgetScriptRunner.evaluate(source: contents) : decodeJSON(contents)
+        switch result {
+        case .failure(let failure): return failure.message
+        case .success:
+            try? FileManager.default.createDirectory(at: widgetsDirectory, withIntermediateDirectories: true)
+            let suffix = script ? "widget.js" : "widget.json"
+            let url = widgetsDirectory.appendingPathComponent("\(trimmed).\(suffix)")
+            do {
+                try contents.write(to: url, atomically: true, encoding: .utf8)
+            } catch {
+                return error.localizedDescription
+            }
+            reloadDocuments()
+            let slotID = script ? "script:\(trimmed)" : "json:\(trimmed)"
+            if !board.slots.contains(where: { $0.id == slotID }) { add(slotID) }
+            return nil
+        }
+    }
+
+    func deleteCustomWidget(name: String, script: Bool) {
+        let suffix = script ? "widget.js" : "widget.json"
+        let url = widgetsDirectory.appendingPathComponent("\(name).\(suffix)")
+        try? FileManager.default.removeItem(at: url)
+        let slotID = script ? "script:\(name)" : "json:\(name)"
+        remove(slotID)
+        reloadDocuments()
+    }
+
+    private func decodeJSON(_ contents: String) -> Result<JSONWidgetDocument, WidgetFailure> {
+        guard let data = contents.data(using: .utf8),
+            let document = try? JSONDecoder().decode(JSONWidgetDocument.self, from: data)
+        else {
+            return .failure(WidgetFailure(message: String(localized: "Widget file is not schema 1 JSON.")))
+        }
+        if let reason = document.unsupportedReason { return .failure(WidgetFailure(message: reason)) }
+        return .success(document)
+    }
+
     func reloadDocuments() {
         let directory = widgetsDirectory
         let found = Task.detached {

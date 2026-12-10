@@ -111,13 +111,6 @@ struct GeneralSettingsView: View {
                 SettingsSectionHeader(.generalAppearance)
             }
 
-            Section {
-                WidgetCatalogView()
-                    .frame(minHeight: 360)
-            } header: {
-                SettingsSectionHeader(.generalWidgets)
-            }
-
             if settings.compactMode { CompactShortcutsSection() }
 
             WorkflowSettingsSection()

@@ -31,6 +31,7 @@ struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     var artist: String
     var playing: Bool
     var hasItem: Bool
+    var appName: String = ""
 }
 
 enum VolumeProbe {
@@ -171,50 +172,11 @@ enum WeatherProbe {
 }
 
 enum NowPlayingProbe {
-    /// Music.app via AppleScript. `MPMusicPlayerController` is not available on macOS, and other
-    /// players have no public system-wide now-playing API.
-    static func snapshot() -> NowPlayingSnapshot {
-        let source = """
-        if application "Music" is running then
-          tell application "Music"
-            set trackName to name of current track
-            set trackArtist to artist of current track
-            set playingNow to player state is playing
-            return trackName & linefeed & trackArtist & linefeed & (playingNow as text)
-          end tell
-        end if
-        return ""
-        """
-        guard let output = run(source) else {
-            return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false)
-        }
-        let lines = output.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
-        guard lines.count >= 3, !lines[0].isEmpty else {
-            return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false)
-        }
-        return NowPlayingSnapshot(
-            title: lines[0], artist: lines[1], playing: lines[2] == "true", hasItem: true)
-    }
+    static func snapshot() -> NowPlayingSnapshot { MediaRemoteNowPlaying.capture() }
 
-    static func toggle() {
-        _ = run("tell application \"Music\" to playpause")
-    }
+    static func toggle() { _ = MediaRemoteNowPlaying.togglePlayPause() }
 
-    static func next() {
-        _ = run("tell application \"Music\" to next track")
-    }
+    static func next() { _ = MediaRemoteNowPlaying.nextTrack() }
 
-    private static func run(_ source: String) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", source]
-        process.standardError = Pipe()
-        let output = Pipe()
-        process.standardOutput = output
-        do { try process.run() } catch { return nil }
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
+    static func previous() { _ = MediaRemoteNowPlaying.previousTrack() }
 }

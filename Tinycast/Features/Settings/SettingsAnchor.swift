@@ -19,7 +19,6 @@ extension SettingsAnchor {
     static let generalSearch = Self(tab: .general, title: "Search")
     static let generalHyperKey = Self(tab: .general, title: "Hyper Key")
     static let generalAppearance = Self(tab: .general, title: "Appearance")
-    static let generalWidgets = Self(tab: .general, title: "Widgets")
     static let generalCompactShortcuts = Self(tab: .general, title: "Compact Shortcuts")
     static let generalWorkflows = Self(tab: .general, title: "Workflows")
     static let generalCalculator = Self(tab: .general, title: "Calculator")
@@ -114,6 +113,9 @@ extension SettingsAnchor {
     static let calendarJoining = Self(tab: .calendar, title: "Joining")
     static let calendarMenuBar = Self(tab: .calendar, title: "Menu Bar")
     static let calendarCalendars = Self(tab: .calendar, title: "Calendars")
+
+    static let widgetsCarousel = Self(tab: .widgets, title: "Launcher Carousel")
+    static let widgetsCustom = Self(tab: .widgets, title: "Custom JSON Widgets")
 
     static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")
     static let extensionsCompatibility = Self(tab: .extensions, title: "Compatibility")
