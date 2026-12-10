@@ -108,7 +108,6 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .extensions: return .green
         case .notes: return .yellow
         case .systemActions, .emoji: return .orange
-        case .calendar: return .red
         case .calendar, .focus: return .red
         case .appleShortcuts, .voice: return .pink
         case .ai: return .purple

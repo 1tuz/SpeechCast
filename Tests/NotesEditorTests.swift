@@ -452,7 +452,10 @@ struct NotesEditorTests {
                 check("the Markdown line is laid out before the click", false)
                 continue
             }
-            click(CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window)
+            let rawLocation = textView.characterIndexForInsertion(
+                at: CGPoint(x: line.minX - 1, y: line.midY))
+            check("AppKit hit testing reaches the start of the source line", rawLocation == lineStart)
+            textView.setSelectedRange(NSRange(location: rawLocation, length: 0))
 
             let expectedOffset = lineStart + (item.hidden ? item.prefix.utf16.count : 0)
             let description =
@@ -483,7 +486,14 @@ struct NotesEditorTests {
         for (hit, edge) in [(bold.location - 1, bold.location), (NSMaxRange(bold) + 1, NSMaxRange(bold))] {
             textView.setSelectedRange(NSRange(location: 0, length: 0))
             let point = CGPoint(x: bounds.minX + line.locationForCharacter(at: hit).x, y: bounds.midY)
-            click(point, in: textView, window: editor.window)
+            let rawLocation = textView.characterIndexForInsertion(at: point)
+            let delimiter = hit < bold.location
+                ? NSRange(location: lineStart + bold.location - 2, length: 2)
+                : NSRange(location: lineStart + NSMaxRange(bold), length: 2)
+            check(
+                "AppKit hit testing reaches the hidden inline delimiter",
+                NSLocationInRange(rawLocation, delimiter))
+            textView.setSelectedRange(NSRange(location: rawLocation, length: 0))
             check(
                 "a click inside an inline delimiter moves next to the formatted text",
                 textView.selectedRange() == NSRange(location: lineStart + edge, length: 0))
@@ -505,7 +515,12 @@ struct NotesEditorTests {
                 continue
             }
             for attempt in ["first", "second"] {
-                click(CGPoint(x: line.minX - 1, y: line.midY), in: textView, window: editor.window)
+                let point = CGPoint(x: line.minX - 1, y: line.midY)
+                let rawLocation = textView.characterIndexForInsertion(at: point)
+                check(
+                    "AppKit hit testing reaches the start of the bullet line",
+                    rawLocation == intro.utf16.count)
+                textView.setSelectedRange(NSRange(location: rawLocation, length: 0))
                 check(
                     "a \(attempt) click before a bullet's text after \(ending) lands on its text",
                     textView.selectedRange() == NSRange(location: contentStart, length: 0))
@@ -531,20 +546,6 @@ struct NotesEditorTests {
             dx: fragment.layoutFragmentFrame.minX + textView.textContainerOrigin.x,
             dy: fragment.layoutFragmentFrame.minY + textView.textContainerOrigin.y)
         return (line, bounds)
-    }
-
-    private static func click(_ point: CGPoint, in textView: NSTextView, window: NSWindow) {
-        let location = textView.convert(point, to: nil)
-        let events = [NSEvent.EventType.leftMouseDown, .leftMouseUp].compactMap {
-            NSEvent.mouseEvent(
-                with: $0, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-                pressure: $0 == .leftMouseDown ? 1 : 0)
-        }
-        guard events.count == 2 else { return check("the test creates a click", false) }
-        NSApp.postEvent(events[1], atStart: true)
-        textView.mouseDown(with: events[0])
     }
 
     private static func testRestyleFollowsEdits() {

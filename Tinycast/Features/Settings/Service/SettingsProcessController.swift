@@ -400,7 +400,7 @@ final class SettingsProcessController {
     }
 
     private func makeStatus() -> MainAppStatus {
-        let updates = core.updateCoordinator
+        let updates = core.updateChecker
         return MainAppStatus(
             hiddenCommands: core.appIndex.hiddenCommands,
             unlistedCommands: core.appIndex.unlistedCommands,
@@ -411,20 +411,21 @@ final class SettingsProcessController {
             modifierTapsNeedAccessibility: core.hotKeys.modifierTapMonitor.needsAccessibility,
             snippetsNeedAccessibility: core.snippetListener.status == .needsAccessibility,
             fileIndex: core.fileIndexer.status,
-            focus: MainAppStatus.Focus(
-                isActive: core.focus.isActive, isPaused: core.focus.isPaused,
-                remainingSeconds: core.focus.remainingSeconds,
-                profileName: core.focus.activeProfile?.name),
-            voiceAskAvailability: core.speechVoice.availability,
             mcpStatuses: Dictionary(
                 uniqueKeysWithValues: core.mcpSettings.servers.map {
                     ($0.id, core.mcpCoordinator.status(of: $0.id))
                 }),
             mcpAuthentication: core.mcpOAuth.statuses,
             updates: MainAppStatus.Updates(
-                updatesItself: updates.updatesItself, isChecking: updates.isChecking,
-                lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.availableVersion?.description),
-            extensions: extensionsStatus())
+                updatesItself: updates.channel.updatesItself, isChecking: updates.isChecking,
+                lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.update?.version.description),
+            focus: MainAppStatus.Focus(
+                isActive: core.focus.isActive, isPaused: core.focus.isPaused,
+                remainingSeconds: core.focus.remainingSeconds,
+                profileName: core.focus.activeProfile?.name),
+            extensions: extensionsStatus(),
+            voiceAskAvailability: core.speechVoice.availability,
+            dictationAutoLearnSummary: core.dictation.lastAutoLearn?.summary)
     }
 
     private func extensionsStatus() -> MainAppStatus.Extensions {

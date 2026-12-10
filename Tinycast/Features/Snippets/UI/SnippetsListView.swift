@@ -71,7 +71,7 @@ struct SnippetsList: View {
             let title: String
             if record.isResponse {
                 title = String(localized: "Recent AI Responses")
-            } else if record.snippet?.isPinned == true {
+            } else if record.isPinned {
                 title = String(localized: "Pinned")
             } else {
                 title = String(localized: "Snippets")

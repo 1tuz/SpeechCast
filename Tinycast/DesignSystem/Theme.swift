@@ -596,6 +596,9 @@ enum Theme {
     }
 
     enum Colors {
+        static let sheen = adaptive(
+            dark: .srgbInk(1, alpha: 0.045), light: .srgbInk(1, alpha: 0))
+
         /// Resolves against the window's `effectiveAppearance`, so a token repaints on its own.
         static func adaptive(dark: NSColor, light: NSColor) -> Color {
             Color(nsColor: NSColor(name: nil) { $0.isDark ? dark : light })

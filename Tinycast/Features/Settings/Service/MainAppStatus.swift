@@ -48,4 +48,5 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var focus = Focus()
     var extensions = Extensions()
     var voiceAskAvailability = ""
+    var dictationAutoLearnSummary: String?
 }

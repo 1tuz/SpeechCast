@@ -315,8 +315,8 @@ struct VoiceSettingsView: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
-            if let decision = dictation.lastAutoLearn {
-                SettingsRow(title: String(localized: "Last result"), subtitle: decision.summary) {
+            if let summary = mainApp.status.dictationAutoLearnSummary {
+                SettingsRow(title: String(localized: "Last result"), subtitle: summary) {
                     EmptyView()
                 }
             }

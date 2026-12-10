@@ -6,7 +6,9 @@ enum SpeechVoiceCommandRouter {
     typealias Parser = SpeechVoiceCommandParser
 
     static func route(_ speech: String, core: AppCore) -> Bool {
-        switch Parser.parse(speech, targets: availableTargets(core: core)) {
+        switch Parser.parse(
+            speech, targets: availableTargets(core: core), aiTriggers: AIVoiceTriggerStore.normalizedTriggers())
+        {
         case .notCommand:
             return false
         case .unknown(let message):

@@ -4,7 +4,8 @@ import Foundation
 struct VoiceCommandTest {
     static func main() {
         typealias P = SpeechVoiceCommandParser
-        P.aiTriggers = [AIVoiceTriggerStore.builtin.trigger]
+        let defaults = UserDefaults(suiteName: "voice-command-test")!
+        defaults.removePersistentDomain(forName: "voice-command-test")
         let apps: [P.Target] = [
             .init(kind: .application, id: "onepassword", name: "1Password"),
             .init(kind: .application, id: "telegram", name: "Telegram", aliases: ["Телеграм", "Телега"]),
@@ -22,7 +23,8 @@ struct VoiceCommandTest {
         ]
         var tested = 0
         func expect(_ text: String, _ expected: P.Resolution, line: Int = #line) {
-            let actual = P.parse(text, targets: apps)
+            let actual = P.parse(
+                text, targets: apps, aiTriggers: AIVoiceTriggerStore.normalizedTriggers(defaults: defaults))
             guard actual == expected else {
                 fatalError("Line \(line): \(text): \(actual) != \(expected)")
             }
@@ -78,9 +80,9 @@ struct VoiceCommandTest {
         expect("Подвинь кресло", .notCommand)
         expect("Подвинь окно к соседнему столу", .notCommand)
         expect("Посмотри подвинь окно", .action(.aiPrompt(trigger: "посмотри", prompt: "подвинь окно")))
-        P.aiTriggers = ["подвинь"]
+        AIVoiceTriggerStore.save([AIVoiceTrigger(trigger: "подвинь")], defaults: defaults)
         expect("Подвинь окно", .action(.aiPrompt(trigger: "подвинь", prompt: "окно")))
-        P.aiTriggers = [AIVoiceTriggerStore.builtin.trigger]
+        AIVoiceTriggerStore.save([AIVoiceTriggerStore.builtin], defaults: defaults)
         expect("Отправь окно на следующий монитор", .action(.window("next-display")))
         expect("Громкость 25 процентов", .action(.volume(25)))
         expect("Сверни окно", .action(.window("minimize")))

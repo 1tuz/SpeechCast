@@ -140,7 +140,7 @@ struct PermissionsSettingsView: View {
                 } label: {
                     HStack(spacing: Theme.Spacing.lg) {
                         SettingsSymbolTile(
-                            symbol: "mic.fill", tint: SettingsTab.dictation.tint, scale: .feature)
+                            symbol: "mic.fill", tint: SettingsTab.voice.tint, scale: .feature)
                         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                             SettingsRowTitle(.permissionsMicrophone, "Microphone")
                             Text("Allows Voice Ask dictation.")

@@ -83,7 +83,7 @@ final class RoomCoordinator {
     /// Await a cancelled in-flight enter before restoring its windows.
     func suspendForSharedManager() {
         work?.cancel()
-        isEntering = false
+        holdsPreview = false
         preview.hide()
         if palette.mode == .rooms || palette.mode == .roomWindows { palette.prepare(mode: .launcher) }
         currentRoomID = nil

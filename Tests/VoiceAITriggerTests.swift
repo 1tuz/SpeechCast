@@ -8,9 +8,11 @@ struct VoiceAITriggerTest {
             .init(kind: .application, id: "telegram", name: "Telegram", aliases: ["Телеграм"]),
             .init(kind: .application, id: "safari", name: "Safari")
         ]
+        let defaults = UserDefaults(suiteName: "voice-ai-trigger-test")!
         var tested = 0
         func expect(_ text: String, _ expected: P.Resolution, line: Int = #line) {
-            let actual = P.parse(text, targets: apps)
+            let actual = P.parse(
+                text, targets: apps, aiTriggers: AIVoiceTriggerStore.normalizedTriggers(defaults: defaults))
             guard actual == expected else {
                 fatalError("Line \(line): \(text): \(actual) != \(expected)")
             }
@@ -18,10 +20,8 @@ struct VoiceAITriggerTest {
         }
 
         // Restore the built-in trigger list between groups, so each tests its own store state.
-        let defaults = UserDefaults(suiteName: "voice-ai-trigger-test")!
         func resetTriggers() {
             defaults.removePersistentDomain(forName: "voice-ai-trigger-test")
-            P.aiTriggers = AIVoiceTriggerStore.normalizedTriggers(defaults: defaults)
         }
 
         // 1. Built-in "посмотри" trigger.
@@ -44,12 +44,11 @@ struct VoiceAITriggerTest {
         AIVoiceTriggerStore.save(
             [AIVoiceTrigger(trigger: "спроси"), AIVoiceTrigger(trigger: "посмотри")],
             defaults: defaults)
-        P.aiTriggers = AIVoiceTriggerStore.normalizedTriggers(defaults: defaults)
         expect("Спроси у кого день рождения", .action(.aiPrompt(trigger: "спроси", prompt: "у кого день рождения")))
         expect("Посмотри как дела", .action(.aiPrompt(trigger: "посмотри", prompt: "как дела")))
         // Multi-word triggers match whole words.
         AIVoiceTriggerStore.save([AIVoiceTrigger(trigger: "спроси у нейросети")], defaults: defaults)
-        P.aiTriggers = AIVoiceTriggerStore.normalizedTriggers(defaults: defaults)
+        expect("Посмотри как дела", .notCommand)
         expect(
             "Спроси у нейросети что такое квант",
             .action(.aiPrompt(trigger: "спроси у нейросети", prompt: "что такое квант")))
@@ -58,7 +57,6 @@ struct VoiceAITriggerTest {
 
         // 4. Blank entries are dropped; an empty stored list falls back to the builtin.
         AIVoiceTriggerStore.save([AIVoiceTrigger(trigger: "  ")], defaults: defaults)
-        P.aiTriggers = AIVoiceTriggerStore.normalizedTriggers(defaults: defaults)
         expect("Посмотри как дела", .action(.aiPrompt(trigger: "посмотри", prompt: "как дела")))
 
         // 5. Store round-trips a per-trigger model override.

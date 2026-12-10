@@ -49,9 +49,6 @@ extension SettingsBackup {
             snippetsShowInLauncher: s.snippetsShowInLauncher,
             snippetDefaultAction: s.snippetDefaultAction.rawValue,
             navigationEnabled: s.navigationEnabled,
-            dictationCleanupEnabled: s.dictationCleanupEnabled,
-            dictationShortcutMode: s.dictationShortcutMode.rawValue,
-            voiceShortcutMode: s.voiceShortcutMode.rawValue,
             menuSearchDisabledApps: s.menuSearchDisabledApps,
             menuSearchShowsAppleMenu: s.menuSearchShowsAppleMenu,
             windowManagementEnabled: s.windowManagementEnabled,
@@ -80,7 +77,10 @@ extension SettingsBackup {
             menuBarLinkedEventsOnly: s.menuBarLinkedEventsOnly,
             calendarMenuBarHidesWhenEmpty: s.calendarMenuBarHidesWhenEmpty,
             hideCurrentEvent: s.hideCurrentEvent.rawValue,
-            supportReminders: s.supportRemindersEnabled)
+            supportReminders: s.supportRemindersEnabled,
+            dictationCleanupEnabled: s.dictationCleanupEnabled,
+            dictationShortcutMode: s.dictationShortcutMode.rawValue,
+            voiceShortcutMode: s.voiceShortcutMode.rawValue)
 
         let hk = core.hotKeys
         var hotkeys = HotkeyBackup()

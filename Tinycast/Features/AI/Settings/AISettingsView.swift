@@ -129,11 +129,8 @@ struct AISettingsView: View {
         }
     }
 
-    /// The parser reads a static snapshot, so every edit publishes the new list at once.
-    /// Blank words are dropped by the store; they would never match.
     private func persistTriggers() {
         AIVoiceTriggerStore.save(aiTriggers)
-        SpeechVoiceCommandParser.aiTriggers = AIVoiceTriggerStore.normalizedTriggers()
     }
 
     private var defaultModelSection: some View {

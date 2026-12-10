@@ -70,11 +70,11 @@ struct ClipboardTests {
         let data = Data("captured image".utf8)
         let beforeClear = store.captureGeneration
         store.clearAll()
-        store.addImage(data, sourceBundleID: nil, capture: beforeClear)
+        await store.addImage(data, sourceBundleID: nil, capture: beforeClear)
         let beforeClose = store.captureGeneration
         store.close()
         store.open()
-        store.addImage(data, sourceBundleID: nil, capture: beforeClose)
+        await store.addImage(data, sourceBundleID: nil, capture: beforeClose)
         expect(store.items.isEmpty, "a capture retired during conversion never reaches history")
         let images = directory.appendingPathComponent("images")
         let blobs = try FileManager.default.contentsOfDirectory(atPath: images.path)
@@ -82,9 +82,9 @@ struct ClipboardTests {
             blobs.isEmpty,
             "a capture retired before its write leaves no blob")
 
-        store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
+        await store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
         store.clearAll()
-        store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
+        await store.addImage(data, sourceBundleID: nil, capture: store.captureGeneration)
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
         while store.items.isEmpty, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
