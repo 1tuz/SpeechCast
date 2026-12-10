@@ -49,9 +49,8 @@ struct RootPaletteView: View {
     /// Compact vs. full; the source of truth is on `AppCore`, so the two can't disagree.
     private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
 
-    /// Cards stay in the fixed panel: the list gives up the rows, the window does not grow.
     private var showsWidgets: Bool {
-        guard vm.mode == .launcher, !isCollapsed, widgets.board.enabled else { return false }
+        guard vm.mode == .launcher, widgets.board.enabled else { return false }
         return vm.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -447,7 +446,6 @@ struct RootPaletteView: View {
             .onChange(of: widgets.board.enabled) {
                 refreshWidgetStrip()
                 guard vm.isVisible, vm.mode == .launcher else { return }
-                if widgets.board.enabled, settings.compactMode { vm.forceExpanded = true }
                 core.paletteCoordinator.syncPaletteSize()
             }
             .onChange(of: vm.isComposing) {

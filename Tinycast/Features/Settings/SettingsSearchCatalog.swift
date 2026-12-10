@@ -604,10 +604,10 @@ enum SettingsSearchCatalog {
                 "виджет", "карусель", "включить"
             ]),
         .init(
-            .widgetsBoard, "Widget cards",
+            group: .widgetsBoard, "Widget cards",
             keywords: ["order", "reorder", "weather", "focus", "git", "size", "remove", "add"]),
         .init(
-            .widgetsCustom, "Custom JSON widgets",
+            group: .widgetsCustom, "Custom JSON widgets",
             keywords: ["json", "script", "status", "list", "configure", "file"])
     ]
 

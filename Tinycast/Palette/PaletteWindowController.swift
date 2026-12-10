@@ -477,7 +477,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private func positionPanel(_ panel: NSPanel, collapsed: Bool) {
         guard let anchor = resolveAnchor() else { return }
         let size = metrics.size
-        let height = collapsed ? size.compactHeight : size.panelHeight
+        let widgetHeight = core.widgets.board.enabled ? WidgetStripGeometry.totalHeight(metrics) : 0
+        let height = collapsed ? size.compactHeight + widgetHeight : size.panelHeight
         renderingOutset = collapsed ? Theme.Size.paletteGlassOutset : 0
         let frame = PalettePlacement.frame(
             at: anchor, size: CGSize(width: size.panelWidth, height: height), outset: renderingOutset)

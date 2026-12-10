@@ -33,6 +33,9 @@ final class WidgetCoordinator {
     @ObservationIgnored private var lastGit = Date.distantPast
     @ObservationIgnored private var lastStorage = Date.distantPast
     @ObservationIgnored private var volumeObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var documentsWatcher: DispatchSourceFileSystemObject?
+    @ObservationIgnored private var documentReloadTask: Task<Void, Never>?
+    @ObservationIgnored private var documentGeneration = 0
     @ObservationIgnored private let boardURL: URL
     @ObservationIgnored private let cacheURL: URL
     @ObservationIgnored private let widgetsDirectory: URL
@@ -57,9 +60,15 @@ final class WidgetCoordinator {
         isLive = live
         poll?.cancel()
         if !live {
+            documentsWatcher?.cancel()
+            documentsWatcher = nil
+            documentReloadTask?.cancel()
+            documentReloadTask = nil
+            documentGeneration += 1
             persistCache()
             return
         }
+        watchDocuments()
         reloadDocuments()
         poll = Task { [weak self] in
             while !Task.isCancelled {
@@ -194,15 +203,39 @@ final class WidgetCoordinator {
     }
 
     func reloadDocuments() {
+        documentGeneration += 1
+        let generation = documentGeneration
         let directory = widgetsDirectory
-        let found = Task.detached {
-            Self.scan(directory)
-        }
-        Task {
+        let found = Task.detached { Self.scan(directory) }
+        Task { [weak self] in
             let scanned = await found.value
-            cache.documents = scanned.documents
-            cache.documentErrors = scanned.errors
+            guard let self, self.documentGeneration == generation else { return }
+            self.cache.documents = scanned.documents
+            self.cache.documentErrors = scanned.errors
         }
+    }
+
+    private func watchDocuments() {
+        guard documentsWatcher == nil else { return }
+        try? FileManager.default.createDirectory(at: widgetsDirectory, withIntermediateDirectories: true)
+        let descriptor = open(widgetsDirectory.path, O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let watcher = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor, eventMask: [.write, .extend, .rename, .delete], queue: .main)
+        watcher.setEventHandler { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.documentReloadTask?.cancel()
+                self.documentReloadTask = Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(150))
+                    guard !Task.isCancelled else { return }
+                    self?.reloadDocuments()
+                }
+            }
+        }
+        watcher.setCancelHandler { close(descriptor) }
+        documentsWatcher = watcher
+        watcher.resume()
     }
 
     private func tick() async {

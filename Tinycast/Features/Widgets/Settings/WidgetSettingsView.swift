@@ -1,13 +1,12 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct WidgetSettingsView: View {
     @Environment(AppCore.self) private var core
-    @Environment(AppSettings.self) private var settings
     @Environment(WidgetCoordinator.self) private var widgets
     @State private var selected: String?
-    @State private var jsonName = "my-widget"
-    @State private var jsonBody = Self.sampleJSON
-    @State private var jsonError: String?
+    @State private var showEditor = false
+    @State private var dragging: String?
 
     var body: some View {
         Form {
@@ -18,16 +17,9 @@ struct WidgetSettingsView: View {
                         "A horizontal card strip under the launcher search field when the field is empty."
                     )
                 }
-                if settings.compactMode {
-                    Text(
-                        "With widgets on, the launcher opens expanded so the strip fits. Compact shortcuts return when widgets are off."
-                    )
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                }
                 if widgets.board.enabled, let slot = previewSlot {
-                    WidgetFace(slot: slot)
-                        .frame(height: 84)
+                    WidgetFace(slot: slot, isPreview: true)
+                        .frame(height: 112)
                 }
             } header: {
                 SettingsSectionHeader(.widgetsCarousel)
@@ -42,24 +34,32 @@ struct WidgetSettingsView: View {
             Section {
                 ForEach(widgets.board.slots) { slot in
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(label(slot.id))
-                            Text(slot.id).font(.caption).foregroundStyle(.secondary)
-                        }
+                        Image(systemName: WidgetID.builtin(slot.id)?.symbol ?? "square.grid.2x2")
+                            .frame(width: 20)
+                        Text(label(slot.id)).lineLimit(1)
                         Spacer()
                         Picker("Size", selection: span(slot)) {
                             ForEach(WidgetSpan.allCases, id: \.self) { size in
-                                Text(size.title).tag(size)
+                                Text(size == .compact ? "1×" : "2×").tag(size)
                             }
                         }
                         .labelsHidden()
                         .frame(width: 110)
-                        Button("Remove") { widgets.remove(slot.id) }
+                        Button { widgets.remove(slot.id) } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Remove")
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { selected = slot.id }
+                    .onDrag {
+                        dragging = slot.id
+                        return NSItemProvider(object: slot.id as NSString)
+                    }
+                    .onDrop(of: [.text], delegate: WidgetReorderDelegate(
+                        target: slot.id, dragging: $dragging, widgets: widgets))
                 }
-                .onMove { widgets.move(from: $0, to: $1) }
                 slotSettings
                 addMenu
             } header: {
@@ -69,17 +69,7 @@ struct WidgetSettingsView: View {
             }
 
             Section {
-                TextField("File name", text: $jsonName)
-                TextEditor(text: $jsonBody)
-                    .font(.system(.caption, design: .monospaced))
-                    .frame(minHeight: 140)
-                if let jsonError {
-                    Text(jsonError).font(.caption).foregroundStyle(.red)
-                }
-                HStack {
-                    Button("Save JSON widget") { saveJSON() }
-                    Button("Reset sample") { jsonBody = Self.sampleJSON; jsonError = nil }
-                }
+                Button("Save JSON widget") { showEditor = true }
                 ForEach(widgets.customWidgetFileNames(), id: \.self) { name in
                     HStack {
                         Text(name)
@@ -98,6 +88,7 @@ struct WidgetSettingsView: View {
         .formStyle(.grouped)
         .settingsScrollTarget(.widgets)
         .onAppear { widgets.reload() }
+        .sheet(isPresented: $showEditor) { WidgetJSONEditor() }
     }
 
     private var enabled: Binding<Bool> {
@@ -161,10 +152,6 @@ struct WidgetSettingsView: View {
         }
     }
 
-    private func saveJSON() {
-        jsonError = widgets.saveCustomWidget(name: jsonName, contents: jsonBody, script: false)
-    }
-
     private func label(_ id: String) -> String {
         if let kind = WidgetID.builtin(id) { return kind.title }
         if let widget = WidgetID.extensionWidget(id) { return widget.widget }
@@ -187,6 +174,57 @@ struct WidgetSettingsView: View {
             set: { minutes in widgets.updateSettings(id) { $0.focusMinutes = minutes } })
     }
 
+}
+
+private struct WidgetJSONEditor: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = "my-widget"
+    @State private var bodyText = Self.sampleJSON
+    @State private var error: String?
+    @State private var importing = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("File name", text: $name)
+            TextEditor(text: $bodyText)
+                .font(.system(.caption, design: .monospaced))
+                .frame(minHeight: 180)
+            if let document = try? JSONDecoder().decode(JSONWidgetDocument.self, from: Data(bodyText.utf8)) {
+                Text("Preview").font(.caption).foregroundStyle(.secondary)
+                WidgetCardChrome(title: document.title, symbol: document.symbol ?? "square.dashed") {
+                    JSONWidgetContent(document: document).allowsHitTesting(false)
+                }
+                .frame(height: 112)
+            }
+            if let error { Text(error).font(.caption).foregroundStyle(.red) }
+            HStack {
+                Button("Import…") { importing = true }
+                Button("Reset sample") { bodyText = Self.sampleJSON; error = nil }
+                Spacer()
+                Button("Cancel") { dismiss() }
+                Button("Save JSON widget") {
+                    error = widgets.saveCustomWidget(name: name, contents: bodyText, script: false)
+                    if error == nil { dismiss() }
+                }
+            }
+        }
+        .padding(20)
+        .frame(width: 480)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                bodyText = try String(contentsOf: url, encoding: .utf8)
+                name = url.deletingPathExtension().lastPathComponent
+                error = nil
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
     private static let sampleJSON = """
         {
           "schemaVersion": 1,
@@ -195,4 +233,24 @@ struct WidgetSettingsView: View {
           "subtitle": "Edit this file, then save."
         }
         """
+}
+
+private struct WidgetReorderDelegate: DropDelegate {
+    let target: String
+    @Binding var dragging: String?
+    let widgets: WidgetCoordinator
+
+    func dropEntered(info: DropInfo) {
+        guard let dragging, dragging != target,
+            let from = widgets.board.slots.firstIndex(where: { $0.id == dragging }),
+            let to = widgets.board.slots.firstIndex(where: { $0.id == target })
+        else { return }
+        widgets.move(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        guard dragging != nil else { return false }
+        dragging = nil
+        return true
+    }
 }

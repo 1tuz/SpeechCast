@@ -128,7 +128,9 @@ enum WidgetID {
 
 /// Point snapping for the strip. The last legal offset may sit between cards when the tail is short.
 enum WidgetLayout {
-    static func snap(offset: CGFloat, widths: [CGFloat], gap: CGFloat, viewport: CGFloat) -> CGFloat {
+    static func snap(
+        offset: CGFloat, widths: [CGFloat], gap: CGFloat, viewport: CGFloat, inset: CGFloat = 0
+    ) -> CGFloat {
         guard !widths.isEmpty, viewport > 0 else { return 0 }
         var starts: [CGFloat] = []
         var cursor: CGFloat = 0
@@ -136,9 +138,10 @@ enum WidgetLayout {
             starts.append(cursor)
             cursor += width + gap
         }
-        let content = max(0, cursor - gap)
+        let content = max(0, cursor - gap) + inset * 2
         let maxOffset = max(0, content - viewport)
         let clamped = min(max(0, offset), maxOffset)
+        starts.append(maxOffset)
         let nearest = starts.min { abs($0 - clamped) < abs($1 - clamped) } ?? 0
         return min(nearest, maxOffset)
     }
@@ -148,7 +151,7 @@ enum WidgetLayout {
     }
 }
 
-/// Host JSON widgets. Raycast's chart, gauge, media, stats and timer templates are rejected by name.
+/// Declarative widget content; presentation is supplied by the host.
 struct JSONWidgetDocument: Codable, Equatable, Sendable {
     var schemaVersion: Int
     var template: String
@@ -156,8 +159,19 @@ struct JSONWidgetDocument: Codable, Equatable, Sendable {
     var subtitle: String?
     /// Absent on a status card.
     var items: [JSONWidgetItem]?
+    var symbol: String?
+    var value: String?
+    var unit: String?
+    var progress: Double?
+    var samples: [Double]?
+    var image: String?
+    var targetDate: String?
+    var url: String?
+    var appBundleID: String?
 
-    static let supportedTemplates: Set<String> = ["status", "list"]
+    static let supportedTemplates: Set<String> = [
+        "status", "list", "stats", "chart", "media", "timer", "controls"
+    ]
 
     var unsupportedReason: String? {
         guard schemaVersion == 1 else {
@@ -165,7 +179,7 @@ struct JSONWidgetDocument: Codable, Equatable, Sendable {
         }
         guard Self.supportedTemplates.contains(template) else {
             return String(
-                localized: "Unsupported widget template “\(template)”. Supported templates: status, list.")
+                localized: "Unsupported widget template “\(template)”.")
         }
         return nil
     }
@@ -175,4 +189,19 @@ struct JSONWidgetItem: Codable, Equatable, Sendable {
     var id: String?
     var title: String
     var subtitle: String?
+    var symbol: String?
+    var url: String?
+    var appBundleID: String?
+    var isOn: Bool?
+    var onURL: String?
+    var offURL: String?
+}
+
+enum JSONWidgetAction {
+    static func webURL(_ raw: String?) -> URL? {
+        guard let raw, let url = URL(string: raw),
+            ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil
+        else { return nil }
+        return url
+    }
 }

@@ -10,27 +10,42 @@ struct WidgetCatalogView: View {
             Toggle(isOn: enabled) {
                 Text(String(localized: "Enable widgets"))
             }
-            if let slot = widgets.board.slots.first(where: { $0.id == selected }) ?? widgets.board.slots.first {
-                WidgetFace(slot: slot)
-                    .frame(height: 84)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: Theme.Spacing.sm) {
+                    ForEach(WidgetKind.allCases) { kind in
+                        Button {
+                            widgets.add(kind.rawValue)
+                        } label: {
+                            WidgetFace(slot: .builtin(kind), isPreview: true)
+                                .frame(width: 176, height: 112)
+                                .allowsHitTesting(false)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(widgets.board.slots.contains { $0.id == kind.rawValue })
+                        .accessibilityLabel(kind.title)
+                    }
+                }
             }
+            .frame(height: 112)
             List {
                 ForEach(widgets.board.slots) { slot in
                     HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(title(slot.id)).font(.body)
-                            Text(slot.id).font(.caption).foregroundStyle(Theme.Colors.textTertiary)
-                        }
+                        Image(systemName: WidgetID.builtin(slot.id)?.symbol ?? "square.grid.2x2")
+                            .frame(width: 20)
+                        Text(title(slot.id)).lineLimit(1)
                         Spacer()
                         Picker("Size", selection: span(slot)) {
                             ForEach(WidgetSpan.allCases, id: \.self) { span in
-                                Text(span.title).tag(span)
+                                Text(span == .compact ? "1×" : "2×").tag(span)
                             }
                         }
                         .labelsHidden()
                         .frame(width: 110)
-                        Button("Remove") { widgets.remove(slot.id) }
-                            .buttonStyle(.plain)
+                        Button { widgets.remove(slot.id) } label: {
+                            Image(systemName: "minus.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Remove")
                     }
                     .contentShape(Rectangle())
                     .onTapGesture { selected = slot.id }

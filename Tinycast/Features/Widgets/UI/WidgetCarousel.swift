@@ -1,40 +1,56 @@
 import AppKit
 import SwiftUI
 
+enum WidgetStripGeometry {
+    static func cardHeight(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(112) }
+    static func inset(_ metrics: InterfaceMetrics) -> CGFloat { metrics.spacing.md }
+    static func topGap(_ metrics: InterfaceMetrics) -> CGFloat { metrics.spacing.lg }
+    static func totalHeight(_ metrics: InterfaceMetrics) -> CGFloat {
+        topGap(metrics) + cardHeight(metrics) + inset(metrics) * 2
+    }
+}
+
 struct WidgetCarousel: View {
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
     @State private var showCatalog = false
 
-    private var unit: CGFloat { metrics.scaled(156) }
+    private var unit: CGFloat { (metrics.size.panelWidth - metrics.spacing.md * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.spacing.sm }
-    private var height: CGFloat { metrics.scaled(84) }
+    private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
 
     var body: some View {
-        VStack(spacing: metrics.spacing.xs) {
-            ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: gap) {
                     ForEach(widgets.board.slots) { slot in
                         WidgetFace(slot: slot)
                             .frame(width: width(slot.span), height: height)
                             .id(slot.id)
                     }
-                    catalogButton
                 }
                 .scrollTargetLayout()
                 .padding(.horizontal, metrics.spacing.md)
-                .background(WidgetWheelBridge(unit: unit, gap: gap, restore: widgets.board.scrollOffset) { offset, viewport, content, persist in
-                    widgets.noteStrip(offset: offset, viewport: viewport, content: content, persist: persist)
-                })
+                .background {
+                    WidgetWheelBridge(
+                        widths: widgets.board.slots.map { width($0.span) }, gap: gap, inset: metrics.spacing.md,
+                        restore: widgets.board.scrollOffset
+                    ) { offset, viewport, content, persist in
+                        widgets.noteStrip(offset: offset, viewport: viewport, content: content, persist: persist)
+                    }
+                }
             }
             .scrollTargetBehavior(.viewAligned)
             .frame(height: height)
             .mask { edgeFade }
-            WidgetScrollHint()
-                .padding(.horizontal, metrics.spacing.lg)
-        }
-        .padding(.bottom, metrics.spacing.xs)
+            .padding(.vertical, WidgetStripGeometry.inset(metrics))
+            .background {
+                let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
+                shape.fill(Theme.Colors.panelScrim)
+                    .background { Color.clear.glassEffect(.regular, in: shape) }
+                    .clipShape(shape)
+            }
+        .padding(.top, WidgetStripGeometry.topGap(metrics))
         .contextMenu {
             Button(String(localized: "Widget Catalog")) { showCatalog = true }
             Button(
@@ -55,108 +71,266 @@ struct WidgetCarousel: View {
         WidgetLayout.cardWidth(span: span, unit: unit, gap: gap)
     }
 
-    private var catalogButton: some View {
-        Button { showCatalog = true } label: {
-            Image(systemName: "square.grid.2x2")
-                .font(metrics.typography.bar)
-                .foregroundStyle(Theme.Colors.textSecondary)
-                .frame(width: metrics.scaled(36), height: height)
-        }
-        .buttonStyle(.plain)
-        .help(String(localized: "Widgets"))
-        .focusable(false)
-    }
-
     private var edgeFade: some View {
         HStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+                colors: [widgets.stripOffset > 1 ? .clear : .black, .black],
+                startPoint: .leading, endPoint: .trailing)
                 .frame(width: metrics.spacing.xl)
             Rectangle()
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+            LinearGradient(
+                colors: [.black, widgets.stripOffset + widgets.stripViewport < widgets.stripContent - 1
+                    ? .clear : .black],
+                startPoint: .leading, endPoint: .trailing)
                 .frame(width: metrics.spacing.xl)
         }
-    }
-}
-
-/// A hairline thumb. Hidden contrast when every card already fits.
-struct WidgetScrollHint: View {
-    @Environment(WidgetCoordinator.self) private var widgets
-
-    var body: some View {
-        GeometryReader { geo in
-            let content = max(widgets.stripContent, 1)
-            let viewport = max(widgets.stripViewport, 1)
-            let travel = max(content - viewport, 1)
-            let thumb = max(18, geo.size.width * min(1, viewport / content))
-            let x = (geo.size.width - thumb) * min(1, max(0, widgets.stripOffset / travel))
-            Capsule()
-                .fill(Theme.Colors.textTertiary.opacity(content > viewport + 8 ? 0.7 : 0.2))
-                .frame(width: thumb, height: 2)
-                .offset(x: x)
-        }
-        .frame(height: 2)
-        .accessibilityHidden(true)
     }
 }
 
 struct WidgetCardChrome<Content: View>: View {
+    @Environment(\.metrics) private var metrics
     var title: String
     var symbol: String
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(spacing: Theme.Spacing.xs) {
-                Image(systemName: symbol)
+        VStack(alignment: .leading, spacing: metrics.spacing.md) {
+            HStack(spacing: metrics.spacing.sm) {
+                SymbolImage(name: symbol, size: metrics.scaled(12))
                 Text(title)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .font(.caption.weight(.semibold))
+            .font(.caption)
             .foregroundStyle(Theme.Colors.textSecondary)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(Theme.Spacing.sm)
+        .padding(metrics.spacing.lg)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background {
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            RoundedRectangle(cornerRadius: metrics.radius.card, style: .continuous)
                 .fill(Theme.Colors.cardFill)
         }
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .stroke(Theme.Colors.cardStroke, lineWidth: 1)
+        .clipShape(RoundedRectangle(cornerRadius: metrics.radius.card, style: .continuous))
+    }
+}
+
+private struct WidgetSpanKey: EnvironmentKey {
+    static let defaultValue: WidgetSpan = .compact
+}
+
+extension EnvironmentValues {
+    var widgetSpan: WidgetSpan {
+        get { self[WidgetSpanKey.self] }
+        set { self[WidgetSpanKey.self] = newValue }
+    }
+}
+
+struct WidgetValue: View {
+    var value: String
+    var unit: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+            Text(value).font(.title2.monospacedDigit().weight(.medium))
+                .lineLimit(1).minimumScaleFactor(0.65)
+            if let unit { Text(unit).font(.caption).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1) }
         }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct WidgetProgress: View {
+    var value: Double
+    var tint: Color = .accentColor
+
+    var body: some View {
+        GeometryReader { geometry in
+            Capsule().fill(Theme.Colors.cardStroke)
+            Capsule().fill(tint.opacity(0.65))
+                .frame(width: geometry.size.width * min(1, max(0, value.isFinite ? value : 0)))
+        }
+        .frame(height: 3)
+        .accessibilityLabel(Text("Progress"))
+        .accessibilityValue(Text("\(Int(min(1, max(0, value.isFinite ? value : 0)) * 100))%"))
+    }
+}
+
+struct WidgetStatus: View {
+    var message: String
+    var active: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+            Circle().fill(active ? Color.green.opacity(0.7) : Theme.Colors.textTertiary)
+                .frame(width: 6, height: 6)
+                .accessibilityHidden(true)
+            Text(message).font(.caption.weight(.medium)).lineLimit(2)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct WidgetState: View {
+    var message: String
+    var symbol: String?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
+            if let symbol { SymbolImage(name: symbol, size: 12) }
+            Text(message).lineLimit(3)
+        }
+        .font(.caption)
+        .foregroundStyle(Theme.Colors.textSecondary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct WidgetList<Content: View>: View {
+    @Environment(\.metrics) private var metrics
+    @Environment(\.widgetSpan) private var span
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        Group {
+            if span == .wide {
+                LazyVGrid(
+                    columns: Array(repeating: GridItem(.flexible(), spacing: metrics.spacing.sm), count: 2),
+                    alignment: .leading, spacing: metrics.spacing.xs, content: content)
+            } else {
+                VStack(alignment: .leading, spacing: metrics.spacing.xs, content: content)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct WidgetToggle: View {
+    var title: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(title, isOn: $isOn)
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+            .font(.caption)
+    }
+}
+
+struct WidgetThumbnail: View {
+    enum Size { case row, artwork }
+    @Environment(\.metrics) private var metrics
+    var url: URL?
+    var size: Size
+    var copyingWith: URL?
+    @State private var image: NSImage?
+
+    private var width: CGFloat { metrics.scaled(size == .row ? 36 : 42) }
+    private var height: CGFloat { metrics.scaled(size == .row ? 16 : 42) }
+
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().scaledToFill() } else {
+                SymbolImage(name: "photo", size: metrics.scaled(16))
+            }
+        }
+        .frame(width: width, height: height)
+        .clipShape(RoundedRectangle(cornerRadius: metrics.radius.thumbnail, style: .continuous))
+        .task(id: url) {
+            guard let url else { image = nil; return }
+            image = await ImageThumbnail.loadAsync(url, maxPixel: width * 2, copyingWith: copyingWith)
+        }
+    }
+}
+
+struct WidgetCountdown: View {
+    var date: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { timeline in
+            Group {
+                if timeline.date < date { Text(date, style: .timer) } else { Text("00:00") }
+            }
+            .font(.title2.monospacedDigit().weight(.medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+        }
+    }
+}
+
+struct WidgetSparkline: View {
+    var samples: [Double]
+
+    var body: some View {
+        GeometryReader { geometry in
+            let values = samples.filter(\.isFinite)
+            if values.count > 1, let low = values.min(), let high = values.max() {
+                Path { path in
+                    for (index, value) in values.enumerated() {
+                        let x = geometry.size.width * CGFloat(index) / CGFloat(values.count - 1)
+                        let y = geometry.size.height * (1 - CGFloat((value - low) / max(high - low, 0.0001)))
+                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) } else {
+                            path.addLine(to: CGPoint(x: x, y: y))
+                        }
+                    }
+                }
+                .stroke(Color.accentColor.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+struct WidgetActionStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.caption)
+            .padding(.horizontal, Theme.Spacing.xs)
+            .background {
+                RoundedRectangle(cornerRadius: Theme.Radius.barControl, style: .continuous)
+                    .fill(configuration.isPressed ? Theme.Colors.controlPressed
+                          : hovering ? Theme.Colors.controlHover : .clear)
+            }
+            .opacity(isEnabled ? 1 : 0.4)
+            .onHover { hovering = $0 }
     }
 }
 
 /// Turns a vertical wheel into horizontal scrolling while the pointer is over the strip.
 /// Local monitor only, and only after the pointer enters this view. No global tap.
 struct WidgetWheelBridge: NSViewRepresentable {
-    var unit: CGFloat
+    var widths: [CGFloat]
     var gap: CGFloat
+    var inset: CGFloat
     var restore: CGFloat
     var onMetrics: (CGFloat, CGFloat, CGFloat, Bool) -> Void
 
     func makeNSView(context: Context) -> WheelView {
         let view = WheelView()
-        view.unit = unit
+        view.widths = widths
         view.gap = gap
+        view.inset = inset
         view.restore = restore
         view.onMetrics = onMetrics
         return view
     }
 
     func updateNSView(_ nsView: WheelView, context: Context) {
-        nsView.unit = unit
+        nsView.widths = widths
         nsView.gap = gap
+        nsView.inset = inset
         nsView.restore = restore
         nsView.onMetrics = onMetrics
     }
 
     final class WheelView: NSView {
-        var unit: CGFloat = 156
+        var widths: [CGFloat] = []
         var gap: CGFloat = 6
+        var inset: CGFloat = 0
         var restore: CGFloat = 0
         var onMetrics: (CGFloat, CGFloat, CGFloat, Bool) -> Void = { _, _, _, _ in }
         private var didRestore = false
@@ -183,12 +357,13 @@ struct WidgetWheelBridge: NSViewRepresentable {
         override func mouseEntered(with event: NSEvent) { install() }
         override func mouseExited(with event: NSEvent) { removeMonitor() }
 
-        deinit { removeMonitor() }
+        isolated deinit { removeMonitor() }
 
         private func install() {
             guard monitor == nil else { return }
             monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                self?.redirect(event) ?? event
+                guard let self else { return event }
+                return self.redirect(event)
             }
             sampleTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -257,13 +432,9 @@ struct WidgetWheelBridge: NSViewRepresentable {
         private func snap(_ scroll: NSScrollView) {
             guard let document = scroll.documentView else { return }
             let clip = scroll.contentView
-            let widths = document.subviews.compactMap { view -> CGFloat? in
-                let width = view.bounds.width
-                return width > 40 ? width : nil
-            }
             let offset = WidgetLayout.snap(
-                offset: clip.bounds.origin.x, widths: widths.isEmpty ? [unit] : widths,
-                gap: gap, viewport: clip.bounds.width)
+                offset: clip.bounds.origin.x, widths: widths,
+                gap: gap, viewport: clip.bounds.width, inset: inset)
             var origin = clip.bounds.origin
             origin.x = offset
             onMetrics(offset, clip.bounds.width, document.bounds.width, true)
