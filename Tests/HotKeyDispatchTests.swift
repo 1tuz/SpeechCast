@@ -18,6 +18,7 @@ struct HotKeyDispatchTests {
         crossProcess()
         externalConflicts()
         holdKeys()
+        heldWindowNudges()
         print("\(checks) dispatch checks; \(failures) failures")
         if failures > 0 { exit(1) }
     }
@@ -174,6 +175,96 @@ struct HotKeyDispatchTests {
         check(
             "a hold key gets no Secure Input equivalent",
             center.entries["secureInputEquivalent." + key.defaultsKey] == nil)
+        manager.setSecureInputEquivalents(includesShift: nil)
+    }
+
+    static func heldWindowNudges() {
+        let domain = "tinycast.window-nudge-hotkey-test.\(UUID())"
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let manager = HotKeyManager(defaults: defaults)
+        let center = HotKeyCenter.current!
+        manager.activate()
+        var downs: [WindowCommand.ID] = []
+        var ups: [WindowCommand.ID] = []
+        var cancels: [WindowCommand.ID] = []
+        manager.onWindowNudgeKeyDown = { downs.append($0) }
+        manager.onWindowNudgeKeyUp = { ups.append($0) }
+        manager.onWindowNudgeCancel = { cancels.append($0) }
+
+        let directions: [WindowCommand.ID] = [.moveLeft, .moveRight, .moveUp, .moveDown]
+        for (index, direction) in directions.enumerated() {
+            let action = HotKeyAction.windowCommand(id: direction)
+            let shortcut = KeyShortcut(carbonKeyCode: kVK_F1 + 10 + index, carbonModifiers: cmdKey)
+            manager.setBinding(.combo(shortcut), for: action)
+            let entry = center.entries[action.defaultsKey]!
+            entry.press()
+            entry.press()
+            entry.release()
+        }
+        check(
+            "each directional shortcut reports one down and one up",
+            downs == directions && ups == directions)
+
+        let leftAction = HotKeyAction.windowCommand(id: .moveLeft)
+        let left = center.entries[leftAction.defaultsKey]!
+        left.press()
+        manager.recordingAction = .togglePalette
+        check(
+            "pausing cancels a held direction without treating it as physical key-up",
+            cancels.last == .moveLeft && ups.last == .moveDown)
+        let upsAfterPause = ups.count
+        left.release()
+        check("a late physical release after pause is ignored", ups.count == upsAfterPause)
+        manager.recordingAction = nil
+
+        left.press()
+        let cancelsBeforeRebind = cancels.count
+        let upsBeforeRebind = ups.count
+        manager.setBinding(.modifier(.leftShift), for: leftAction)
+        check(
+            "replacing a held combo cancels without a physical key-up",
+            cancels.count == cancelsBeforeRebind + 1 && ups.count == upsBeforeRebind && !left.isPressed)
+
+        var commands: [WindowCommand.ID] = []
+        manager.onRunWindowCommand = { commands.append($0) }
+        let downAction = HotKeyAction.windowCommand(id: .moveDown)
+        manager.setBinding(.modifier(.leftShift), for: downAction)
+        manager.modifierTapMonitor.onTrigger?(.modifier(.leftShift))
+        check(
+            "a modifier-only movement binding keeps its one-shot command path",
+            commands == [.moveDown] && downs.last != .moveDown)
+
+        let upAction = HotKeyAction.windowCommand(id: .moveUp)
+        let hyper = KeyShortcut(
+            keyCode: kVK_UpArrow, modifierFlags: KeyShortcut.hyperChord(includesShift: false))!
+        manager.setBinding(.combo(hyper), for: upAction)
+        manager.setSecureInputEquivalents(includesShift: false)
+        let secure = center.entries["secureInputEquivalent." + upAction.defaultsKey]
+        secure?.press(flags: ModifierKey.rightControl.deviceMask)
+        secure?.release()
+        check(
+            "Hyper movement remains a held shortcut under its Secure Input equivalent",
+            secure != nil && downs.last == .moveUp && ups.last == .moveUp)
+        secure?.press(flags: ModifierKey.rightControl.deviceMask)
+        let cancelsBeforeRetarget = cancels.count
+        let upsBeforeRetarget = ups.count
+        manager.setSecureInputEquivalents(includesShift: true)
+        check(
+            "retargeting a held Secure Input equivalent cancels the gesture",
+            cancels.count == cancelsBeforeRetarget + 1 && ups.count == upsBeforeRetarget)
+        manager.setSecureInputEquivalents(includesShift: false)
+        let resumedSecureInput = center.entries["secureInputEquivalent." + upAction.defaultsKey]
+        resumedSecureInput?.press(flags: ModifierKey.rightControl.deviceMask)
+        manager.recordingAction = .togglePalette
+        manager.recordingAction = nil
+        let resumedSecure = center.entries["secureInputEquivalent." + upAction.defaultsKey]
+        resumedSecure?.press(flags: ModifierKey.rightControl.deviceMask)
+        resumedSecure?.release()
+        check(
+            "a Secure Input hold can be pressed again after forced cancellation",
+            downs.filter { $0 == .moveUp }.count == 5 && ups.filter { $0 == .moveUp }.count == 3
+                && cancels.last == .moveUp)
         manager.setSecureInputEquivalents(includesShift: nil)
     }
 

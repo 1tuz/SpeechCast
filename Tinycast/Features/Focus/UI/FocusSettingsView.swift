@@ -93,7 +93,7 @@ struct FocusSettingsView: View {
                 }
                 .help("Создать профиль")
                 Button {
-                    focus.removeProfile(focus.selectedProfileID)
+                    mainApp.send(.removeFocusProfile(focus.selectedProfileID))
                 } label: {
                     Image(systemName: "minus")
                 }

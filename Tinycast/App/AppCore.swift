@@ -384,6 +384,15 @@ final class AppCore {
             hotKeys.onRunWindowCommand = { [weak self] id in
                 self?.windowCommandCoordinator.runWindowCommand(id: id)
             }
+            hotKeys.onWindowNudgeKeyDown = { [weak self] id in
+                self?.windowCommandCoordinator.nudgeKeyDown(id)
+            }
+            hotKeys.onWindowNudgeKeyUp = { [weak self] id in
+                self?.windowCommandCoordinator.nudgeKeyUp(id)
+            }
+            hotKeys.onWindowNudgeCancel = { [weak self] _ in
+                self?.windowCommandCoordinator.cancelNudgeGesture()
+            }
             hotKeys.onRunWindowLayout = { [weak self] id in
                 self?.windowLayoutCoordinator.runWindowLayout(id: id)
             }

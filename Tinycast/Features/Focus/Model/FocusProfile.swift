@@ -46,6 +46,37 @@ struct FocusSavedState: Codable, Sendable {
     var session: FocusSession?
 }
 
+struct FocusProfileRemovalPlan: Equatable {
+    let sourceProfiles: [FocusProfile]
+    let sourceSelectedProfileID: UUID
+    let mustFinishSession: Bool
+    let remainingProfiles: [FocusProfile]
+    let selectedProfileID: UUID
+
+    init?(
+        profileID: UUID, profiles: [FocusProfile], selectedProfileID: UUID, session: FocusSession?
+    ) {
+        guard profiles.count > 1, let removed = profiles.firstIndex(where: { $0.id == profileID }) else {
+            return nil
+        }
+        sourceProfiles = profiles
+        sourceSelectedProfileID = selectedProfileID
+        var remainingProfiles = profiles
+        remainingProfiles.remove(at: removed)
+        self.remainingProfiles = remainingProfiles
+        self.selectedProfileID = selectedProfileID == profileID
+            ? remainingProfiles[0].id : selectedProfileID
+        mustFinishSession = session?.profileID == profileID
+    }
+
+    init?(profileID: UUID, reading fileURL: URL, session: FocusSession?) {
+        guard let saved = FocusSavedState.read(from: fileURL) else { return nil }
+        self.init(
+            profileID: profileID, profiles: saved.profiles,
+            selectedProfileID: saved.selectedProfileID, session: session)
+    }
+}
+
 extension FocusSavedState {
     /// Nil when the file is missing, unreadable or holds no profile: the caller keeps its defaults.
     static func read(from fileURL: URL) -> FocusSavedState? {

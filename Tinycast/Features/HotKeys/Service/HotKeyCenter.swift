@@ -29,8 +29,10 @@ final class HotKeyCenter {
         let shortcut: KeyShortcut
         let onKeyDown: (UInt64) -> Void
         let onKeyUp: (() -> Void)?
+        let onKeyCancel: (() -> Void)?
         let carbonID: UInt32
         var ref: EventHotKeyRef?
+        var isPressed = false
     }
 
     private var entries: [String: Entry] = [:]
@@ -43,7 +45,7 @@ final class HotKeyCenter {
     var isPaused = false {
         didSet {
             guard isPaused != oldValue else { return }
-            for key in entries.keys {
+            for key in Array(entries.keys) {
                 if isPaused { deactivate(key) } else { activate(key) }
             }
         }
@@ -52,21 +54,24 @@ final class HotKeyCenter {
     /// Registers `shortcut` under `id`, dropping any previous one so no combo leaks.
     func register(
         id: String, shortcut: KeyShortcut, onKeyDown: @escaping (UInt64) -> Void,
-        onKeyUp: (() -> Void)? = nil
+        onKeyUp: (() -> Void)? = nil, onKeyCancel: (() -> Void)? = nil
     ) {
         unregister(id: id)
         nextCarbonID += 1
         entries[id] = Entry(
-            shortcut: shortcut, onKeyDown: onKeyDown, onKeyUp: onKeyUp,
+            shortcut: shortcut, onKeyDown: onKeyDown, onKeyUp: onKeyUp, onKeyCancel: onKeyCancel,
             carbonID: nextCarbonID, ref: nil)
         idToKey[nextCarbonID] = id
         if !isPaused { activate(id) }
     }
 
     func unregister(id: String) {
-        guard let entry = entries.removeValue(forKey: id) else { return }
+        guard var entry = entries.removeValue(forKey: id) else { return }
+        let cancel = entry.isPressed ? (entry.onKeyCancel ?? entry.onKeyUp) : nil
+        entry.isPressed = false
         if let ref = entry.ref { UnregisterEventHotKey(ref) }
         idToKey.removeValue(forKey: entry.carbonID)
+        cancel?()
     }
 
     func isReservedOutsideApp(_ shortcut: KeyShortcut) -> Bool {
@@ -118,10 +123,13 @@ final class HotKeyCenter {
     }
 
     private func deactivate(_ id: String) {
-        guard var entry = entries[id], let ref = entry.ref else { return }
-        UnregisterEventHotKey(ref)
+        guard var entry = entries[id] else { return }
+        if let ref = entry.ref { UnregisterEventHotKey(ref) }
         entry.ref = nil
+        let cancel = entry.isPressed ? (entry.onKeyCancel ?? entry.onKeyUp) : nil
+        entry.isPressed = false
         entries[id] = entry
+        cancel?()
     }
 
     private func installEventHandlerIfNeeded() {
@@ -148,12 +156,20 @@ final class HotKeyCenter {
         guard
             hotKeyID.signature == signature,
             let key = idToKey[hotKeyID.id],
-            let entry = entries[key]
+            var entry = entries[key]
         else { return OSStatus(eventNotHandledErr) }
         if kind == kEventHotKeyPressed {
+            if entry.onKeyUp != nil {
+                guard !entry.isPressed else { return noErr }
+                entry.isPressed = true
+                entries[key] = entry
+            }
             entry.onKeyDown(flagsRaw)
         } else if kind == kEventHotKeyReleased {
             guard let onKeyUp = entry.onKeyUp else { return OSStatus(eventNotHandledErr) }
+            guard entry.isPressed else { return noErr }
+            entry.isPressed = false
+            entries[key] = entry
             onKeyUp()
         } else {
             return OSStatus(eventNotHandledErr)

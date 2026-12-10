@@ -20657,6 +20657,64 @@
         }
       }
     },
+    "Accessibility permission is required to safely move a floating window." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accessibility permission is required to safely move a floating window."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum sicheren Verschieben eines frei schwebenden Fensters ist die Bedienungshilfen-Berechtigung erforderlich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita el permiso de Accesibilidad para mover de forma segura una ventana flotante."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’autorisation d’accessibilité est nécessaire pour déplacer une fenêtre flottante en toute sécurité."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フローティングウィンドウを安全に移動するには、アクセシビリティの許可が必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플로팅 창을 안전하게 이동하려면 손쉬운 사용 권한이 필요합니다."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "É necessária a permissão de Acessibilidade para mover uma janela flutuante com segurança."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для безопасного перемещения плавающего окна требуется разрешение на универсальный доступ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要安全移动浮动窗口，需要辅助功能权限。"
+          }
+        }
+      }
+    },
     "Account" : {
       "localizations" : {
         "de" : {
@@ -154307,6 +154365,122 @@
         }
       }
     },
+    "This window manager or tiled window does not support continuous movement." : {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "This window manager or tiled window does not support continuous movement."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dieser Fenstermanager oder dieses gekachelte Fenster unterstützt keine kontinuierliche Bewegung."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Este gestor de ventanas o esta ventana en mosaico no admite el movimiento continuo."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ce gestionnaire de fenêtres ou cette fenêtre en mosaïque ne permet pas le déplacement continu."
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "このウィンドウマネージャまたはタイル表示のウィンドウは連続移動に対応していません。"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "이 윈도우 관리자 또는 타일 창은 연속 이동을 지원하지 않습니다."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Este gestor de janelas ou esta janela em mosaico não suporta movimento contínuo."
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Этот оконный менеджер или плиточное окно не поддерживает непрерывное перемещение."
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "此窗口管理器或平铺窗口不支持连续移动。"
+            }
+          }
+        }
+      },
+    "This window manager or tiled window supports one movement step per key press." : {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "This window manager or tiled window supports one movement step per key press."
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Dieser Fenstermanager oder dieses gekachelte Fenster unterstützt einen Bewegungsschritt pro Tastendruck."
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Este gestor de ventanas o esta ventana en mosaico admite un movimiento por pulsación."
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Ce gestionnaire de fenêtres ou cette fenêtre en mosaïque permet un déplacement par pression de touche."
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "このウィンドウマネージャまたはタイル表示のウィンドウでは、キーを押すたびに1回だけ移動します。"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "이 윈도우 관리자 또는 타일 창은 키를 누를 때마다 한 번만 이동합니다."
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Este gestor de janelas ou esta janela em mosaico permite um movimento por tecla premida."
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Этот оконный менеджер или плиточное окно выполняет одно перемещение на нажатие клавиши."
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "此窗口管理器或平铺窗口每次按键只移动一次。"
+            }
+          }
+        }
+      },
     "Thought for %@" : {
       "localizations" : {
         "de" : {
@@ -167819,6 +167993,64 @@
         }
       }
     },
+    "Window focus changed; command cancelled" : {
+        "localizations": {
+          "en": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Window focus changed; command cancelled"
+            }
+          },
+          "de": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Der Fensterfokus hat sich geändert; Befehl abgebrochen"
+            }
+          },
+          "es": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Cambió el foco de la ventana; comando cancelado"
+            }
+          },
+          "fr": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Le focus de la fenêtre a changé ; commande annulée"
+            }
+          },
+          "ja": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "ウィンドウのフォーカスが変わったため、コマンドをキャンセルしました"
+            }
+          },
+          "ko": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "창 포커스가 바뀌어 명령을 취소했습니다"
+            }
+          },
+          "pt": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "O foco da janela mudou; comando cancelado"
+            }
+          },
+          "ru": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "Фокус окна изменился; команда отменена"
+            }
+          },
+          "zh-Hans": {
+            "stringUnit": {
+              "state": "translated",
+              "value": "窗口焦点已更改；操作已取消"
+            }
+          }
+        }
+      },
     "Window manager" : {
       "localizations" : {
         "de" : {

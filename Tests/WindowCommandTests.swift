@@ -132,6 +132,8 @@ struct WindowCommandTests {
         testSizing()
         testLargerSmaller()
         testNudges()
+        testNudgeState()
+        testDiagonalNudge()
         testEdges()
         testDisplays()
         testDisplayCycle()
@@ -722,10 +724,10 @@ struct WindowCommandTests {
         }
         expectRect(
             frame(.moveLeft, window: start)!, CGRect(x: 228, y: 300, width: 600, height: 400),
-            "move left nudges by 5% of the screen width")
+            "existing move left command keeps its 5% step")
         expectRect(
             frame(.moveUp, window: start)!, CGRect(x: 300, y: 255, width: 600, height: 400),
-            "move up nudges by 5% of the screen height")
+            "existing move up command keeps its 5% step")
         expectRect(
             frame(.moveRight, window: frame(.moveLeft, window: start)!)!, start,
             "left then right returns the original position")
@@ -734,8 +736,8 @@ struct WindowCommandTests {
             "up then down returns the original position")
 
         var sliding = start
-        for _ in 0..<30 { sliding = frame(.moveLeft, window: sliding)! }
-        expect(sliding.minX == 0, "30 nudges left end flush against the canvas edge")
+        for _ in 0..<120 { sliding = frame(.moveLeft, window: sliding)! }
+        expect(sliding.minX == 0, "120 nudges left end flush against the canvas edge")
         expect(sliding.size == start.size, "nudging to the edge never resizes")
         expectRect(frame(.moveLeft, window: sliding)!, sliding, "a flush window nudges no further")
 
@@ -744,6 +746,86 @@ struct WindowCommandTests {
         let pinned = frame(.moveLeft, window: overWide)!
         expect(pinned.minX == 0, "an oversized window pins to the canvas edge")
         expect(pinned.size == overWide.size, "an oversized nudge never resizes")
+    }
+
+    static func testNudgeState() {
+        var state = WindowNudgeState()
+        expect(state.vector == .zero, "nudge begins with no held directions")
+        state.press(.left)
+        state.press(.right)
+        expect(state.vector == .zero, "opposite held arrows cancel their shared axis")
+        expect(state.isActive, "opposite held arrows remain active until released")
+        state.release(.right)
+        expect(state.vector == CGVector(dx: -1, dy: 0), "one held arrow moves on one axis")
+        state.press(.up)
+        expect(state.vector == CGVector(dx: -1, dy: -1), "two held arrows form a diagonal")
+        state.release(.left)
+        expect(state.vector == CGVector(dx: 0, dy: -1), "releasing one arrow preserves the other")
+        state.cancel()
+        expect(state.vector == .zero, "cancelling clears every held arrow")
+        state.press(.left)
+        state.release(.left)
+        expect(state.isActive && state.hasPendingInitialStep, "a released short tap keeps one pending nudge")
+        expect(state.directionalCommands == [.moveLeft], "a pending short tap retains its CLI direction")
+        expect(
+            state.takeInitialStepVector() == CGVector(dx: -1, dy: 0) && !state.isActive,
+            "a short tap emits its initial nudge once and then ends")
+        state.press(.left)
+        state.press(.up)
+        expect(
+            state.takeInitialStepVector() == CGVector(dx: -1, dy: -1),
+            "a diagonal press combines both directions in its initial nudge")
+        expect(
+            state.directionalCommands == [.moveLeft, .moveUp],
+            "a diagonal fallback retains both registered movement commands")
+        state.release(.left)
+        state.release(.up)
+        expect(!state.isActive, "releasing after the initial diagonal step ends the gesture")
+        state.press(.left)
+        state.release(.left)
+        state.press(.up)
+        expect(
+            state.takeInitialStepVector() == CGVector(dx: 0, dy: -1),
+            "a fresh direction replaces an unconsumed short tap")
+        state.cancel()
+        state.press(.right)
+        state.release(.right)
+        state.cancel()
+        expect(state.takeInitialStepVector() == nil && !state.isActive, "forced cancellation drops a pending tap")
+        expect(
+            WindowNudgeState.Direction(command: .moveDown) == .down,
+            "the existing down command maps to a held direction")
+        var opposing = WindowNudgeState()
+        opposing.press(.left)
+        opposing.press(.right)
+        opposing.release(.left)
+        opposing.release(.right)
+        expect(opposing.isActive && opposing.hasPendingInitialStep, "opposed short presses remain pending until resolved")
+        expect(
+            opposing.takeInitialStepVector() == .zero && !opposing.isActive,
+            "opposed short presses settle without movement after release")
+        var partialOpposites = WindowNudgeState()
+        partialOpposites.press(.left)
+        partialOpposites.press(.right)
+        partialOpposites.press(.up)
+        expect(
+            partialOpposites.directionalCommands == [.moveUp],
+            "CLI fallback cancels opposed directions and keeps the remaining axis")
+    }
+
+    static func testDiagonalNudge() {
+        expectRect(
+            WindowPlacementEngine.nudged(
+                CGRect(x: 300, y: 300, width: 600, height: 400), in: mainScreen.visibleFrame,
+                vector: CGVector(dx: -1, dy: -1), stepFraction: 0.01),
+            CGRect(x: 286, y: 291, width: 600, height: 400),
+            "one diagonal nudge shifts both axes in one placement")
+        expectRect(
+            WindowPlacementEngine.nudged(
+                CGRect(x: 5, y: 5, width: 600, height: 400), in: mainScreen.visibleFrame,
+                vector: CGVector(dx: -1, dy: -1), stepFraction: 0.01),
+            CGRect(x: 0, y: 0, width: 600, height: 400),
+            "a diagonal nudge clamps both axes in the same placement")
     }
 
     // MARK: - Edges

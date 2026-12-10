@@ -19,6 +19,24 @@ struct FocusProfileTest {
         precondition(decoded.profiles == [profile])
         precondition(decoded.session?.profileID == profile.id)
 
+        let secondProfile = FocusProfile(name: "Чтение", durationMinutes: 30)
+        let activeRemoval = FocusProfileRemovalPlan(
+            profileID: profile.id, profiles: [profile, secondProfile],
+            selectedProfileID: profile.id, session: session)
+        precondition(activeRemoval?.mustFinishSession == true)
+        precondition(activeRemoval?.remainingProfiles == [secondProfile])
+        precondition(activeRemoval?.selectedProfileID == secondProfile.id)
+        let otherSession = FocusSession(
+            profileID: secondProfile.id, startedAt: Date(), deadline: Date().addingTimeInterval(600))
+        let inactiveRemoval = FocusProfileRemovalPlan(
+            profileID: profile.id, profiles: [profile, secondProfile],
+            selectedProfileID: secondProfile.id, session: otherSession)
+        precondition(inactiveRemoval?.mustFinishSession == false)
+        precondition(
+            FocusProfileRemovalPlan(
+                profileID: profile.id, profiles: [profile], selectedProfileID: profile.id, session: session)
+                == nil)
+
         // Both processes read one file: a selection that names a deleted profile falls back.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("focus-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -26,6 +44,16 @@ struct FocusProfileTest {
         let file = dir.appendingPathComponent("focus-sessions.json")
         precondition(FocusSavedState.read(from: file) == nil, "a missing file reads as nothing")
         let second = FocusProfile(name: "Чтение", durationMinutes: 30)
+        var latestProfile = profile
+        latestProfile.name = "Обновлённый профиль"
+        latestProfile.endWorkflowID = UUID()
+        let latestState = FocusSavedState(
+            profiles: [latestProfile, second], selectedProfileID: profile.id, session: session)
+        try JSONEncoder().encode(latestState).write(to: file)
+        let removal = FocusProfileRemovalPlan(profileID: profile.id, reading: file, session: session)
+        precondition(removal?.sourceProfiles.first == latestProfile)
+        precondition(removal?.remainingProfiles == [second])
+        precondition(removal?.mustFinishSession == true)
         let stale = FocusSavedState(profiles: [profile, second], selectedProfileID: UUID(), session: nil)
         try JSONEncoder().encode(stale).write(to: file)
         let read = FocusSavedState.read(from: file)

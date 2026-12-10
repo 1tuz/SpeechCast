@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 struct WindowCommand: Identifiable, Hashable, Sendable {
@@ -94,6 +95,76 @@ struct WindowCommand: Identifiable, Hashable, Sendable {
     let resizes: Bool
 
     var entryID: String { "window-command:" + id.rawValue }
+}
+
+struct WindowNudgeState: Sendable {
+    enum Direction: Hashable, Sendable {
+        case left, right, up, down
+
+        var vector: CGVector {
+            switch self {
+            case .left: CGVector(dx: -1, dy: 0)
+            case .right: CGVector(dx: 1, dy: 0)
+            case .up: CGVector(dx: 0, dy: -1)
+            case .down: CGVector(dx: 0, dy: 1)
+            }
+        }
+
+        init?(command: WindowCommand.ID) {
+            switch command {
+            case .moveLeft: self = .left
+            case .moveRight: self = .right
+            case .moveUp: self = .up
+            case .moveDown: self = .down
+            default: return nil
+            }
+        }
+    }
+
+    private var pressed: Set<Direction> = []
+    private var initialStep: CGVector?
+
+    var isActive: Bool { !pressed.isEmpty || initialStep != nil }
+    var hasPendingInitialStep: Bool { initialStep != nil }
+    var pendingInitialStepVector: CGVector? { initialStep }
+    var directionalCommands: [WindowCommand.ID] {
+        let direction = vector == .zero ? initialStep ?? .zero : vector
+        return [
+            direction.dx < 0 ? WindowCommand.ID.moveLeft : nil,
+            direction.dx > 0 ? .moveRight : nil,
+            direction.dy < 0 ? .moveUp : nil,
+            direction.dy > 0 ? .moveDown : nil
+        ].compactMap { $0 }
+    }
+
+    var vector: CGVector {
+        CGVector(
+            dx: (pressed.contains(.right) ? 1 : 0) - (pressed.contains(.left) ? 1 : 0),
+            dy: (pressed.contains(.down) ? 1 : 0) - (pressed.contains(.up) ? 1 : 0))
+    }
+
+    mutating func press(_ direction: Direction) {
+        let wasHolding = !pressed.isEmpty
+        pressed.insert(direction)
+        if initialStep != nil {
+            initialStep = wasHolding ? vector : direction.vector
+        } else if !wasHolding {
+            initialStep = vector
+        }
+    }
+
+    mutating func release(_ direction: Direction) { pressed.remove(direction) }
+
+    mutating func takeInitialStepVector() -> CGVector? {
+        guard let initialStep else { return nil }
+        self.initialStep = nil
+        return vector == .zero ? initialStep : vector
+    }
+
+    mutating func cancel() {
+        pressed.removeAll(keepingCapacity: true)
+        initialStep = nil
+    }
 }
 
 enum WindowCommandCatalog {

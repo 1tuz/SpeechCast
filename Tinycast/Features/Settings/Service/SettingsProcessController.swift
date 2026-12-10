@@ -71,7 +71,7 @@ final class SettingsProcessController {
                     title: String(localized: "Relaunch SpeechCast?"),
                     message: String(
                         localized: """
-                            Tinycast was updated while it was running. \
+                            SpeechCast was updated while it was running. \
                             Open Settings again after it relaunches.
                             """),
                     symbol: "arrow.down.circle", confirmTitle: String(localized: "Relaunch"), tone: .neutral,
@@ -156,6 +156,8 @@ final class SettingsProcessController {
             core.focus.resume()
         case .focusFinish:
             core.focus.finish()
+        case .removeFocusProfile(let id):
+            core.focus.removeProfile(id)
         case .suspendForSharedManager:
             core.windowLayoutCoordinator.suspendRunsForSharedManager()
             core.roomCoordinator.suspendForSharedManager()

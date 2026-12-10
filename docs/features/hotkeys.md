@@ -16,6 +16,10 @@ the keycap rendering; only the _engine_ differs.
 
 Carbon's dispatcher enters through an explicit `@MainActor` callback. Press and release handlers
 return `OSStatus` synchronously, preserving event order and hold-to-talk release handling.
+Directional window-move combo bindings also receive the physical key-up, so holding two registered
+directions can drive one diagonal nudge. A normal release preserves a pending first step for a quick
+tap; recording, rebinding, pausing or disabling the action uses a separate cancellation edge that
+discards it. Modifier-only and double-tap movement bindings keep their one-shot behavior.
 
 Onboarding's last step listens instead of waiting for a click: `startListening(for:)` opens a
 `.live` capture that stays on while the window is key. It records combinations and double taps as

@@ -10,7 +10,7 @@ final class WindowMover {
     }
 
     /// `CFEqual`/`CFHash` are the supported identity; the pid separates two processes' elements.
-    private struct ExternalKey: Hashable {
+    fileprivate struct ExternalKey: Hashable {
         let pid: pid_t
         let element: AXUIElement
 
@@ -25,9 +25,13 @@ final class WindowMover {
     }
 
     /// A closed window's identifier can be reused; `decide` rejects the stale record on its frame.
-    private enum WindowKey: Hashable {
+    fileprivate enum WindowKey: Hashable {
         case external(ExternalKey)
         case own(ObjectIdentifier)
+    }
+
+    struct NudgeIdentity: Hashable {
+        fileprivate let key: WindowKey
     }
 
     /// One of ours or another app's: an AX call into our own process would stall the main thread.
@@ -269,7 +273,41 @@ final class WindowMover {
             })
     }
 
-    private func focusedWindow(of target: WindowTarget?) -> FocusedWindow? {
+    @discardableResult
+    func nudgeIdentity(for target: WindowTarget?) -> NudgeIdentity? {
+        focusedWindow(of: target).map { NudgeIdentity(key: $0.key) }
+    }
+
+    func nudgeIdentityIfAccessibilityTrusted(for target: WindowTarget?) -> NudgeIdentity? {
+        if case .external = target, !Permissions.isAccessibilityTrusted() { return nil }
+        return focusedWindow(of: target, requestsAccessibility: false).map { NudgeIdentity(key: $0.key) }
+    }
+
+    func performNudge(
+        _ vector: CGVector, target: WindowTarget?, identity: NudgeIdentity, gap: CGFloat,
+        stepFraction: CGFloat = 0.01
+    ) -> Outcome {
+        guard vector != .zero, let focused = focusedWindow(of: target), focused.key == identity.key,
+            !focused.surface.isFullScreen else {
+            return .failed
+        }
+        fullScreenTransitions.removeValue(forKey: focused.key)?.cancel()
+        return place(
+            focused, command: nil, gap: gap, reentersFullScreen: false, cycleLength: { _ in 1 }
+        ) { current, screens, _ in
+            guard let host = WindowPlacementEngine.screen(containing: current, in: screens) else { return nil }
+            let canvas = WindowPlacementEngine.canvas(
+                host.visibleFrame, gap: WindowPlacementEngine.sanitizedGap(gap, in: host.visibleFrame))
+            return WindowPlacementEngine.Placement(
+                frame: WindowPlacementEngine.nudged(
+                    current, in: canvas, vector: vector, stepFraction: stepFraction),
+                screenID: host.id, anchor: .topLeading, resizes: false, tile: nil)
+        }
+    }
+
+    private func focusedWindow(
+        of target: WindowTarget?, requestsAccessibility: Bool = true
+    ) -> FocusedWindow? {
         switch target {
         case .own(let window):
             // No Accessibility grant is involved in placing one of our own windows.
@@ -277,7 +315,9 @@ final class WindowMover {
             return FocusedWindow(surface: .own(window), key: .own(ObjectIdentifier(window)))
         case .external(let app):
             // Invoked from an explicit user gesture, so prompting for the grant is right here.
-            guard Permissions.ensureAccessibility() else { return nil }
+            let accessibilityTrusted = requestsAccessibility
+                ? Permissions.ensureAccessibility() : Permissions.isAccessibilityTrusted()
+            guard accessibilityTrusted else { return nil }
             guard !app.isTerminated,
                 app.processIdentifier != ProcessInfo.processInfo.processIdentifier
             else { return nil }

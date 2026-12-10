@@ -407,6 +407,12 @@ final class WindowCommandCoordinator {
     private let spaceSwitcher: SpaceSwitcher
     private let customSizes: CustomWindowSizeStore
     private unowned let core: AppCore
+    private var heldNudge = WindowNudgeState()
+    private var nudgeGeneration: UInt64 = 0
+    private var nudgeTask: Task<Void, Never>?
+
+    private static let nudgeCoalescingDelay = Duration.milliseconds(35)
+    private static let nudgeRepeatInterval = Duration.milliseconds(75)
 
     init(
         settings: AppSettings, paletteCoordinator: PaletteCoordinator, windowMover: WindowMover,
@@ -428,6 +434,234 @@ final class WindowCommandCoordinator {
         case .external(let backend, let executable):
             runShared(id, backend: backend, executable: executable, voiceFeedback: voiceFeedback)
         }
+    }
+
+    func nudgeKeyDown(_ id: WindowCommand.ID) {
+        guard let direction = WindowNudgeState.Direction(command: id) else { return }
+        guard settings.windowManagementEnabled else { cancelNudge(); return }
+        heldNudge.press(direction)
+        guard nudgeTask == nil else { return }
+        guard let target = handOffTarget() else {
+            heldNudge.cancel()
+            core.showMessage("Could not apply or verify the window command", tone: .danger)
+            return
+        }
+        let identity: WindowMover.NudgeIdentity?
+        switch SharedWindowManagerBridge.resolve() {
+        case .native:
+            guard let nativeIdentity = windowMover.nudgeIdentity(for: target) else {
+                heldNudge.cancel()
+                core.showMessage("Could not apply or verify the window command", tone: .danger)
+                return
+            }
+            identity = nativeIdentity
+        case .external(let backend, _):
+            identity = backend.permitsNativeFloatingGeometry
+                ? windowMover.nudgeIdentityIfAccessibilityTrusted(for: target) : nil
+        case .unavailable:
+            identity = nil
+        }
+        nudgeGeneration &+= 1
+        let generation = nudgeGeneration
+        nudgeTask = Task { @MainActor [weak self] in
+            await self?.repeatNudge(generation: generation, target: target, identity: identity)
+        }
+    }
+
+    func nudgeKeyUp(_ id: WindowCommand.ID) {
+        guard let direction = WindowNudgeState.Direction(command: id) else { return }
+        heldNudge.release(direction)
+        if !heldNudge.isActive { cancelNudge() }
+    }
+
+    func cancelNudgeGesture() { cancelNudge() }
+
+    private func repeatNudge(
+        generation: UInt64, target: WindowTarget, identity initialIdentity: WindowMover.NudgeIdentity?
+    ) async {
+        var identity = initialIdentity
+        do {
+            try await Task.sleep(for: Self.nudgeCoalescingDelay)
+            while true {
+                try Task.checkCancellation()
+                guard generation == nudgeGeneration, heldNudge.isActive else { return }
+                guard settings.windowManagementEnabled else {
+                    finishNudge(generation: generation)
+                    return
+                }
+
+                let vector = heldNudge.vector == .zero
+                    ? (heldNudge.pendingInitialStepVector ?? .zero) : heldNudge.vector
+                if vector == .zero, heldNudge.hasPendingInitialStep {
+                    _ = heldNudge.takeInitialStepVector()
+                    if !heldNudge.isActive { finishNudge(generation: generation); return }
+                }
+                if vector != .zero {
+                    switch SharedWindowManagerBridge.resolve() {
+                    case .native:
+                        guard let resolvedIdentity = identity ?? windowMover.nudgeIdentity(for: target) else {
+                            stopNudge(
+                                generation: generation,
+                                message: String(localized: "Could not apply or verify the window command"),
+                                isError: true)
+                            return
+                        }
+                        identity = resolvedIdentity
+                        let stepVector = heldNudge.takeInitialStepVector() ?? vector
+                        guard windowMover.performNudge(
+                            stepVector, target: target, identity: resolvedIdentity,
+                            gap: CGFloat(settings.windowGap), stepFraction: 0.01) != .failed
+                        else {
+                            stopNudge(
+                                generation: generation,
+                                message: String(localized: "Could not apply or verify the window command"),
+                                isError: true)
+                            return
+                        }
+                    case .external(let backend, let executable):
+                        let isFloating = try await SharedWindowManagerBridge.focusedWindowIsFloating(
+                            backend: backend, executable: executable)
+                        try Task.checkCancellation()
+                        guard generation == nudgeGeneration, heldNudge.isActive,
+                            settings.windowManagementEnabled
+                        else { return }
+                        guard targetStillFocused(target) else {
+                            stopNudge(
+                                generation: generation,
+                                message: String(localized: "Window focus changed; command cancelled"))
+                            return
+                        }
+                        switch SharedWindowManagerBridge.resolve() {
+                        case .native:
+                            guard let resolvedIdentity = identity ?? windowMover.nudgeIdentity(for: target) else {
+                                stopNudge(
+                                    generation: generation,
+                                    message: String(localized: "Could not apply or verify the window command"),
+                                    isError: true)
+                                return
+                            }
+                            identity = resolvedIdentity
+                            let stepVector = heldNudge.takeInitialStepVector() ?? heldNudge.vector
+                            guard stepVector != .zero,
+                                windowMover.performNudge(
+                                    stepVector, target: target, identity: resolvedIdentity,
+                                    gap: CGFloat(settings.windowGap), stepFraction: 0.01) != .failed
+                            else {
+                                stopNudge(generation: generation, message: String(
+                                    localized: "Window focus changed; command cancelled"))
+                                return
+                            }
+                        case .external(let current, let currentExecutable):
+                            guard current == backend, currentExecutable == executable else { break }
+                            guard isFloating else {
+                                await dispatchOneShotCLI(
+                                    generation: generation, backend: backend, executable: executable,
+                                    target: target, identity: nil)
+                                return
+                            }
+                            guard let resolvedIdentity = identity else {
+                                stopNudge(
+                                    generation: generation,
+                                    message: String(
+                                        localized: "Accessibility permission is required to safely move a floating window."))
+                                return
+                            }
+                            identity = resolvedIdentity
+                            guard targetStillFocused(target), windowMover.nudgeIdentity(for: target) == resolvedIdentity else {
+                                stopNudge(
+                                    generation: generation,
+                                    message: String(localized: "Window focus changed; command cancelled"))
+                                return
+                            }
+                            let latestVector = heldNudge.takeInitialStepVector() ?? heldNudge.vector
+                            guard latestVector != .zero else { break }
+                            guard windowMover.performNudge(
+                                latestVector, target: target, identity: resolvedIdentity,
+                                gap: CGFloat(settings.windowGap), stepFraction: 0.01) != .failed
+                            else {
+                                stopNudge(
+                                    generation: generation,
+                                    message: String(
+                                        localized: "Could not apply or verify the window command"),
+                                    isError: true)
+                                return
+                            }
+                        case .unavailable(let message):
+                            stopNudge(generation: generation, message: message, isError: true)
+                            return
+                        }
+                    case .unavailable(let message):
+                        stopNudge(generation: generation, message: message, isError: true)
+                        return
+                    }
+                }
+                if !heldNudge.isActive { finishNudge(generation: generation); return }
+                try await Task.sleep(for: Self.nudgeRepeatInterval)
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard generation == nudgeGeneration else { return }
+            stopNudge(generation: generation, message: error.localizedDescription, isError: true)
+        }
+    }
+
+    private func cancelNudge() {
+        nudgeGeneration &+= 1
+        nudgeTask?.cancel()
+        nudgeTask = nil
+        heldNudge.cancel()
+    }
+
+    private func finishNudge(generation: UInt64) {
+        guard generation == nudgeGeneration else { return }
+        nudgeTask = nil
+        heldNudge.cancel()
+        nudgeGeneration &+= 1
+    }
+
+    private func dispatchOneShotCLI(
+        generation: UInt64, backend: SharedWindowManagerBridge.Backend, executable: String,
+        target: WindowTarget, identity: WindowMover.NudgeIdentity?
+    ) async {
+        let commands = heldNudge.directionalCommands.compactMap {
+            SharedWindowManagerBridge.command($0, for: backend)
+        }
+        guard generation == nudgeGeneration, !commands.isEmpty else {
+            finishNudge(generation: generation)
+            core.showMessage(
+                String(localized: "This window manager or tiled window does not support continuous movement."),
+                tone: .neutral)
+            return
+        }
+        do {
+            for command in commands {
+                try Task.checkCancellation()
+                guard generation == nudgeGeneration, settings.windowManagementEnabled,
+                    targetStillFocused(target),
+                    identity == nil || windowMover.nudgeIdentity(for: target) == identity
+                else { return }
+                _ = try await SharedWindowManagerBridge.execute(command, executable: executable)
+            }
+            finishNudge(generation: generation)
+            core.showMessage(
+                String(localized: "This window manager or tiled window supports one movement step per key press."),
+                tone: .neutral)
+        } catch is CancellationError {
+            return
+        } catch {
+            stopNudge(generation: generation, message: error.localizedDescription, isError: true)
+        }
+    }
+
+    private func stopNudge(generation: UInt64, message: String, isError: Bool = false) {
+        guard generation == nudgeGeneration else { return }
+        if isError {
+            core.showMessage(message, tone: .danger)
+        } else {
+            core.showMessage(message, tone: .neutral)
+        }
+        finishNudge(generation: generation)
     }
 
     /// A numbered workspace is sent only to the shared manager, never imitated

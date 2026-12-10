@@ -101,6 +101,16 @@ one-point seams.
 the nudges and edge moves) work in
 `canvas = visibleFrame.insetBy(gap)` instead: a centred window has no neighbour to gutter against.
 
+**Move Left/Right/Up/Down keep their existing 5% one-shot step** for palette, voice and modifier-only
+bindings. A configured combo hotkey uses a separate 1% step: holding it repeats every 75 ms, and a
+second held direction combines into one diagonal step. Releasing the last key ends the gesture; a
+tap shorter than the initial coalescing window still applies one step. The gesture is pinned to the
+AX window captured at key-down and stops if focus changes. Under AeroSpace and yabai, each AX step
+requires a fresh floating-window confirmation. A tiled window (or a manager without a verified float
+query) gets its existing mapped CLI movement once per held direction, then the gesture ends; there
+is no AX fallback or repeated CLI movement. Managers without a safe mapping report that continuous
+movement is unavailable. Hyper+arrow defaults remain assigned to their existing commands.
+
 **Next / Previous Display** re-derive a window a tile placed, so it lands as the same tile. Any other
 window keeps its position and size as fractions of the canvas, each display applying its own gap: the
 gap stays the same in points, and a window that filled one canvas fills the other. With **Keep aspect
@@ -432,7 +442,7 @@ and every shortcut stays editable afterwards.
 
 ## Testing
 
-`Tests/WindowCommandTests.swift` (545 assertions) covers the catalog, the AX-space convention lock,
+`Tests/WindowCommandTests.swift` (619 assertions) covers the catalog, the AX-space convention lock,
 tiling on divisible and non-divisible screens, off-origin and negative-coordinate displays, gap
 arithmetic including degenerate values, sizing, the Make Larger/Smaller round trip, nudges, edge
 moves, display moves and wrapping, both cycling modes including the strip walk, its wrap and a run of

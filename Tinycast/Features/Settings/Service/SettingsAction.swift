@@ -9,6 +9,7 @@ enum SettingsAction: Codable, Sendable {
     case focusPause
     case focusResume
     case focusFinish
+    case removeFocusProfile(UUID)
     case suspendForSharedManager
     case applyWindowShortcutPreset(WindowShortcutPreset)
     case showVoiceCommandCatalog

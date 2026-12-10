@@ -203,10 +203,15 @@ final class FocusSessionCoordinator {
     }
 
     func removeProfile(_ id: UUID) {
-        guard profiles.count > 1, let index = profiles.firstIndex(where: { $0.id == id }) else { return }
-        if session?.profileID == id { finish() }
-        profiles.remove(at: index)
-        if selectedProfileID == id { selectedProfileID = profiles[0].id }
+        guard ProcessRole.current == .main,
+            let plan = FocusProfileRemovalPlan(
+                profileID: id, reading: Self.fileURL, session: session)
+        else { return }
+        profiles = plan.sourceProfiles
+        selectedProfileID = plan.sourceSelectedProfileID
+        if plan.mustFinishSession { finish() }
+        profiles = plan.remainingProfiles
+        selectedProfileID = plan.selectedProfileID
         persist()
     }
 

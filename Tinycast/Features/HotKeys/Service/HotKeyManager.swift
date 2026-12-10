@@ -15,6 +15,9 @@ final class HotKeyManager {
     var onRunCustomCommand: ((UUID) -> Void)?
     var onRunSystemAction: ((SystemAction.ID) -> Void)?
     var onRunWindowCommand: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeKeyDown: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeKeyUp: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeCancel: ((WindowCommand.ID) -> Void)?
     var onRunWindowLayout: ((UUID) -> Void)?
     var onEnterRoom: ((UUID) -> Void)?
     var onRunCustomWindowSize: ((UUID) -> Void)?
@@ -341,6 +344,7 @@ final class HotKeyManager {
     private func holdKeyDown(_ action: HotKeyAction) {
         switch action {
         case .dictation: onDictationKeyDown?()
+        case .windowCommand(let id): onWindowNudgeKeyDown?(id)
         default: onVoiceAskKeyDown?()
         }
     }
@@ -348,7 +352,16 @@ final class HotKeyManager {
     private func holdKeyUp(_ action: HotKeyAction) {
         switch action {
         case .dictation: onDictationKeyUp?()
+        case .windowCommand(let id): onWindowNudgeKeyUp?(id)
         default: onVoiceAskKeyUp?()
+        }
+    }
+
+    private func cancelKeyHold(_ action: HotKeyAction) {
+        if case .windowCommand(let id) = action, Self.isNudgeCommand(id) {
+            onWindowNudgeCancel?(id)
+        } else {
+            holdKeyUp(action)
         }
     }
 
@@ -378,7 +391,11 @@ final class HotKeyManager {
         let originalActions = actions.reduce(into: [KeyShortcut: HotKeyAction]()) { result, action in
             if let shortcut = binding(for: action)?.shortcut { result[shortcut] = action }
         }
-        for action in actions where !Self.deliversKeyUp(action) && (allowsAction?(action) ?? true) {
+        for action in actions
+        where (!Self.deliversKeyUp(action, binding: binding(for: action))
+            || Self.isHeldNudge(action, binding: binding(for: action)))
+            && (allowsAction?(action) ?? true)
+        {
             guard let equivalent = binding(for: action)?.shortcut?.secureInputEquivalent(of: chord)
             else { continue }
             let original = originalActions[equivalent]
@@ -397,19 +414,36 @@ final class HotKeyManager {
                         secureInputPressedActions[id] =
                             ModifierKey.rightControl.isHeld(in: flags) ? action : original
                     }
-                    if let selected = secureInputPressedActions[id] { perform(selected) }
+                    guard let selected = secureInputPressedActions[id] else { return }
+                    if Self.deliversKeyUp(selected, binding: binding(for: selected)) {
+                        holdKeyDown(selected)
+                    } else {
+                        perform(selected)
+                    }
                 },
                 onKeyUp: { [weak self] in
                     isPressed = false
-                    self?.secureInputPressedActions.removeValue(forKey: id)
+                    guard let self, let selected = self.secureInputPressedActions.removeValue(forKey: id)
+                    else { return }
+                    if Self.deliversKeyUp(selected, binding: self.binding(for: selected)) {
+                        self.holdKeyUp(selected)
+                    }
+                },
+                onKeyCancel: { [weak self] in
+                    isPressed = false
+                    guard let self, let selected = self.secureInputPressedActions.removeValue(forKey: id)
+                    else { return }
+                    if Self.deliversKeyUp(selected, binding: self.binding(for: selected)) {
+                        self.cancelKeyHold(selected)
+                    }
                 })
             secureInputEquivalentIDs.append(id)
         }
     }
 
     private func clearSecureInputEquivalents() {
-        secureInputPressedActions.removeAll(keepingCapacity: true)
         secureInputEquivalentIDs.forEach { center.unregister(id: $0) }
+        secureInputPressedActions.removeAll(keepingCapacity: true)
         secureInputEquivalentIDs.removeAll(keepingCapacity: true)
         secureInputReplacedActions.forEach(register)
         secureInputReplacedActions.removeAll(keepingCapacity: true)
@@ -515,14 +549,15 @@ final class HotKeyManager {
             return
         }
         suppressedActions.remove(action)
-        if Self.deliversKeyUp(action) {
+        if Self.deliversKeyUp(action, binding: binding(for: action)) {
             center.register(
                 id: action.defaultsKey, shortcut: shortcut,
                 onKeyDown: { [weak self] _ in
                     guard let self, self.allowsAction?(action) ?? true else { return }
                     self.holdKeyDown(action)
                 },
-                onKeyUp: { [weak self] in self?.holdKeyUp(action) })
+                onKeyUp: { [weak self] in self?.holdKeyUp(action) },
+                onKeyCancel: { [weak self] in self?.cancelKeyHold(action) })
             return
         }
         center.register(
@@ -531,15 +566,31 @@ final class HotKeyManager {
     }
 
     /// A tap monitor only sees the press, so an action that needs the release stays out of both maps.
-    private static func deliversKeyUp(_ action: HotKeyAction) -> Bool {
-        action == .voiceAsk || action == .dictation
+    private static func deliversKeyUp(_ action: HotKeyAction, binding: HotKeyBinding?) -> Bool {
+        switch action {
+        case .voiceAsk, .dictation: true
+        case .windowCommand(let id):
+            binding?.shortcut != nil && isNudgeCommand(id)
+        default: false
+        }
+    }
+
+    private static func isNudgeCommand(_ id: WindowCommand.ID) -> Bool {
+        id == .moveLeft || id == .moveRight || id == .moveUp || id == .moveDown
+    }
+
+    private static func isHeldNudge(_ action: HotKeyAction, binding: HotKeyBinding?) -> Bool {
+        guard binding?.shortcut != nil, case .windowCommand(let id) = action else { return false }
+        return isNudgeCommand(id)
     }
 
     /// Rebuilt wholesale, so the map can't drift from what is on disk.
     private func syncModifierTaps() {
         guard isActive else { return }
         modifierTaps = [:]
-        for action in candidateActions where !Self.deliversKeyUp(action) {
+        for action in candidateActions
+        where !Self.deliversKeyUp(action, binding: binding(for: action))
+        {
             guard let binding = binding(for: action), binding.usesModifierTapMonitor else { continue }
             modifierTaps[binding] = action
         }
@@ -574,8 +625,8 @@ final class HotKeyManager {
     private func applyPause() {
         let paused = isRecording
         guard paused != center.isPaused else { return }
-        if paused { secureInputPressedActions.removeAll(keepingCapacity: true) }
         center.isPaused = paused
+        if paused { secureInputPressedActions.removeAll(keepingCapacity: true) }
         modifierTapMonitor.isPaused = paused
         if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
     }

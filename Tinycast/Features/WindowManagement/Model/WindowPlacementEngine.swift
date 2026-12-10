@@ -92,8 +92,8 @@ enum WindowPlacementEngine {
 
     // MARK: - Tuning
 
-    /// Make Larger / Make Smaller and the four nudges all step by this fraction of the screen.
-    private static let stepFraction: CGFloat = 0.05
+    private static let sizeStepFraction: CGFloat = 0.05
+    private static let nudgeStepFraction: CGFloat = 0.05
     private static let almostMaximizeFraction: CGFloat = 0.9
     private static let reasonableSizeFraction: CGFloat = 0.6
     /// Hard ceiling, in points: 60% of a 5K display is not a reasonable size for a window.
@@ -507,6 +507,14 @@ enum WindowPlacementEngine {
         rounded(visible.insetBy(dx: gap, dy: gap))
     }
 
+    static func nudged(_ frame: CGRect, in canvas: CGRect, vector: CGVector) -> CGRect {
+        let moved = CGRect(
+            x: frame.minX + (canvas.width * nudgeStepFraction * vector.dx).rounded(),
+            y: frame.minY + (canvas.height * nudgeStepFraction * vector.dy).rounded(),
+            width: frame.width, height: frame.height)
+        return rounded(clamped(moved, into: canvas))
+    }
+
     // MARK: - Sizing
 
     /// Never let repeated shrinking collapse a window to nothing.
@@ -518,7 +526,7 @@ enum WindowPlacementEngine {
 
     /// Even, so each edge moves a whole point and the two commands stay exactly invertible.
     private static func evenStep(_ dimension: CGFloat) -> CGFloat {
-        max(2, (dimension * stepFraction / 2).rounded() * 2)
+        max(2, (dimension * sizeStepFraction / 2).rounded() * 2)
     }
 
     /// About the centre, by a fraction of the screen. docs/features/window-management.md#geometry
@@ -540,20 +548,32 @@ enum WindowPlacementEngine {
     )
         -> CGRect
     {
-        let dx = (canvas.width * stepFraction).rounded()
-        let dy = (canvas.height * stepFraction).rounded()
-        var moved = frame
         switch command {
-        case .moveLeft: moved.origin.x -= dx
-        case .moveRight: moved.origin.x += dx
-        case .moveUp: moved.origin.y -= dy
-        case .moveDown: moved.origin.y += dy
-        case .moveToLeftEdge: moved.origin.x = canvas.minX
-        case .moveToRightEdge: moved.origin.x = canvas.maxX - frame.width
-        case .moveToTopEdge: moved.origin.y = canvas.minY
-        case .moveToBottomEdge: moved.origin.y = canvas.maxY - frame.height
+        case .moveLeft: return nudged(frame, in: canvas, vector: CGVector(dx: -1, dy: 0))
+        case .moveRight: return nudged(frame, in: canvas, vector: CGVector(dx: 1, dy: 0))
+        case .moveUp: return nudged(frame, in: canvas, vector: CGVector(dx: 0, dy: -1))
+        case .moveDown: return nudged(frame, in: canvas, vector: CGVector(dx: 0, dy: 1))
+        case .moveToLeftEdge, .moveToRightEdge, .moveToTopEdge, .moveToBottomEdge:
+            var moved = frame
+            switch command {
+            case .moveToLeftEdge: moved.origin.x = canvas.minX
+            case .moveToRightEdge: moved.origin.x = canvas.maxX - frame.width
+            case .moveToTopEdge: moved.origin.y = canvas.minY
+            case .moveToBottomEdge: moved.origin.y = canvas.maxY - frame.height
+            default: break
+            }
+            return rounded(clamped(moved, into: canvas))
         default: break
         }
+        return frame
+    }
+
+    static func nudged(
+        _ frame: CGRect, in canvas: CGRect, vector: CGVector, stepFraction: CGFloat = 0.01
+    ) -> CGRect {
+        var moved = frame
+        moved.origin.x += (canvas.width * stepFraction * vector.dx).rounded()
+        moved.origin.y += (canvas.height * stepFraction * vector.dy).rounded()
         return rounded(clamped(moved, into: canvas))
     }
 
