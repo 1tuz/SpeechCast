@@ -50,7 +50,7 @@ struct WidgetCarousel: View {
                 if isCollapsed {
                     Color.clear
                         .glassEffect(.clear, in: shape)
-                        .overlay { shape.fill(Theme.Colors.widgetStripScrim) }
+                        .overlay { shape.fill(Theme.Colors.panelScrim) }
                 } else {
                     shape.fill(Theme.Colors.cardFill)
                 }
