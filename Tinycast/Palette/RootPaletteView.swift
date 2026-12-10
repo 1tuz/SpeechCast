@@ -354,7 +354,7 @@ struct RootPaletteView: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         header
-                        if showsWidgets { WidgetCarousel() }
+                        if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed) }
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {

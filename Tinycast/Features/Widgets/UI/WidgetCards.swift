@@ -182,7 +182,7 @@ private struct CalendarWidget: View {
                     : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.xs))
                 layout {
                     Text(meeting.start, style: .time)
-                        .font(.title2.monospacedDigit().weight(.medium))
+                        .modifier(WidgetPrimaryValue())
                     VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                         Text(meeting.title).font(.caption.weight(.medium)).lineLimit(span == .wide ? 2 : 1)
                     HStack {

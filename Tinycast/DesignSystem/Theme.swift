@@ -615,6 +615,9 @@ enum Theme {
         /// inverse, so it is an `adaptive` pair. It dims the glass it covers, rim included.
         static let panelScrim = adaptive(
             dark: .srgbInk(0, alpha: 0.40), light: .srgbInk(1, alpha: 0.55))
+        static let widgetStripScrim = adaptive(
+            dark: .srgbInk(0, alpha: 0.68), light: .srgbInk(1, alpha: 0.78))
+        static let widgetSecondary = ramp(dark: 0.72, light: 0.72)
         /// Find's marks, the Mac's own yellow: every match faint, the current one solid.
         static let findMatch = adaptive(
             dark: NSColor.systemYellow.withAlphaComponent(0.32),

@@ -11,6 +11,7 @@ enum WidgetStripGeometry {
 }
 
 struct WidgetCarousel: View {
+    var isCollapsed: Bool
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
@@ -46,9 +47,13 @@ struct WidgetCarousel: View {
             .padding(.vertical, WidgetStripGeometry.inset(metrics))
             .background {
                 let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
-                shape.fill(Theme.Colors.panelScrim)
-                    .background { Color.clear.glassEffect(.regular, in: shape) }
-                    .clipShape(shape)
+                if isCollapsed {
+                    Color.clear
+                        .glassEffect(.clear, in: shape)
+                        .overlay { shape.fill(Theme.Colors.widgetStripScrim) }
+                } else {
+                    shape.fill(Theme.Colors.cardFill)
+                }
             }
         .padding(.top, WidgetStripGeometry.topGap(metrics))
         .contextMenu {
@@ -96,13 +101,13 @@ struct WidgetCardChrome<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing.md) {
             HStack(spacing: metrics.spacing.sm) {
-                SymbolImage(name: symbol, size: metrics.scaled(12))
+                SymbolImage(name: symbol, size: metrics.scaled(12), monochrome: true)
                 Text(title)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            .font(.caption)
-            .foregroundStyle(Theme.Colors.textSecondary)
+            .font(metrics.typography.keyCap)
+            .foregroundStyle(Theme.Colors.widgetSecondary)
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
@@ -127,15 +132,26 @@ extension EnvironmentValues {
     }
 }
 
+struct WidgetPrimaryValue: ViewModifier {
+    @Environment(\.metrics) private var metrics
+
+    func body(content: Content) -> some View {
+        content
+            .font(metrics.typography.markdownHeading1.weight(.medium).monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+    }
+}
+
 struct WidgetValue: View {
+    @Environment(\.metrics) private var metrics
     var value: String
     var unit: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
-            Text(value).font(.title2.monospacedDigit().weight(.medium))
-                .lineLimit(1).minimumScaleFactor(0.65)
-            if let unit { Text(unit).font(.caption).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1) }
+        HStack(alignment: .firstTextBaseline, spacing: metrics.spacing.xs) {
+            Text(value).modifier(WidgetPrimaryValue())
+            if let unit { Text(unit).font(metrics.typography.keyCap).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -158,31 +174,33 @@ struct WidgetProgress: View {
 }
 
 struct WidgetStatus: View {
+    @Environment(\.metrics) private var metrics
     var message: String
     var active: Bool
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Theme.Spacing.xs) {
+        HStack(alignment: .firstTextBaseline, spacing: metrics.spacing.xs) {
             Circle().fill(active ? Color.green.opacity(0.7) : Theme.Colors.textTertiary)
-                .frame(width: 6, height: 6)
+                .frame(width: metrics.spacing.sm, height: metrics.spacing.sm)
                 .accessibilityHidden(true)
-            Text(message).font(.caption.weight(.medium)).lineLimit(2)
+            Text(message).font(metrics.typography.keyCap.weight(.medium)).lineLimit(2)
         }
         .accessibilityElement(children: .combine)
     }
 }
 
 struct WidgetState: View {
+    @Environment(\.metrics) private var metrics
     var message: String
     var symbol: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: Theme.Spacing.xs) {
-            if let symbol { SymbolImage(name: symbol, size: 12) }
+        HStack(alignment: .top, spacing: metrics.spacing.xs) {
+            if let symbol { SymbolImage(name: symbol, size: metrics.scaled(12), monochrome: true) }
             Text(message).lineLimit(3)
         }
-        .font(.caption)
-        .foregroundStyle(Theme.Colors.textSecondary)
+        .font(metrics.typography.keyCap)
+        .foregroundStyle(Theme.Colors.widgetSecondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -252,9 +270,7 @@ struct WidgetCountdown: View {
             Group {
                 if timeline.date < date { Text(date, style: .timer) } else { Text("00:00") }
             }
-            .font(.title2.monospacedDigit().weight(.medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.65)
+            .modifier(WidgetPrimaryValue())
         }
     }
 }
@@ -283,15 +299,16 @@ struct WidgetSparkline: View {
 }
 
 struct WidgetActionStyle: ButtonStyle {
+    @Environment(\.metrics) private var metrics
     @Environment(\.isEnabled) private var isEnabled
     @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.caption)
-            .padding(.horizontal, Theme.Spacing.xs)
+            .font(metrics.typography.keyCap)
+            .padding(.horizontal, metrics.spacing.xs)
             .background {
-                RoundedRectangle(cornerRadius: Theme.Radius.barControl, style: .continuous)
+                RoundedRectangle(cornerRadius: metrics.radius.barControl, style: .continuous)
                     .fill(configuration.isPressed ? Theme.Colors.controlPressed
                           : hovering ? Theme.Colors.controlHover : .clear)
             }
