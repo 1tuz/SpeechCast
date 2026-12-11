@@ -278,15 +278,27 @@ final class DictationCoordinator {
         await deliver(trimmed, generation: id)
     }
 
-    /// Spacing join → runtime cleanup and rules → insert, in that order, and never twice.
+    /// Normalize once, apply scoped rules, then insert without changing the words again.
     private func deliver(_ recognized: String, generation id: Int) async {
         // The user may have switched dictation off while the model was still finishing.
         guard core.settings.dictationEnabled else {
             cancel()
             return
         }
+        let normalized: String
+        let normalizationSucceeded: Bool
+        do {
+            normalized = try await SpeechRuntimeHTTP().normalizeDictation(recognized)
+            normalizationSucceeded = true
+        } catch {
+            guard id == generation, !Task.isCancelled, !(error is CancellationError),
+                core.settings.dictationEnabled else { return }
+            normalized = recognized
+            normalizationSucceeded = false
+        }
+        guard id == generation, !Task.isCancelled, core.settings.dictationEnabled else { return }
         guard let target = capturedTarget else {
-            copyInstead(recognized, generation: id)
+            copyInstead(normalized, generation: id)
             return
         }
         let cleanup = core.settings.dictationCleanupEnabled
@@ -296,8 +308,9 @@ final class DictationCoordinator {
         // The runtime trims edges: boundary spacing is decided against the field after it answers.
         let processed: String
         do {
-            processed = try await SpeechRuntimeHTTP().processDictation(
-                text: recognized, cleanup: cleanup, rules: rules)
+            processed = normalizationSucceeded
+                ? try await SpeechRuntimeHTTP().processDictation(text: normalized, cleanup: cleanup, rules: rules)
+                : recognized
         } catch {
             guard id == generation, !Task.isCancelled, !(error is CancellationError),
                 core.settings.dictationEnabled

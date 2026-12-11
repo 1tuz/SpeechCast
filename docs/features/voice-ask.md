@@ -76,7 +76,8 @@ installed Runtime lacks (an older build) surfaces as an actionable "update Speec
 never a local re-implementation of the missing stage. Dictionary substitution and transcript
 cleanup live on the Runtime side of that line: SpeechCast sends the dictionary's effective rules to
 the daemon and applies the returned text as-is, so no client-side algorithm can drift from what the
-Runtime does with the same rules.
+Runtime does with the same rules. Dictation first requests the shared dictionary normalization once
+after ASR. If that request fails, it delivers the original recognized text; it does not discard it.
 
 The session has four triggers. A short hotkey tap toggles; holding it past 250 ms is push-to-talk,
 and releasing finishes. A Hyper key held 250 ms starts a hold session that finishes on release; a
