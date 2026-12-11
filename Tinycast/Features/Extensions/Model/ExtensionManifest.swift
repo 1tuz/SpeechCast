@@ -68,7 +68,7 @@ struct ExtensionPreferenceSchema: Sendable, Hashable {
     }
 }
 
-enum ExtensionPreferenceValue: Sendable, Hashable {
+enum ExtensionPreferenceValue: Codable, Sendable, Hashable {
     case string(String)
     case bool(Bool)
     case number(Double)
@@ -190,6 +190,20 @@ struct ExtensionCommand: Sendable, Hashable, Identifiable {
     }
 }
 
+/// One `widgets[]` entry. Tinycast records it and does not execute the Raycast template.
+struct ExtensionWidgetDecl: Sendable, Hashable {
+    var name: String
+    var title: String
+
+    init?(json: Any) {
+        guard let dict = json as? [String: Any], let name = dict["name"] as? String, !name.isEmpty else {
+            return nil
+        }
+        self.name = name
+        title = dict["title"] as? String ?? name
+    }
+}
+
 /// A Raycast extension's `package.json`, reduced to what Tinycast uses.
 struct ExtensionManifest: Sendable, Hashable {
     struct SpeechCastContract: Sendable, Hashable {
@@ -226,6 +240,8 @@ struct ExtensionManifest: Sendable, Hashable {
     let speechcast: SpeechCastContract?
     let commands: [ExtensionCommand]
     let preferences: [ExtensionPreferenceSchema]
+    /// Raycast `widgets[]`. The host does not run those templates; the catalog says so.
+    let widgets: [ExtensionWidgetDecl]
 
     var storeHandle: String { owner ?? author }
 
@@ -281,5 +297,6 @@ struct ExtensionManifest: Sendable, Hashable {
         platforms = json["platforms"] as? [String]
         self.commands = commands
         preferences = (json["preferences"] as? [Any] ?? []).compactMap(ExtensionPreferenceSchema.init(json:))
+        widgets = (json["widgets"] as? [Any] ?? []).compactMap(ExtensionWidgetDecl.init(json:))
     }
 }

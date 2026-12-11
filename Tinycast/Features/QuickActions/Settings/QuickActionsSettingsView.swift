@@ -97,8 +97,7 @@ struct QuickActionsSettingsView: View {
             ForEach(BuiltInQuickAction.allCases.filter(\.requiresAI), content: builtInRow)
             ForEach(customActions.actions) { action in
                 SettingsRow(title: action.name, subtitle: subtitle(for: .custom(action))) {
-                    SymbolImage(name: action.symbol, size: Theme.Size.quickActionHeaderIcon)
-                        .frame(width: Theme.Size.settingsRowIcon)
+                    SettingsSymbolTile(symbol: action.symbol, tint: SettingsTab.quickActions.tint)
                 } trailing: {
                     editButton(title: action.name) {
                         customEditing = CustomQuickActionEditRequest(action: action)
@@ -140,8 +139,7 @@ struct QuickActionsSettingsView: View {
     private func builtInRow(_ action: BuiltInQuickAction) -> some View {
         let entry = CommandCatalog.entry(for: CommandID(action))
         return SettingsRow(title: action.title, subtitle: subtitle(for: .builtIn(action))) {
-            Image(systemName: action.symbol)
-                .frame(width: Theme.Size.settingsRowIcon)
+            SettingsSymbolTile(symbol: action.symbol, tint: CommandID(action).tint)
         } trailing: {
             if action.requiresAI, !action.usesTranslationFramework {
                 editButton(title: action.title) { editingAction = action }

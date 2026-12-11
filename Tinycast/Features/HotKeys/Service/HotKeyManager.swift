@@ -9,13 +9,16 @@ final class HotKeyManager {
     var onVoiceAskKeyUp: (() -> Void)?
     var onDictationKeyDown: (() -> Void)?
     var onDictationKeyUp: (() -> Void)?
+    var onRunWorkflow: ((UUID) -> Void)?
     /// The launcher's own command funnel, so a shortcut and a palette row run the same thing.
     var onRunCommand: ((CommandID) -> Void)?
     var onRunCustomCommand: ((UUID) -> Void)?
     var onRunSystemAction: ((SystemAction.ID) -> Void)?
     var onRunWindowCommand: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeKeyDown: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeKeyUp: ((WindowCommand.ID) -> Void)?
+    var onWindowNudgeCancel: ((WindowCommand.ID) -> Void)?
     var onRunWindowLayout: ((UUID) -> Void)?
-    var onRunWorkflow: ((UUID) -> Void)?
     var onEnterRoom: ((UUID) -> Void)?
     var onRunCustomWindowSize: ((UUID) -> Void)?
     var onOpenQuicklink: ((UUID) -> Void)?
@@ -25,31 +28,50 @@ final class HotKeyManager {
     var onRunExtensionCommand: ((String) -> Void)?
     /// Names what only the stores know; the fixed catalogs resolve here. Set in `AppCore.start()`.
     var displayName: ((HotKeyAction) -> String?)?
-    /// Whether the action's launcher category is switched on. Set in `AppCore.start()`.
+    /// Whether the action's category, feature and item are switched on. Set in `AppCore.start()`.
     var allowsAction: ((HotKeyAction) -> Bool)?
+    var onBindingEdit: ((HotKeyAction, HotKeyBinding?) -> Void)?
+
+    private struct Recording: Equatable {
+        let action: HotKeyAction
+        let mode: ShortcutCaptureSession.Mode
+    }
 
     /// The recorder currently capturing, which also pauses both engines.
     var recordingAction: HotKeyAction? {
+        get { recording?.action }
+        set { recording = newValue.map { Recording(action: $0, mode: .field) } }
+    }
+
+    private var recording: Recording? {
         didSet {
-            guard recordingAction != oldValue else { return }
-            let recording = recordingAction != nil
-            if recording { secureInputPressedActions.removeAll(keepingCapacity: true) }
-            center.isPaused = recording
-            modifierTapMonitor.isPaused = recording
-            if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
-            if let recordingAction {
-                capture.start(action: recordingAction, hotKeys: self)
+            guard recording != oldValue else { return }
+            applyPause()
+            if let recording {
+                capture.start(action: recording.action, mode: recording.mode, hotKeys: self)
             } else {
                 capture.stop()
             }
         }
     }
 
+    /// Settings records in its own process, where nothing is registered to pause.
+    var isRecordingInSettings = false {
+        didSet {
+            guard isRecordingInSettings != oldValue else { return }
+            applyPause()
+        }
+    }
+
+    var isRecording: Bool { recordingAction != nil || isRecordingInSettings }
+
     let modifierTapMonitor = ModifierTapMonitor()
     let capture = ShortcutCaptureSession()
 
     private let defaults: UserDefaults
     private let center = HotKeyCenter()
+    /// False until `activate()`: a role that only edits bindings never registers one.
+    private var isActive = false
     private var modifierTaps: [HotKeyBinding: HotKeyAction] = [:]
     /// Include Shift for the chord whose combos also answer to ⌃+key; nil when none should.
     private var secureInputEquivalentsIncludeShift: Bool?
@@ -59,13 +81,16 @@ final class HotKeyManager {
     private var secureInputHint: KeyShortcut?
     private static let secureInputHintID = "secureInputHint"
     private var bindings: [HotKeyAction: HotKeyBinding] = [:]
-    private var workflowIDs: Set<UUID> = []
     /// Part of `AppIndex`'s cache key: a bound entry leaves the launcher's Suggestions.
     private(set) var revision = 0
+    private var workflowIDs: Set<UUID> = []
     @ObservationIgnored private var candidateActionsCache: [HotKeyAction]?
+    /// Bound combos left unregistered because `allowsAction` refuses them.
+    @ObservationIgnored private var suppressedActions: Set<HotKeyAction> = []
     // Reused: the startup load decodes once per candidate action.
     private let decoder = JSONDecoder()
     private let encoder = JSONEncoder()
+    private let defaultBindingsSeedKey = "hotkey.defaultBindingsSeeded.v1"
     private let boundKey = "boundAppBundleIDs"
     private let boundPaneKey = "boundPaneBundleIDs"
     private let boundCustomCommandKey = "boundCustomCommandIDs"
@@ -77,13 +102,12 @@ final class HotKeyManager {
     private let boundAppleShortcutKey = "boundAppleShortcutIDs"
     private let boundSnippetKey = "boundSnippetIDs"
     private let boundExtensionCommandKey = "boundExtensionCommandEntryIDs"
-    private let defaultBindingsSeedKey = "hotkey.defaultBindingsSeeded.v1"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
-    func start(
+    func load(
         customCommandIDs: Set<UUID>, quicklinkIDs: Set<UUID>, windowLayoutIDs: Set<UUID>,
         windowRoomIDs: Set<UUID>, customWindowSizeIDs: Set<UUID>, quickActionIDs: Set<UUID>,
         workflowIDs: Set<UUID> = []
@@ -102,16 +126,6 @@ final class HotKeyManager {
         // After the prunes, so a dropped record can't survive in memory this session.
         for action in candidateActions { bindings[action] = storedBinding(for: action) }
         revision &+= 1
-
-        // `register` no-ops on an unbound item, so the fixed catalogs need no index of their own.
-        for action in candidateActions { register(action) }
-
-        modifierTapMonitor.onTrigger = { [weak self] binding in
-            guard let self, let action = modifierTaps[binding] else { return }
-            perform(action)
-        }
-        modifierTapMonitor.start()
-        syncModifierTaps()
     }
 
     /// Seed only a clean preference domain. An existing user may have intentionally cleared shortcuts.
@@ -129,6 +143,20 @@ final class HotKeyManager {
             }
         }
         defaults.set(true, forKey: defaultBindingsSeedKey)
+    }
+
+    func activate() {
+        guard !isActive else { return }
+        isActive = true
+        // `register` no-ops on an unbound item, so the fixed catalogs need no index of their own.
+        for action in candidateActions { register(action) }
+
+        modifierTapMonitor.onTrigger = { [weak self] binding in
+            guard let self, let action = modifierTaps[binding] else { return }
+            perform(action)
+        }
+        modifierTapMonitor.start()
+        syncModifierTaps()
     }
 
     /// Never pruned at launch: not-installed-yet and gone are indistinguishable there.
@@ -202,6 +230,35 @@ final class HotKeyManager {
 
     func binding(for action: HotKeyAction) -> HotKeyBinding? { bindings[action] }
 
+    /// Onboarding's listener: it stays open across commits until `recordingAction` is cleared.
+    func startListening(for action: HotKeyAction) {
+        recording = Recording(action: action, mode: .live)
+    }
+
+    /// Adopts bindings another process stored, re-registering only the ones that moved.
+    func reloadBindings() {
+        candidateActionsCache = nil
+        let changed = Set(candidateActions).union(bindings.keys).filter {
+            storedBinding(for: $0) != bindings[$0]
+        }
+        guard !changed.isEmpty else { return }
+        clearSecureInputEquivalents()
+        var touchesModifierTaps = false
+        for action in changed {
+            let binding = storedBinding(for: action)
+            if recordingAction == action { recordingAction = nil }
+            touchesModifierTaps =
+                touchesModifierTaps || bindings[action]?.usesModifierTapMonitor == true
+                || binding?.usesModifierTapMonitor == true
+            bindings[action] = binding
+            center.unregister(id: action.defaultsKey)
+            register(action)
+        }
+        revision &+= 1
+        if touchesModifierTaps { syncModifierTaps() }
+        if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
+    }
+
     private func storedBinding(for action: HotKeyAction) -> HotKeyBinding? {
         guard
             let json = defaults.string(forKey: action.defaultsKey),
@@ -211,6 +268,10 @@ final class HotKeyManager {
     }
 
     func setBinding(_ binding: HotKeyBinding?, for action: HotKeyAction) {
+        if let onBindingEdit {
+            onBindingEdit(action, binding)
+            return
+        }
         let previous = bindings[action]
         clearSecureInputEquivalents()
         if let binding,
@@ -283,6 +344,7 @@ final class HotKeyManager {
     private func holdKeyDown(_ action: HotKeyAction) {
         switch action {
         case .dictation: onDictationKeyDown?()
+        case .windowCommand(let id): onWindowNudgeKeyDown?(id)
         default: onVoiceAskKeyDown?()
         }
     }
@@ -290,20 +352,50 @@ final class HotKeyManager {
     private func holdKeyUp(_ action: HotKeyAction) {
         switch action {
         case .dictation: onDictationKeyUp?()
+        case .windowCommand(let id): onWindowNudgeKeyUp?(id)
         default: onVoiceAskKeyUp?()
         }
+    }
+
+    private func cancelKeyHold(_ action: HotKeyAction) {
+        if case .windowCommand(let id) = action, Self.isNudgeCommand(id) {
+            onWindowNudgeCancel?(id)
+        } else {
+            holdKeyUp(action)
+        }
+    }
+
+    /// A refused combo must leave Carbon, which otherwise swallows the key in every other app.
+    func applyAllowance() {
+        var changed = false
+        for action in candidateActions where binding(for: action)?.shortcut != nil {
+            let allowed = allowsAction?(action) ?? true
+            guard allowed == suppressedActions.contains(action) else { continue }
+            changed = true
+            if allowed {
+                register(action)
+            } else {
+                center.unregister(id: action.defaultsKey)
+                suppressedActions.insert(action)
+            }
+        }
+        if changed, secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
     }
 
     /// Rebuilt wholesale, like the modifier-tap map, so an equivalent cannot outlive its binding.
     private func syncSecureInputEquivalents() {
         clearSecureInputEquivalents()
-        guard let includesShift = secureInputEquivalentsIncludeShift else { return }
+        guard isActive, let includesShift = secureInputEquivalentsIncludeShift else { return }
         let chord = KeyShortcut.hyperChord(includesShift: includesShift)
         let actions = candidateActions
         let originalActions = actions.reduce(into: [KeyShortcut: HotKeyAction]()) { result, action in
             if let shortcut = binding(for: action)?.shortcut { result[shortcut] = action }
         }
-        for action in actions where !Self.deliversKeyUp(action) {
+        for action in actions
+        where (!Self.deliversKeyUp(action, binding: binding(for: action))
+            || Self.isHeldNudge(action, binding: binding(for: action)))
+            && (allowsAction?(action) ?? true)
+        {
             guard let equivalent = binding(for: action)?.shortcut?.secureInputEquivalent(of: chord)
             else { continue }
             let original = originalActions[equivalent]
@@ -322,19 +414,36 @@ final class HotKeyManager {
                         secureInputPressedActions[id] =
                             ModifierKey.rightControl.isHeld(in: flags) ? action : original
                     }
-                    if let selected = secureInputPressedActions[id] { perform(selected) }
+                    guard let selected = secureInputPressedActions[id] else { return }
+                    if Self.deliversKeyUp(selected, binding: binding(for: selected)) {
+                        holdKeyDown(selected)
+                    } else {
+                        perform(selected)
+                    }
                 },
                 onKeyUp: { [weak self] in
                     isPressed = false
-                    self?.secureInputPressedActions.removeValue(forKey: id)
+                    guard let self, let selected = self.secureInputPressedActions.removeValue(forKey: id)
+                    else { return }
+                    if Self.deliversKeyUp(selected, binding: self.binding(for: selected)) {
+                        self.holdKeyUp(selected)
+                    }
+                },
+                onKeyCancel: { [weak self] in
+                    isPressed = false
+                    guard let self, let selected = self.secureInputPressedActions.removeValue(forKey: id)
+                    else { return }
+                    if Self.deliversKeyUp(selected, binding: self.binding(for: selected)) {
+                        self.cancelKeyHold(selected)
+                    }
                 })
             secureInputEquivalentIDs.append(id)
         }
     }
 
     private func clearSecureInputEquivalents() {
-        secureInputPressedActions.removeAll(keepingCapacity: true)
         secureInputEquivalentIDs.forEach { center.unregister(id: $0) }
+        secureInputPressedActions.removeAll(keepingCapacity: true)
         secureInputEquivalentIDs.removeAll(keepingCapacity: true)
         secureInputReplacedActions.forEach(register)
         secureInputReplacedActions.removeAll(keepingCapacity: true)
@@ -354,12 +463,17 @@ final class HotKeyManager {
     }
 
     /// A hold reserves its physical modifier across both tap gestures.
-    func conflictOwner(of binding: HotKeyBinding, excluding action: HotKeyAction) -> String? {
+    func conflictOwner(
+        of binding: HotKeyBinding, excluding action: HotKeyAction, includingExternal: Bool = false
+    ) -> String? {
         for candidate in candidateActions where candidate != action {
             guard let other = self.binding(for: candidate) else { continue }
             if binding.conflicts(with: other) {
                 return displayName(of: candidate)
             }
+        }
+        if includingExternal, let shortcut = binding.shortcut, center.isReservedOutsideApp(shortcut) {
+            return String(localized: "macOS or another app")
         }
         return nil
     }
@@ -388,7 +502,7 @@ final class HotKeyManager {
         return actions
     }
 
-    private func displayName(of action: HotKeyAction) -> String {
+    func displayName(of action: HotKeyAction) -> String {
         switch action {
         case .togglePalette:
             return String(localized: "App Launcher")
@@ -429,15 +543,21 @@ final class HotKeyManager {
 
     /// Hands a combo to Carbon; a modifier-only binding has no per-action registration.
     private func register(_ action: HotKeyAction) {
-        guard let shortcut = binding(for: action)?.shortcut else { return }
-        if Self.deliversKeyUp(action) {
+        guard isActive, let shortcut = binding(for: action)?.shortcut else { return }
+        guard allowsAction?(action) ?? true else {
+            suppressedActions.insert(action)
+            return
+        }
+        suppressedActions.remove(action)
+        if Self.deliversKeyUp(action, binding: binding(for: action)) {
             center.register(
                 id: action.defaultsKey, shortcut: shortcut,
                 onKeyDown: { [weak self] _ in
                     guard let self, self.allowsAction?(action) ?? true else { return }
                     self.holdKeyDown(action)
                 },
-                onKeyUp: { [weak self] in self?.holdKeyUp(action) })
+                onKeyUp: { [weak self] in self?.holdKeyUp(action) },
+                onKeyCancel: { [weak self] in self?.cancelKeyHold(action) })
             return
         }
         center.register(
@@ -446,21 +566,38 @@ final class HotKeyManager {
     }
 
     /// A tap monitor only sees the press, so an action that needs the release stays out of both maps.
-    private static func deliversKeyUp(_ action: HotKeyAction) -> Bool {
-        action == .voiceAsk || action == .dictation
+    private static func deliversKeyUp(_ action: HotKeyAction, binding: HotKeyBinding?) -> Bool {
+        switch action {
+        case .voiceAsk, .dictation: true
+        case .windowCommand(let id):
+            binding?.shortcut != nil && isNudgeCommand(id)
+        default: false
+        }
+    }
+
+    private static func isNudgeCommand(_ id: WindowCommand.ID) -> Bool {
+        id == .moveLeft || id == .moveRight || id == .moveUp || id == .moveDown
+    }
+
+    private static func isHeldNudge(_ action: HotKeyAction, binding: HotKeyBinding?) -> Bool {
+        guard binding?.shortcut != nil, case .windowCommand(let id) = action else { return false }
+        return isNudgeCommand(id)
     }
 
     /// Rebuilt wholesale, so the map can't drift from what is on disk.
     private func syncModifierTaps() {
+        guard isActive else { return }
         modifierTaps = [:]
-        for action in candidateActions where !Self.deliversKeyUp(action) {
+        for action in candidateActions
+        where !Self.deliversKeyUp(action, binding: binding(for: action))
+        {
             guard let binding = binding(for: action), binding.usesModifierTapMonitor else { continue }
             modifierTaps[binding] = action
         }
         modifierTapMonitor.update(bound: Set(modifierTaps.keys))
     }
 
-    private func perform(_ action: HotKeyAction) {
+    func perform(_ action: HotKeyAction) {
         // The category switch, the way each feature switch already guards its own funnel.
         guard allowsAction?(action) ?? true else { return }
         switch action {
@@ -480,9 +617,18 @@ final class HotKeyManager {
         case .quickAction(let id): onRunQuickAction?(id)
         case .appleShortcut(let id): onRunAppleShortcut?(id)
         case .snippet(let id): onExpandSnippet?(id)
-        case .extensionCommand(let entryID): onRunExtensionCommand?(entryID)
         case .workflow(let id): onRunWorkflow?(id)
+        case .extensionCommand(let entryID): onRunExtensionCommand?(entryID)
         }
+    }
+
+    private func applyPause() {
+        let paused = isRecording
+        guard paused != center.isPaused else { return }
+        center.isPaused = paused
+        if paused { secureInputPressedActions.removeAll(keepingCapacity: true) }
+        modifierTapMonitor.isPaused = paused
+        if secureInputEquivalentsIncludeShift != nil { syncSecureInputEquivalents() }
     }
 
     // MARK: - UUID-keyed indexes
@@ -503,7 +649,7 @@ final class HotKeyManager {
         defaults.set(Array(set), forKey: key)
     }
 
-    /// Drops bindings whose item is gone, deleted while Tinycast wasn't running.
+    /// Drops bindings whose item is gone, deleted while SpeechCast wasn't running.
     private func prune(key: String, live: Set<UUID>, action: (UUID) -> HotKeyAction) {
         let stored = Set(boundIDs(key: key))
         for id in stored.subtracting(live) {

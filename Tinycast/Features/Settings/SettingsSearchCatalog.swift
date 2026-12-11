@@ -108,7 +108,7 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
-        + navigation + notes + calendar + focus + emoji + voice + ai + quickActions + extensions
+        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + quickActions + extensions
         + permissions + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -138,8 +138,14 @@ enum SettingsSearchCatalog {
             .generalGeneral, "Auto-switch input source",
             keywords: ["keyboard", "layout", "language", "abc"]),
         .init(
+            .generalGeneral, "Welcome guide",
+            keywords: ["onboarding", "welcome", "setup", "first run", "intro", "tour"]),
+        .init(
             .generalAppearance, "Appearance",
             keywords: ["dark", "light", "mode", "theme"]),
+        .init(
+            .generalAppearance, "Icon style",
+            keywords: ["icons", "colorful", "clear", "tinted", "dark", "widget", "theme"]),
         .init(
             .generalAppearance, "Show animations",
             keywords: ["motion", "transitions", "reduce motion", "effects", "instant"]),
@@ -184,7 +190,10 @@ enum SettingsSearchCatalog {
             keywords: ["fuzzy", "strict", "loose", "matching", "typo", "root search"]),
         .init(
             .generalSearch, "Learned ranking",
-            keywords: ["reset", "history", "order", "privacy"])
+            keywords: ["reset", "history", "order", "privacy"]),
+        .init(
+            group: .generalDeepLinks, "Deeplinks",
+            keywords: ["link", "url", "tinycast://", "allow", "karabiner", "shortcuts", "automation"])
     ]
 
     private static let applications: [SettingsSearchEntry] = [
@@ -301,7 +310,12 @@ enum SettingsSearchCatalog {
         .init(.aiDefault, "Reasoning effort", keywords: ["thinking", "effort", "deepseek"]),
         .init(.aiChat, "Web search", keywords: ["browse", "internet"]),
         .init(.aiChat, "Suggested replies", keywords: ["choices", "chips", "follow-up", "buttons"]),
+        .init(.aiChat, "Expand thinking", keywords: ["reasoning", "thoughts", "collapse", "fold", "unfold"]),
         .init(.aiChat, "Tool call rounds", keywords: ["mcp", "tools", "limit", "loop", "agent", "unlimited"]),
+        .init(
+            .aiUsage, "Show usage in menu bar",
+            keywords: ["limits", "rate limit", "quota", "claude", "chatgpt", "codex", "status item"]),
+        .init(.aiUsage, "Usage alerts", keywords: ["limits", "notify", "warning", "reset"]),
         .init(
             .aiConversations, "Opens to",
             keywords: ["new chat", "last", "summon", "resume", "window", "quick ai"]),
@@ -314,6 +328,12 @@ enum SettingsSearchCatalog {
         .init(
             .aiSystemPrompt, "Send a system prompt",
             keywords: ["instructions", "persona"]),
+        .init(
+            group: .aiChatPresets, "Chat Presets",
+            keywords: ["persona", "instructions", "system prompt"]),
+        .init(
+            .aiChatPresets, "Add Chat Preset",
+            keywords: ["new", "persona", "instructions", "system prompt"]),
         .init(
             .aiMCPServers, "Enable MCP servers",
             keywords: ["tools", "model context protocol"]),
@@ -368,6 +388,9 @@ enum SettingsSearchCatalog {
         .init(
             group: .fileSearchSearchScopes, "Search Scopes",
             keywords: ["folders", "locations", "home", "whole disk", "add folder"]),
+        .init(
+            .fileSearchSearchScopes, "Include hidden files",
+            keywords: ["dotfiles", "dot folders", "invisible"]),
         .init(
             group: .fileSearchIgnorePatterns, "Ignore Patterns",
             keywords: ["exclude", "glob", "node_modules", "skip", "ignore folder"])
@@ -447,6 +470,12 @@ enum SettingsSearchCatalog {
         .init(
             .windowManagementOptions, "Gap between windows",
             keywords: ["padding", "spacing", "margin", "points"]),
+        .init(
+            .windowManagementOptions, "Wrap around displays",
+            keywords: ["next display", "previous display", "monitor", "screens", "loop"]),
+        .init(
+            .windowManagementOptions, "Keep aspect ratio",
+            keywords: ["next display", "previous display", "monitor", "scale", "resize"]),
         .init(
             .windowManagementOptions, "Shortcut preset",
             keywords: ["rectangle", "magnet", "spectacle", "defaults", "import", "shortcuts"]),
@@ -567,6 +596,21 @@ enum SettingsSearchCatalog {
         ])
     ]
 
+    private static let widgets: [SettingsSearchEntry] = [
+        .init(
+            .widgetsCarousel, "Enable widgets",
+            keywords: [
+                "carousel", "cards", "speech", "clipboard", "strip", "search", "launcher",
+                "виджет", "карусель", "включить"
+            ]),
+        .init(
+            group: .widgetsBoard, "Widget cards",
+            keywords: ["order", "reorder", "weather", "focus", "git", "size", "remove", "add"]),
+        .init(
+            group: .widgetsCustom, "Custom JSON widgets",
+            keywords: ["json", "script", "status", "list", "configure", "file"])
+    ]
+
     private static let calendar: [SettingsSearchEntry] = [
         .init(
             pane: .calendar,
@@ -678,6 +722,9 @@ enum SettingsSearchCatalog {
         .init(
             .backupExport, "Export Backup",
             keywords: ["save", "tinycast file", "archive"]),
+        .init(
+            group: .backupNotIncluded, "Not Included",
+            keywords: ["excluded", "extensions", "chats", "passwords", "api keys"]),
         .init(
             .backupImport, "Backup File",
             keywords: ["restore", "choose", "tinycast file"]),

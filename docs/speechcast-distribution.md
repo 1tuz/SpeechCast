@@ -14,11 +14,11 @@ A self-signed certificate does not make a quarantined app Apple-trusted. Downloa
 
 ## Initial secret provisioning
 
-The matching certificate export and password are stored locally in ignored `build/signing/SpeechCast.p12` and `build/signing/p12-password.txt`. These files are not release artifacts. Back them up outside disposable build storage. Transfer the values directly into repository Actions secrets without printing them:
+On the Mac mini, the matching encrypted certificate export and password are stored under `~/.local/share/speechcast-release/signing/`. These files are not release artifacts. Back them up separately. Transfer the values directly into repository Actions secrets without printing them:
 
 ```sh
-base64 -i build/signing/SpeechCast.p12 | tr -d '\n' | gh secret set SPEECHCAST_SIGNING_P12_BASE64 --repo 1tuz/SpeechCast
-gh secret set SPEECHCAST_SIGNING_P12_PASSWORD --repo 1tuz/SpeechCast < build/signing/p12-password.txt
+base64 -i ~/.local/share/speechcast-release/signing/SpeechCast.p12 | tr -d '\n' | gh secret set SPEECHCAST_SIGNING_P12_BASE64 --repo 1tuz/SpeechCast
+gh secret set SPEECHCAST_SIGNING_P12_PASSWORD --repo 1tuz/SpeechCast < ~/.local/share/speechcast-release/signing/p12-password.txt
 ```
 
 | Secret | Value |
@@ -34,7 +34,7 @@ For a future explicitly approved signing generation, use the one-time `Scripts/c
 
 ## Release gates
 
-The workflow accepts a version tag or a manual version. Supported forms include `v0.11.1`, `v0.11.1-beta` and `v0.11.1-beta.1`. The prerelease flag must agree with the tag. Release builds target Apple Silicon and retain bundle ID `com.tinycast.app`.
+The cloud fallback accepts a manually supplied version. Tag pushes belong to the local release path and do not start a cloud release. Supported forms include `v0.11.1`, `v0.11.1-beta` and `v0.11.1-beta.1`. The prerelease flag must agree with the tag. Release builds target Apple Silicon and retain bundle ID `com.tinycast.app`.
 
 The build imports the encrypted certificate into a temporary keychain, checks it against the committed public certificate, builds with the hardened runtime and signs every executable. It packages a signed DMG and a ZIP that preserves bundle metadata. Release metadata and checksums describe the exact shipping bytes. Checksums do not replace certificate verification.
 

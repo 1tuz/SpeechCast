@@ -394,7 +394,7 @@ enum SpeechVoiceCommandParser {
         ]
     }
 
-    static func parse(_ speech: String, targets: [Target] = []) -> Resolution {
+    static func parse(_ speech: String, targets: [Target] = [], aiTriggers: [String] = []) -> Resolution {
         var original = speech.trimmingCharacters(in: .whitespacesAndNewlines)
         var phrase = normalize(original)
         // A hesitation before the verb ("эм открой", "ну поставь") is ASR noise, not intent.
@@ -880,11 +880,6 @@ enum SpeechVoiceCommandParser {
         guard remainder.count >= 3 || remainder.isEmpty else { return nil }
         return (longest, remainder)
     }
-
-    /// Configurable AI trigger words; the first match sends the rest of the phrase to Quick AI.
-    /// Reassigned when Settings edits the stored list. Plain data whose only writer is the
-    /// MainActor settings view, so unsynchronized reads during parsing are safe in practice.
-    nonisolated(unsafe) static var aiTriggers: [String] = AIVoiceTriggerStore.normalizedTriggers()
 
     private static var numberWords: [String] { Array(numberWordValues.keys) }
 

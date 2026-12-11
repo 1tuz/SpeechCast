@@ -1,7 +1,8 @@
+import CoreGraphics
 import Foundation
 
 struct WindowCommand: Identifiable, Hashable, Sendable {
-    enum ID: String, CaseIterable, Sendable {
+    enum ID: String, CaseIterable, Codable, Sendable {
         case leftHalf = "left-half"
         case rightHalf = "right-half"
         case topHalf = "top-half"
@@ -32,6 +33,10 @@ struct WindowCommand: Identifiable, Hashable, Sendable {
         case moveRight = "move-right"
         case moveUp = "move-up"
         case moveDown = "move-down"
+        case moveToLeftEdge = "move-to-left-edge"
+        case moveToRightEdge = "move-to-right-edge"
+        case moveToTopEdge = "move-to-top-edge"
+        case moveToBottomEdge = "move-to-bottom-edge"
         case nextDisplay = "next-display"
         case previousDisplay = "previous-display"
         case toggleFullscreen = "toggle-fullscreen"
@@ -92,6 +97,76 @@ struct WindowCommand: Identifiable, Hashable, Sendable {
     var entryID: String { "window-command:" + id.rawValue }
 }
 
+struct WindowNudgeState: Sendable {
+    enum Direction: Hashable, Sendable {
+        case left, right, up, down
+
+        var vector: CGVector {
+            switch self {
+            case .left: CGVector(dx: -1, dy: 0)
+            case .right: CGVector(dx: 1, dy: 0)
+            case .up: CGVector(dx: 0, dy: -1)
+            case .down: CGVector(dx: 0, dy: 1)
+            }
+        }
+
+        init?(command: WindowCommand.ID) {
+            switch command {
+            case .moveLeft: self = .left
+            case .moveRight: self = .right
+            case .moveUp: self = .up
+            case .moveDown: self = .down
+            default: return nil
+            }
+        }
+    }
+
+    private var pressed: Set<Direction> = []
+    private var initialStep: CGVector?
+
+    var isActive: Bool { !pressed.isEmpty || initialStep != nil }
+    var hasPendingInitialStep: Bool { initialStep != nil }
+    var pendingInitialStepVector: CGVector? { initialStep }
+    var directionalCommands: [WindowCommand.ID] {
+        let direction = vector == .zero ? initialStep ?? .zero : vector
+        return [
+            direction.dx < 0 ? WindowCommand.ID.moveLeft : nil,
+            direction.dx > 0 ? .moveRight : nil,
+            direction.dy < 0 ? .moveUp : nil,
+            direction.dy > 0 ? .moveDown : nil
+        ].compactMap { $0 }
+    }
+
+    var vector: CGVector {
+        CGVector(
+            dx: (pressed.contains(.right) ? 1 : 0) - (pressed.contains(.left) ? 1 : 0),
+            dy: (pressed.contains(.down) ? 1 : 0) - (pressed.contains(.up) ? 1 : 0))
+    }
+
+    mutating func press(_ direction: Direction) {
+        let wasHolding = !pressed.isEmpty
+        pressed.insert(direction)
+        if initialStep != nil {
+            initialStep = wasHolding ? vector : direction.vector
+        } else if !wasHolding {
+            initialStep = vector
+        }
+    }
+
+    mutating func release(_ direction: Direction) { pressed.remove(direction) }
+
+    mutating func takeInitialStepVector() -> CGVector? {
+        guard let initialStep else { return nil }
+        self.initialStep = nil
+        return vector == .zero ? initialStep : vector
+    }
+
+    mutating func cancel() {
+        pressed.removeAll(keepingCapacity: true)
+        initialStep = nil
+    }
+}
+
 enum WindowCommandCatalog {
     static let all: [WindowCommand] = WindowCommand.ID.allCases.map { id in
         let name = name(for: id)
@@ -120,7 +195,10 @@ enum WindowCommandCatalog {
         .leftHalf, .rightHalf, .topHalf, .bottomHalf, .centerHalf
     ]
 
-    static let movesOnly: Set<WindowCommand.ID> = [.moveLeft, .moveRight, .moveUp, .moveDown]
+    static let movesOnly: Set<WindowCommand.ID> = [
+        .moveLeft, .moveRight, .moveUp, .moveDown,
+        .moveToLeftEdge, .moveToRightEdge, .moveToTopEdge, .moveToBottomEdge
+    ]
 
     private static func name(for id: WindowCommand.ID) -> LocalizedStringResource {
         switch id {
@@ -154,6 +232,10 @@ enum WindowCommandCatalog {
         case .moveRight: return "Move Right"
         case .moveUp: return "Move Up"
         case .moveDown: return "Move Down"
+        case .moveToLeftEdge: return "Move to Left Edge"
+        case .moveToRightEdge: return "Move to Right Edge"
+        case .moveToTopEdge: return "Move to Top Edge"
+        case .moveToBottomEdge: return "Move to Bottom Edge"
         case .nextDisplay: return "Move to Next Display"
         case .previousDisplay: return "Move to Previous Display"
         case .toggleFullscreen: return "Toggle Fullscreen"
@@ -194,6 +276,10 @@ enum WindowCommandCatalog {
         case .moveRight: return "arrow.right"
         case .moveUp: return "arrow.up"
         case .moveDown: return "arrow.down"
+        case .moveToLeftEdge: return "arrow.left.to.line"
+        case .moveToRightEdge: return "arrow.right.to.line"
+        case .moveToTopEdge: return "arrow.up.to.line"
+        case .moveToBottomEdge: return "arrow.down.to.line"
         case .nextDisplay: return "rectangle.on.rectangle.angled"
         case .previousDisplay: return "rectangle.on.rectangle.angled"
         case .toggleFullscreen: return "arrow.up.left.and.arrow.down.right.square"
@@ -227,7 +313,8 @@ enum WindowCommandCatalog {
         case .maximize, .almostMaximize, .reasonableSize, .maximizeHeight, .maximizeWidth, .center,
             .centerHalf, .centerTwoThirds, .makeLarger, .makeSmaller, .restore:
             return .sizing
-        case .moveLeft, .moveRight, .moveUp, .moveDown, .nextDisplay, .previousDisplay:
+        case .moveLeft, .moveRight, .moveUp, .moveDown, .moveToLeftEdge, .moveToRightEdge,
+            .moveToTopEdge, .moveToBottomEdge, .nextDisplay, .previousDisplay:
             return .moving
         case .minimize, .closeWindow:
             return .moving

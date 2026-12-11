@@ -25,7 +25,7 @@ It does not import Tauri, minisign or another updater process.
 
 ## One-time certificate creation
 
-The repository already contains the public certificate and pin for this signing generation. The matching encrypted export was provisioned once in the ignored `build/signing/` directory. Back up the encrypted `.p12` and its password separately before deleting build output. The private key must never be committed or uploaded as a build artifact.
+The repository contains the public certificate and pin for this signing generation. The Mac mini stores the matching encrypted export and password under `~/.local/share/speechcast-release/signing/`, outside disposable build output. Back them up separately. The private key must never be committed or uploaded as a build artifact.
 
 `Scripts/create-signing-certificate.sh` is the one-time generator for a new signing generation. It writes a password-protected `.p12`, a private password file and the public certificate into a new output directory. It refuses to overwrite existing material. Read its usage before running it. Do not run it during CI or before each release. Generating another certificate does not recreate the existing identity, even with the same name.
 

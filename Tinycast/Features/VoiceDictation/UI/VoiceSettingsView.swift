@@ -4,6 +4,7 @@ import SwiftUI
 /// to the launcher. Sharing it keeps the microphone, model and dictionary in one place.
 struct VoiceSettingsView: View {
     @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
     @Environment(AppSettings.self) private var settings
     @Environment(DictationCoordinator.self) private var dictation
 
@@ -45,7 +46,7 @@ struct VoiceSettingsView: View {
                     subtitle: "Speak and the words land in the field you were already in.")
             }
             Toggle("Voice commands", isOn: $voiceCommandsEnabled)
-                .onChange(of: voiceCommandsEnabled) { core.applyInstalledAILifecycle() }
+                .onChange(of: voiceCommandsEnabled) { mainApp.send(.voiceCommandsChanged) }
             Toggle("Run Tinycast voice commands", isOn: $voiceRouterEnabled)
                 .settingsEnabled(voiceCommandsEnabled)
             Toggle(isOn: settings.dictationAutoLearnEnabled) {
@@ -314,8 +315,8 @@ struct VoiceSettingsView: View {
             )
             .font(.caption)
             .foregroundStyle(.secondary)
-            if let decision = dictation.lastAutoLearn {
-                SettingsRow(title: String(localized: "Last result"), subtitle: decision.summary) {
+            if let summary = mainApp.status.dictationAutoLearnSummary {
+                SettingsRow(title: String(localized: "Last result"), subtitle: summary) {
                     EmptyView()
                 }
             }

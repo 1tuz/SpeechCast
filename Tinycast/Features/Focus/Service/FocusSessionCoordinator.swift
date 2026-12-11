@@ -14,7 +14,7 @@ final class FocusSessionCoordinator {
     private(set) var lastError: String?
 
     @ObservationIgnored private weak var core: AppCore?
-    @ObservationIgnored private let fileURL = AppPaths.applicationSupport()
+    private static let fileURL = AppPaths.applicationSupport()
         .appendingPathComponent("focus-sessions.json")
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var appObserver: NSObjectProtocol?
@@ -33,14 +33,18 @@ final class FocusSessionCoordinator {
         let defaults = FocusProfile.initial
         profiles = defaults
         selectedProfileID = defaults[0].id
-        if let data = try? Data(contentsOf: fileURL),
-           let saved = try? JSONDecoder().decode(FocusSavedState.self, from: data),
-           !saved.profiles.isEmpty {
+        if let saved = Self.readProfiles() {
             profiles = saved.profiles
-            selectedProfileID = saved.profiles.contains { $0.id == saved.selectedProfileID }
-                ? saved.selectedProfileID : saved.profiles[0].id
+            selectedProfileID = saved.selectedProfileID
             session = saved.session
         }
+    }
+
+    /// Profiles are edited from Settings' own process; the file is what both share.
+    func reloadProfiles() {
+        guard let saved = Self.readProfiles() else { return }
+        profiles = saved.profiles
+        selectedProfileID = saved.selectedProfileID
     }
 
     var selectedProfile: FocusProfile? { profiles.first { $0.id == selectedProfileID } }
@@ -50,9 +54,16 @@ final class FocusSessionCoordinator {
     }
     var isActive: Bool { session != nil }
     var isPaused: Bool { session?.pausedSeconds != nil }
-    var clockText: String {
-        let seconds = max(0, remainingSeconds)
+    var isOnBreak: Bool { session?.pomodoro?.phase == .rest }
+    var clockText: String { Self.clock(remainingSeconds) }
+
+    static func clock(_ remaining: Int) -> String {
+        let seconds = max(0, remaining)
         return String(format: "%02d:%02d:%02d", seconds / 3_600, seconds / 60 % 60, seconds % 60)
+    }
+
+    private static func readProfiles() -> FocusSavedState? {
+        FocusSavedState.read(from: fileURL)
     }
 
     func startMonitoring() {
@@ -93,7 +104,7 @@ final class FocusSessionCoordinator {
     }
 
     @discardableResult
-    func start(profileID: UUID? = nil, minutes: Int? = nil) -> Bool {
+    func start(profileID: UUID? = nil, minutes: Int? = nil, pomodoro: FocusPomodoro? = nil) -> Bool {
         let id = profileID ?? selectedProfileID
         guard let profile = profiles.first(where: { $0.id == id }) else { return false }
         let duration = minutes ?? profile.durationMinutes
@@ -104,7 +115,8 @@ final class FocusSessionCoordinator {
         if session != nil { finish(runEndShortcut: false) }
         let now = Date()
         session = FocusSession(
-            profileID: id, startedAt: now, deadline: now.addingTimeInterval(TimeInterval(duration * 60)))
+            profileID: id, startedAt: now, deadline: now.addingTimeInterval(TimeInterval(duration * 60)),
+            pomodoro: pomodoro)
         selectedProfileID = id
         persist()
         refresh()
@@ -113,6 +125,12 @@ final class FocusSessionCoordinator {
         if let workflowID = profile.startWorkflowID { runWorkflow(workflowID) }
         if let shortcutID = profile.startShortcutID { runShortcut(shortcutID) }
         return true
+    }
+
+    @discardableResult
+    func startPomodoro(workMinutes: Int, breakMinutes: Int) -> Bool {
+        guard (5...240).contains(workMinutes), (1...60).contains(breakMinutes) else { return false }
+        return start(minutes: workMinutes, pomodoro: FocusPomodoro(workMinutes: workMinutes, breakMinutes: breakMinutes))
     }
 
     func startSpoken(profileName: String?, minutes: Int?) {
@@ -193,10 +211,15 @@ final class FocusSessionCoordinator {
     }
 
     func removeProfile(_ id: UUID) {
-        guard profiles.count > 1, let index = profiles.firstIndex(where: { $0.id == id }) else { return }
-        if session?.profileID == id { finish() }
-        profiles.remove(at: index)
-        if selectedProfileID == id { selectedProfileID = profiles[0].id }
+        guard ProcessRole.current == .main,
+            let plan = FocusProfileRemovalPlan(
+                profileID: id, reading: Self.fileURL, session: session)
+        else { return }
+        profiles = plan.sourceProfiles
+        selectedProfileID = plan.sourceSelectedProfileID
+        if plan.mustFinishSession { finish() }
+        profiles = plan.remainingProfiles
+        selectedProfileID = plan.selectedProfileID
         persist()
     }
 
@@ -313,9 +336,16 @@ final class FocusSessionCoordinator {
             remainingSeconds = Int(ceil(paused))
             return
         }
-        if Date() >= session.deadline {
-            finish()
-            return
+        let now = Date()
+        if now >= session.deadline {
+            guard session.advancePomodoro(now: now) else {
+                finish()
+                return
+            }
+            self.session = session
+            websiteTask?.cancel()
+            persist()
+            if !isOnBreak, let activeApp = NSWorkspace.shared.frontmostApplication { blockIfNeeded(activeApp) }
         }
         remainingSeconds = Int(ceil(session.deadline.timeIntervalSinceNow))
         let filtered = session.allowedDomainsUntil.filter { $0.value > Date() }
@@ -328,7 +358,7 @@ final class FocusSessionCoordinator {
     }
 
     private func blockIfNeeded(_ app: NSRunningApplication) {
-        guard let session, session.pausedSeconds == nil,
+        guard let session, session.pausedSeconds == nil, session.pomodoro?.phase != .rest,
               let profile = profiles.first(where: { $0.id == session.profileID }),
               let bundleID = app.bundleIdentifier,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
@@ -344,7 +374,7 @@ final class FocusSessionCoordinator {
     private func checkWebsite() {
         guard websiteTask == nil,
               Date().timeIntervalSince(lastWebsitePoll) >= 2,
-              let session, session.pausedSeconds == nil,
+              let session, session.pausedSeconds == nil, session.pomodoro?.phase != .rest,
               let profile = activeProfile,
               let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               FocusWebsiteBlocker.supports(id)
@@ -362,7 +392,7 @@ final class FocusSessionCoordinator {
             let blocked = await job.value
             guard let self else { return }
             if self.websiteTask != nil { self.websiteTask = nil }
-            if blocked, self.session?.pausedSeconds == nil {
+            if blocked, self.session?.pausedSeconds == nil, !self.isOnBreak {
                 self.core?.showMessage("Сайт заблокирован до конца сеанса", tone: .neutral)
             }
         }
@@ -380,11 +410,12 @@ final class FocusSessionCoordinator {
 
     private func persist() {
         let saved = FocusSavedState(
-            profiles: profiles, selectedProfileID: selectedProfileID, session: session)
+            profiles: profiles, selectedProfileID: selectedProfileID,
+            session: ProcessRole.current == .main ? session : Self.readProfiles()?.session)
         do {
             try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(saved).write(to: fileURL, options: .atomic)
+                at: Self.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try JSONEncoder().encode(saved).write(to: Self.fileURL, options: .atomic)
             lastError = nil
         } catch {
             lastError = error.localizedDescription

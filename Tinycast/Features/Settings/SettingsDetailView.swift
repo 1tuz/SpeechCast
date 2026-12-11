@@ -27,6 +27,7 @@ struct SettingsDetailView: View {
             case .voice: VoiceSettingsView()
             case .calendar: CalendarSettingsView()
             case .focus: FocusSettingsView()
+            case .widgets: WidgetSettingsView()
             case .extensions: ExtensionsSettingsView()
             case .permissions: PermissionsSettingsView()
             case .backup: BackupSettingsView()

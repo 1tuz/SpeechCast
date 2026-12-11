@@ -158,9 +158,23 @@ final class InstalledAIManager {
         return InstalledAIModel.claudeTitle(output).flatMap(ChatTitle.sanitize)
     }
 
+    func claudeUsage() async -> PlanUsage.Reading {
+        guard status(for: .claude).isReady, let executable = status(for: .claude).executable else {
+            return .unavailable
+        }
+        let output = await InstalledAIProbe.request(
+            executable: executable, arguments: Self.claudeControlArguments,
+            workspace: workspace,
+            environment: ExecutableLocator.environment(
+                running: executable, inherited: launchSettings(.claude).inherited(for: .claude)),
+            input: Data(PlanUsage.claudeRequest.utf8),
+            until: { PlanUsage.claudeAnswered($0) })
+        return PlanUsage.claude(output)
+    }
+
     func provider(
         kind: InstalledAIKind, model: String, effort: String?,
-        toolServers: AIToolServerSession? = nil
+        toolServers: AIToolServerSession? = nil, toolSession: AIToolSession? = nil
     ) throws -> any AIProvider {
         guard kind != .codex else {
             throw AIProviderError.unavailable(
@@ -177,7 +191,8 @@ final class InstalledAIManager {
         }
         return InstalledCLIProvider(
             kind: kind, executable: status.executable, model: model, effort: effort,
-            workspace: workspace, launch: launchSettings(kind), toolServers: toolServers)
+            workspace: workspace, launch: launchSettings(kind), toolServers: toolServers,
+            toolSession: toolSession)
     }
 
     private enum Command {
@@ -268,16 +283,26 @@ final class InstalledAIManager {
                         version: version, executable: executable)
                 )
             }
-            // A private server boots, and settles its plugins, before it answers.
-            let models = await InstalledAIProbe.run(
-                executable: executable, arguments: ["api", "GET", "/api/model", "--standalone"],
-                workspace: workspace, environment: environment, timeout: .seconds(30))
-            let catalog = InstalledAIModel.openCodeCatalog(models.output)
+            guard
+                let models = try? await OpenCodeCatalogService.models(
+                    executable: executable, workspace: workspace, environment: environment)
+            else {
+                return (
+                    kind,
+                    InstalledAIStatus(
+                        phase: .failed(
+                            String(
+                                localized: """
+                                    OpenCode could not list its models. Update OpenCode, then Check Again.
+                                    """)),
+                        version: version, executable: executable)
+                )
+            }
             return (
                 kind,
                 InstalledAIStatus(
-                    phase: models.status == 0 && !catalog.isEmpty ? .ready : .signInRequired,
-                    version: version, executable: executable, models: catalog)
+                    phase: models.isEmpty ? .signInRequired : .ready,
+                    version: version, executable: executable, models: models)
             )
         case .grok:
             let models = await InstalledAIProbe.run(

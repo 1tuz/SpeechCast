@@ -12,5 +12,5 @@ trap 'rm -rf "$tmp"' EXIT
     awk '/^enum SharedWindowManagerSelection:/ {active=1} /^\/\/\/ Small, allowlisted CLI adapter\./ {exit} active {print}' \
         Tinycast/Features/WindowManagement/UI/WindowCommandCoordinator.swift
 } > "$tmp/Policy.swift"
-swiftc -swift-version 6 "$tmp/Policy.swift" Tests/shared-window-manager-test.swift -o "$tmp/test"
+swiftc -swift-version 6 "$tmp/Policy.swift" Tests/SharedWindowManagerTests.swift -o "$tmp/test"
 "$tmp/test"

@@ -55,15 +55,25 @@ final class LauncherRankingStore {
         self.fileURL = fileURL ?? Self.defaultFileURL()
         self.defaults = defaults
         self.now = now
-        let decoded =
-            (try? Data(contentsOf: self.fileURL))
-            .flatMap { try? JSONDecoder().decode([String: LauncherVisit].self, from: $0) } ?? [:]
-        visits = Self.live(decoded, at: now())
+        visits = Self.live(Self.stored(at: self.fileURL), at: now())
         var seenCommandIDs = Set<String>()
         recentCommandIDs = Array(
             (defaults.stringArray(forKey: Self.commandHistoryKey) ?? [])
                 .filter { !$0.isEmpty && seenCommandIDs.insert($0).inserted }
                 .prefix(Self.commandHistoryMaximum))
+    }
+
+    /// Adopts a table another process wrote.
+    func reload() {
+        let stored = Self.live(Self.stored(at: fileURL), at: now())
+        guard stored != visits else { return }
+        visits = stored
+        revision &+= 1
+    }
+
+    private static func stored(at fileURL: URL) -> [String: LauncherVisit] {
+        (try? Data(contentsOf: fileURL))
+            .flatMap { try? JSONDecoder().decode([String: LauncherVisit].self, from: $0) } ?? [:]
     }
 
     var isEmpty: Bool { visits.isEmpty }
