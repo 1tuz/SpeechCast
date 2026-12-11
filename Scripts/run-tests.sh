@@ -956,6 +956,9 @@ run OpenCodeMCPTests       Tinycast/Features/AI/Model/*.swift \
                            Tinycast/Features/AI/Service/AIToolLoopProvider.swift \
                            Tinycast/Features/AI/Service/InstalledCLIProvider.swift \
                            Tinycast/Features/AI/Service/OpenCodeMCPBridge.swift
+run OpenCodeCatalogTests   Tinycast/Features/AI/Model/*.swift \
+                           Tinycast/Features/AI/Service/OpenCodeCatalogService.swift \
+                           Tinycast/Features/AI/Service/OpenCodeServer.swift
 run AIChatTests Tinycast/Features/AI/Model/AIRequest.swift \
                  Tinycast/Features/AI/Model/AIConnection.swift \
                  Tinycast/Features/AI/Model/AIConversationOpenPolicy.swift \
