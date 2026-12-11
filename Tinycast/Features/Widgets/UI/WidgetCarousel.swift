@@ -23,11 +23,7 @@ struct WidgetCarousel: View {
     private var horizontalInset: CGFloat {
         metrics.scaled(Theme.Widget.containerInset)
     }
-    private var navigationInset: CGFloat {
-        let units = widgets.board.slots.reduce(0) { $0 + ($1.span == .wide ? 2 : 1) }
-        return units > 4 ? navigationWidth / 2 + metrics.scaled(2) : 0
-    }
-    private var unit: CGFloat { (metrics.size.panelWidth - (horizontalInset + navigationInset) * 2 - gap * 3) / 4 }
+    private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
     private var widths: [CGFloat] { widgets.board.slots.map { width($0.span) } }
     private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
@@ -56,8 +52,7 @@ struct WidgetCarousel: View {
             }
             .scrollTargetBehavior(.viewAligned)
             .frame(height: height)
-            .mask { edgeFade }
-            .padding(.horizontal, horizontalInset + navigationInset)
+            .padding(.horizontal, horizontalInset)
             .padding(.vertical, WidgetStripGeometry.inset(metrics))
             .overlay {
                 if canScroll {
@@ -124,20 +119,7 @@ struct WidgetCarousel: View {
         WidgetLayout.cardWidth(span: span, unit: unit, gap: gap)
     }
 
-    private var edgeFade: some View {
-        HStack(spacing: 0) {
-            LinearGradient(
-                colors: [widgets.stripOffset > 1 ? .clear : .black, .black],
-                startPoint: .leading, endPoint: .trailing)
-                .frame(width: metrics.spacing.xl)
-            Rectangle()
-            LinearGradient(
-                colors: [.black, widgets.stripOffset + widgets.stripViewport < widgets.stripContent - 1
-                    ? .clear : .black],
-                startPoint: .leading, endPoint: .trailing)
-                .frame(width: metrics.spacing.xl)
-        }
-    }
+
 }
 
 struct WidgetCardChrome<Content: View>: View {
