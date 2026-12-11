@@ -39,6 +39,13 @@ struct FileSearchTests {
         scopes()
         resultModel()
         previewKind()
+        for name in ["a.png", "a.pdf", "a.SWIFT", "a.json", "a.docx", "a.mp4", "a.mp3"] {
+            expect(FileSearchQuickLookPolicy.supports(result(name)), "Quick Look supports \(name)")
+        }
+        for name in ["a.ts", "a.yml", "a.zip", "a.unknownextension", "Makefile"] {
+            expect(!FileSearchQuickLookPolicy.supports(result(name)), "Quick Look rejects \(name)")
+        }
+        expect(!FileSearchQuickLookPolicy.supports(result("folder.pdf", folder: true)), "folders are rejected")
 
         print(failures == 0 ? "File search tests passed" : "\(failures) file search tests failed")
         exit(failures == 0 ? 0 : 1)

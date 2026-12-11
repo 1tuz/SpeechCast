@@ -150,6 +150,13 @@ enum FileSearchActionsMenu {
             favorites
             ?? FavoriteActions(
                 isFavorite: core.favorites.isFavorite(result), toggle: { core.favorites.toggle(result) })
+        let quickLook =
+            FileSearchQuickLookPolicy.supports(result)
+            ? [
+                PopoverMenuItem(
+                    title: String(localized: "Quick Look"), systemImage: "eye", shortcut: "⌘Y"
+                ) { coordinator.toggleQuickLook(result) }
+            ] : []
         let items =
             [
                 PopoverMenuItem(
@@ -162,7 +169,8 @@ enum FileSearchActionsMenu {
                 },
                 PopoverMenuItem(
                     title: String(localized: "Show in Finder"), systemImage: "folder", shortcut: "⌘↵"
-                ) { coordinator.showInFinder(result) },
+                ) { coordinator.showInFinder(result) }
+            ] + quickLook + [
                 PopoverMenuItem(title: String(localized: "Share…"), systemImage: "square.and.arrow.up") {
                     coordinator.share(result)
                 }
@@ -196,6 +204,8 @@ enum FileSearchActionsMenu {
         let coordinator = core.fileSearchCoordinator
         switch shortcut {
         case .toggleFavorite: core.favorites.toggle(result)
+        case .quickLook where FileSearchQuickLookPolicy.supports(result):
+            coordinator.toggleQuickLook(result)
         case .copyFile: coordinator.copyFile(result)
         case .copyName: coordinator.copyName(result)
         case .copyPath: coordinator.copyPath(result)
