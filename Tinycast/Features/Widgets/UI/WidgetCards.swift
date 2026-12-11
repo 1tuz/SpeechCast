@@ -7,6 +7,8 @@ struct WidgetFace: View {
     var slot: WidgetSlot
     var isPreview = false
     @State private var showCatalog = false
+    @State private var showDetails = false
+    @State private var hovering = false
 
     var body: some View {
         Group {
@@ -25,6 +27,29 @@ struct WidgetFace: View {
             }
         }
         .environment(\.widgetSpan, slot.span)
+        .overlay(alignment: .topTrailing) {
+            if !isPreview && (WidgetID.builtin(slot.id) != nil || widgets.cache.documents[slot.id]?.expanded != nil) {
+                Button { showDetails = true } label: {
+                    Image(systemName: "chevron.up.right")
+                        .font(.system(size: 10, weight: .semibold))
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(Theme.Colors.widgetSecondary)
+                .opacity(hovering || showDetails ? 1 : 0)
+                .allowsHitTesting(hovering || showDetails)
+                .accessibilityLabel(Text("Show widget details"))
+                .help("Show widget details")
+                .popover(isPresented: $showDetails, arrowEdge: .bottom) {
+                    details
+                        .environment(\.widgetSpan, .wide)
+                        .frame(width: 320, height: 170)
+                        .padding(8)
+                }
+            }
+        }
+        .onHover { hovering = $0 }
         .onScrollVisibilityChange(threshold: 0.1) { visible in
             guard !isPreview else { return }
             if visible { widgets.cardDidAppear(slot.id) } else { widgets.cardDidDisappear(slot.id) }
@@ -36,6 +61,19 @@ struct WidgetFace: View {
         }
         .popover(isPresented: $showCatalog) {
             WidgetCatalogView().frame(width: 420, height: 480)
+        }
+    }
+
+    @ViewBuilder
+    private var details: some View {
+        if let kind = WidgetID.builtin(slot.id) {
+            builtin(kind)
+        } else if let document = widgets.cache.documents[slot.id] {
+            WidgetCardChrome(title: document.title, symbol: document.symbol ?? "square.dashed") {
+                ScrollView {
+                    JSONWidgetContent(document: document.detailDocument, isExpanded: true)
+                }
+            }
         }
     }
 
@@ -225,14 +263,14 @@ private struct SystemWidget: View {
                 ? AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.xl))
                 : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.md))
             layout {
-                meter("CPU", widgets.cache.cpu, tint: .green)
+                meter("CPU", widgets.cache.cpu)
                 meter("RAM", widgets.cache.memoryTotal > 0
-                    ? widgets.cache.memoryUsed / widgets.cache.memoryTotal : 0, tint: .cyan)
+                    ? widgets.cache.memoryUsed / widgets.cache.memoryTotal : 0)
             }
         }
     }
 
-    private func meter(_ title: String, _ fraction: Double, tint: Color) -> some View {
+    private func meter(_ title: String, _ fraction: Double) -> some View {
         VStack(spacing: 4) {
             HStack {
                 Text(title).foregroundStyle(Theme.Colors.textSecondary)
@@ -241,7 +279,7 @@ private struct SystemWidget: View {
                     .monospacedDigit()
             }
             .font(.caption)
-            WidgetProgress(value: fraction, tint: tint)
+            WidgetProgress(value: fraction)
         }
     }
 }
@@ -261,7 +299,7 @@ private struct StorageWidget: View {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         Text(volume.name).font(.caption).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                         WidgetProgress(value: volume.totalBytes > 0
-                            ? Double(volume.freeBytes) / Double(volume.totalBytes) : 0, tint: .cyan)
+                            ? Double(volume.freeBytes) / Double(volume.totalBytes) : 0)
                     }
                 }
             } else {
@@ -580,6 +618,7 @@ private struct JSONWidgetFace: View {
 struct JSONWidgetContent: View {
     @Environment(\.widgetSpan) private var span
     var document: JSONWidgetDocument
+    var isExpanded = false
 
     @ViewBuilder
     var body: some View {
@@ -630,8 +669,9 @@ struct JSONWidgetContent: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 if let subtitle = document.subtitle { WidgetState(message: subtitle) }
                 WidgetList {
-                    ForEach(Array((document.items ?? []).prefix(span == .wide ? 4 : 3).enumerated()), id: \.offset) { _, item in
-                        itemRow(item)
+                    ForEach(Array((document.items ?? []).prefix(
+                        isExpanded ? 50 : (span == .wide ? 4 : 3)).enumerated()), id: \.offset) { _, item in
+                            itemRow(item)
                     }
                 }
             }

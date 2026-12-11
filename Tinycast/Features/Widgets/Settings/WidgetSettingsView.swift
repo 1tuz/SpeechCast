@@ -17,6 +17,12 @@ struct WidgetSettingsView: View {
                         "A horizontal card strip under the launcher search field when the field is empty."
                     )
                 }
+                Picker("Scroll direction", selection: Binding(
+                    get: { widgets.board.scrollDirection ?? .horizontal },
+                    set: { widgets.setScrollDirection($0) })) {
+                    Text("Horizontal").tag(WidgetScrollDirection.horizontal)
+                    Text("Vertical").tag(WidgetScrollDirection.vertical)
+                }
                 if widgets.board.enabled, let slot = previewSlot {
                     WidgetFace(slot: slot, isPreview: true)
                         .frame(height: 112)
@@ -25,7 +31,7 @@ struct WidgetSettingsView: View {
                 SettingsSectionHeader(.widgetsCarousel)
             } footer: {
                 if widgets.board.enabled {
-                    Text("Open the launcher (global shortcut), leave search empty, and scroll the strip horizontally.")
+                    Text("Open the launcher, leave search empty, and scroll in the selected direction.")
                 } else {
                     Text("Turn on Enable widgets to show the strip in the launcher.")
                 }

@@ -93,6 +93,11 @@ final class WidgetCoordinator {
         if !enabled { setLive(false) }
     }
 
+    func setScrollDirection(_ direction: WidgetScrollDirection) {
+        board.scrollDirection = direction
+        persistBoard()
+    }
+
     func add(_ id: String) {
         guard !board.slots.contains(where: { $0.id == id }) else { return }
         board.slots.append(WidgetSlot(id: id, span: .compact, settings: .empty))

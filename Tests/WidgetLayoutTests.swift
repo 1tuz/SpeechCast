@@ -30,6 +30,12 @@ struct WidgetLayoutTest {
         let data = try JSONEncoder().encode(board)
         let decoded = try JSONDecoder().decode(WidgetBoard.self, from: data)
         precondition(decoded == board)
+        let oldBoard = Data(#"{"enabled":true,"slots":[],"scrollOffset":0}"#.utf8)
+        let decodedOldBoard = try JSONDecoder().decode(WidgetBoard.self, from: oldBoard)
+        precondition(decodedOldBoard.scrollDirection == nil)
+        board.scrollDirection = .vertical
+        let verticalBoard = try JSONDecoder().decode(WidgetBoard.self, from: JSONEncoder().encode(board))
+        precondition(verticalBoard.scrollDirection == .vertical)
         precondition(WidgetID.jsonName("json:deploy") == "deploy")
         precondition(WidgetID.extensionWidget("ext:git/status")?.widget == "status")
 
@@ -50,6 +56,13 @@ struct WidgetLayoutTest {
             """#.utf8)
         let chartDocument = try JSONDecoder().decode(JSONWidgetDocument.self, from: chartJSON)
         precondition(chartDocument.samples == [1, 2, 3] && chartDocument.value == "42")
+        let detailsJSON = Data(#"""
+            {"schemaVersion":1,"template":"stats","title":"Load","value":"42",
+             "expanded":{"template":"list","items":[{"title":"Build"}]}}
+            """#.utf8)
+        let details = try JSONDecoder().decode(JSONWidgetDocument.self, from: detailsJSON)
+        precondition(details.detailDocument.template == "list" && details.detailDocument.items?.first?.title == "Build")
+        precondition(details.detailDocument.value == "42")
         let chartRoundTrip = try JSONDecoder().decode(JSONWidgetDocument.self, from: JSONEncoder().encode(chartDocument))
         precondition(chartRoundTrip == chartDocument)
         let controlsJSON = Data(#"""

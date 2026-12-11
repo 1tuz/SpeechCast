@@ -21,10 +21,13 @@ struct WidgetCarousel: View {
 
     private var navigationWidth: CGFloat { metrics.scaled(Theme.Widget.navigationWidth) }
     private var horizontalInset: CGFloat {
-        let units = widgets.board.slots.reduce(0) { $0 + ($1.span == .wide ? 2 : 1) }
-        return metrics.scaled(Theme.Widget.containerInset) + (units > 4 ? navigationWidth : 0)
+        metrics.scaled(Theme.Widget.containerInset)
     }
-    private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
+    private var navigationInset: CGFloat {
+        let units = widgets.board.slots.reduce(0) { $0 + ($1.span == .wide ? 2 : 1) }
+        return units > 4 ? navigationWidth / 2 + metrics.scaled(2) : 0
+    }
+    private var unit: CGFloat { (metrics.size.panelWidth - (horizontalInset + navigationInset) * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
     private var widths: [CGFloat] { widgets.board.slots.map { width($0.span) } }
     private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
@@ -43,6 +46,7 @@ struct WidgetCarousel: View {
                 .background {
                     WidgetWheelBridge(
                         widths: widths, gap: gap, inset: 0,
+                        vertical: (widgets.board.scrollDirection ?? .horizontal) == .vertical,
                         restore: widgets.board.scrollOffset, navigationRevision: navigationRevision,
                         navigationTarget: navigationTarget
                     ) { offset, viewport, content, persist in
@@ -53,7 +57,7 @@ struct WidgetCarousel: View {
             .scrollTargetBehavior(.viewAligned)
             .frame(height: height)
             .mask { edgeFade }
-            .padding(.horizontal, horizontalInset)
+            .padding(.horizontal, horizontalInset + navigationInset)
             .padding(.vertical, WidgetStripGeometry.inset(metrics))
             .overlay {
                 if canScroll {
@@ -103,7 +107,9 @@ struct WidgetCarousel: View {
                 viewport: widgets.stripViewport, inset: 0, forward: forward)
             navigationRevision += 1
         } label: {
-            Image(systemName: forward ? "chevron.right" : "chevron.left")
+            Image(systemName: (widgets.board.scrollDirection ?? .horizontal) == .vertical
+                ? (forward ? "chevron.down" : "chevron.up")
+                : (forward ? "chevron.right" : "chevron.left"))
                 .font(.system(size: metrics.scaled(Theme.Widget.navigationSymbol), weight: .semibold))
                 .frame(width: navigationWidth, height: metrics.scaled(Theme.Widget.navigationHeight))
                 .contentShape(Rectangle())
@@ -202,7 +208,7 @@ struct WidgetValue: View {
 
 struct WidgetProgress: View {
     var value: Double
-    var tint: Color = .accentColor
+    var tint: Color = Theme.Colors.widgetSecondary
 
     var body: some View {
         GeometryReader { geometry in
@@ -334,7 +340,7 @@ struct WidgetSparkline: View {
                         }
                     }
                 }
-                .stroke(Color.accentColor.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                .stroke(Theme.Colors.widgetSecondary.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
             }
         }
         .accessibilityHidden(true)
@@ -378,6 +384,7 @@ struct WidgetWheelBridge: NSViewRepresentable {
     var widths: [CGFloat]
     var gap: CGFloat
     var inset: CGFloat
+    var vertical: Bool
     var restore: CGFloat
     var navigationRevision: Int
     var navigationTarget: CGFloat
@@ -388,6 +395,7 @@ struct WidgetWheelBridge: NSViewRepresentable {
         view.widths = widths
         view.gap = gap
         view.inset = inset
+        view.vertical = vertical
         view.restore = restore
         view.onMetrics = onMetrics
         return view
@@ -397,6 +405,7 @@ struct WidgetWheelBridge: NSViewRepresentable {
         nsView.widths = widths
         nsView.gap = gap
         nsView.inset = inset
+        nsView.vertical = vertical
         nsView.restore = restore
         nsView.onMetrics = onMetrics
         if nsView.navigationRevision != navigationRevision {
@@ -410,6 +419,7 @@ struct WidgetWheelBridge: NSViewRepresentable {
         var widths: [CGFloat] = []
         var gap: CGFloat = 6
         var inset: CGFloat = 0
+        var vertical = false
         var restore: CGFloat = 0
         var navigationRevision = 0
         var onMetrics: (CGFloat, CGFloat, CGFloat, Bool) -> Void = { _, _, _, _ in }
@@ -470,7 +480,8 @@ struct WidgetWheelBridge: NSViewRepresentable {
             let point = scroll.convert(event.locationInWindow, from: nil)
             guard scroll.bounds.contains(point) else { return event }
             let vertical = abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
-            guard vertical, abs(event.scrollingDeltaY) > 0 else { return event }
+            guard self.vertical, vertical, abs(event.scrollingDeltaY) > 0 else { return event }
+            snapTimer?.invalidate()
             guard let document = scroll.documentView else { return event }
             let clip = scroll.contentView
             var origin = clip.bounds.origin

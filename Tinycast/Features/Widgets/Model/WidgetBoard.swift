@@ -70,6 +70,10 @@ enum WidgetSpan: String, Codable, CaseIterable, Sendable {
     }
 }
 
+enum WidgetScrollDirection: String, Codable, CaseIterable, Sendable {
+    case horizontal, vertical
+}
+
 /// Per-card options. Empty fields mean "use the feature's own store".
 struct WidgetSlotSettings: Codable, Equatable, Sendable {
     var gitPaths: [String]
@@ -99,6 +103,8 @@ struct WidgetBoard: Codable, Equatable, Sendable {
     var slots: [WidgetSlot]
     /// Horizontal content offset, restored when the strip comes back.
     var scrollOffset: Double
+    /// Missing in older boards; horizontal remains the default.
+    var scrollDirection: WidgetScrollDirection?
 
     static let standard = WidgetBoard(
         enabled: true,
@@ -185,6 +191,7 @@ struct JSONWidgetDocument: Codable, Equatable, Sendable {
     var targetDate: String?
     var url: String?
     var appBundleID: String?
+    var expanded: JSONWidgetDetails?
 
     static let supportedTemplates: Set<String> = [
         "status", "list", "stats", "chart", "media", "timer", "controls"
@@ -198,7 +205,44 @@ struct JSONWidgetDocument: Codable, Equatable, Sendable {
             return String(
                 localized: "Unsupported widget template “\(template)”.")
         }
+        if let detailTemplate = expanded?.template, !Self.supportedTemplates.contains(detailTemplate) {
+            return String(localized: "Unsupported widget template “\(detailTemplate)”.")
+        }
         return nil
+    }
+}
+
+struct JSONWidgetDetails: Codable, Equatable, Sendable {
+    var template: String?
+    var subtitle: String?
+    var items: [JSONWidgetItem]?
+    var value: String?
+    var unit: String?
+    var progress: Double?
+    var samples: [Double]?
+    var image: String?
+    var targetDate: String?
+    var url: String?
+    var appBundleID: String?
+}
+
+extension JSONWidgetDocument {
+    var detailDocument: JSONWidgetDocument {
+        guard let expanded else { return self }
+        var result = self
+        result.template = expanded.template ?? template
+        result.subtitle = expanded.subtitle ?? subtitle
+        result.items = expanded.items ?? items
+        result.value = expanded.value ?? value
+        result.unit = expanded.unit ?? unit
+        result.progress = expanded.progress ?? progress
+        result.samples = expanded.samples ?? samples
+        result.image = expanded.image ?? image
+        result.targetDate = expanded.targetDate ?? targetDate
+        result.url = expanded.url ?? url
+        result.appBundleID = expanded.appBundleID ?? appBundleID
+        result.expanded = nil
+        return result
     }
 }
 

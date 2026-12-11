@@ -43,3 +43,18 @@ bundle identifiers are opened. Items may specify the same action fields. JSON do
 commands. The editor previews the same native renderer used by the launcher. JSON is static content;
 external producers should atomically replace the file when updating it. The launcher watches the
 widget directory while the strip is visible and reloads changed files without reopening the palette.
+
+The optional `expanded` object enables a native details popover. It can override `template`,
+`subtitle`, `items`, `value`, `unit`, `progress`, `samples`, `image`, `targetDate`, `url`, and
+`appBundleID`; omitted fields inherit their compact values. The same templates, data and action
+restrictions apply in both presentations. For example:
+
+```json
+{
+  "schemaVersion": 1, "template": "stats", "title": "Builds", "value": "24",
+  "expanded": {"template": "list", "items": [{"title": "Latest build", "url": "https://example.com"}]}
+}
+```
+
+The widget settings select horizontal or vertical gesture direction. Both modes show a single
+horizontal row and remember its position; vertical gestures move the same row.
