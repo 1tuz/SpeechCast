@@ -15,9 +15,9 @@ enum MediaRemoteNowPlaying {
     private enum Handles {
         nonisolated(unsafe) static let framework: UnsafeMutableRawPointer? = dlopen(
             "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
-        nonisolated(unsafe) static let getInfo: GetInfo? = symbol("MRMediaRemoteGetNowPlayingInfo")
-        nonisolated(unsafe) static let sendCommand: SendCommand? = symbol("MRMediaRemoteSendCommand")
-        nonisolated(unsafe) static let getPID: GetPID? = symbol("MRMediaRemoteGetNowPlayingApplicationPID")
+        static let getInfo: GetInfo? = symbol("MRMediaRemoteGetNowPlayingInfo")
+        static let sendCommand: SendCommand? = symbol("MRMediaRemoteSendCommand")
+        static let getPID: GetPID? = symbol("MRMediaRemoteGetNowPlayingApplicationPID")
     }
 
     private enum Command: Int {
@@ -57,14 +57,15 @@ enum MediaRemoteNowPlaying {
 
   nonisolated private static func fetchInfo(_ getInfo: GetInfo) -> [String: Any] {
         let group = DispatchGroup()
+        let lock = NSLock()
         var payload: [String: Any] = [:]
         group.enter()
         getInfo(DispatchQueue.global(qos: .userInitiated)) { dict in
-            if let dict { payload = dict as? [String: Any] ?? [:] }
+            if let dict { lock.withLock { payload = dict as? [String: Any] ?? [:] } }
             group.leave()
         }
         _ = group.wait(timeout: .now() + 0.35)
-        return payload
+        return lock.withLock { payload }
     }
 
   nonisolated private static func resolveAppName(info: [String: Any]) -> String {
@@ -76,14 +77,16 @@ enum MediaRemoteNowPlaying {
         }
         guard let getPID = Handles.getPID else { return "" }
         let group = DispatchGroup()
+        let lock = NSLock()
         var pid: Int32 = 0
         group.enter()
         getPID(DispatchQueue.global(qos: .userInitiated)) { value in
-            pid = value
+            lock.withLock { pid = value }
             group.leave()
         }
         _ = group.wait(timeout: .now() + 0.2)
-        guard pid > 0, let app = NSRunningApplication(processIdentifier: pid) else { return "" }
+        let resolvedPID = lock.withLock { pid }
+        guard resolvedPID > 0, let app = NSRunningApplication(processIdentifier: resolvedPID) else { return "" }
         return app.localizedName ?? ""
     }
 
