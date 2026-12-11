@@ -118,7 +118,7 @@ run slow -O FuzzTests      $L/SearchRelevance.swift $L/ScriptRomanization.swift 
                            $L/LauncherRankingStore.swift $L/LauncherSuggestions.swift
 FS=Tinycast/Features/FileSearch
 FILE_INDEX="$FS/Service/FileIndex.swift $FS/Service/FileIndexSnapshot.swift $FS/Service/FileIndexCrawler.swift"
-run FileSearchTests        $FS/Model/*.swift
+run FileSearchTests        $FS/Model/*.swift Tinycast/Platform/QuickLookPolicy.swift
 run FileIndexTests         $FS/Model/*.swift $FILE_INDEX
 run FileSearchSessionTests $FS/Model/*.swift $FS/Service/FileSearchSession.swift $FILE_INDEX
 run MenuSearchTests        $L/SearchRelevance.swift \
