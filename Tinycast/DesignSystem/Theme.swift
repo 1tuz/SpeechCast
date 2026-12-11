@@ -401,6 +401,7 @@ enum Theme {
         @MainActor static let searchFieldNSFont = NSFont.systemFont(
             ofSize: searchFieldSize, weight: .regular)
         static let headerIconSize: CGFloat = 18
+        static let compactShortcutIconSize: CGFloat = 20
         static let headerIcon = Font.system(size: headerIconSize, weight: .medium)
         static let rowTitle = Font.body
         static let rowTrailing = Font.callout

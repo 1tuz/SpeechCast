@@ -834,10 +834,13 @@ struct RootPaletteView: View {
             if vm.mode != .launcher {
                 HeaderBackButton(help: backHelp, action: goBack)
             } else {
-                Image(systemName: vm.mode.systemImage)
-                    .font(metrics.typography.headerIcon)
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(.secondary)
+                SymbolImage(
+                    name: vm.mode.systemImage,
+                    size: metrics.scaled(isCollapsed ? Theme.Typography.compactShortcutIconSize
+                                                     : Theme.Typography.headerIconSize),
+                    monochrome: isCollapsed, weight: .medium)
+                    .imageScale(.medium)
+                    .foregroundStyle(isCollapsed ? .primary : .secondary)
                     .frame(width: metrics.size.headerIconSlot)
                     .windowDraggable(settings.paletteDraggable, onBegan: beginDrag, onEnded: endDrag)
             }

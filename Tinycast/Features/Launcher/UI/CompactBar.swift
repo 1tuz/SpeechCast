@@ -150,13 +150,14 @@ struct CompactBar: View {
         _ command: CommandID, at index: Int, geometry: CompactBarGeometry, revealed: Bool
     ) -> some View {
         SymbolImage(
-            name: command.sfSymbol, size: metrics.scaled(Theme.Typography.headerIconSize),
-            monochrome: selection == command
+            name: command == .clipboardHistory ? "list.clipboard" : command.sfSymbol,
+            size: metrics.scaled(Theme.Typography.compactShortcutIconSize),
+            monochrome: true, weight: .medium
         )
         .environment(\.symbolVariants, .none)
-        .foregroundStyle(
-            selection == command ? Theme.Colors.compactShortcutSelectedInk : Theme.Colors.textSecondary
-        )
+        .imageScale(.medium)
+        .foregroundStyle(.primary)
+        .frame(width: geometry.diameter, height: geometry.diameter, alignment: .center)
         .animation(fade(index)) {
             $0.opacity(revealed ? 1 : 0).blur(radius: revealed ? 0 : BarMotion.glyphBlur)
         }
