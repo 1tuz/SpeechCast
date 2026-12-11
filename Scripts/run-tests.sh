@@ -831,6 +831,8 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run WidgetScriptRunnerTests Tinycast/Features/Widgets/Model/WidgetBoard.swift \
+                            Tinycast/Features/Widgets/Service/WidgetScriptRunner.swift
 run WidgetBoardLockTests Tinycast/Features/Widgets/Model/WidgetBoard.swift
 run KubernetesRunnerTests Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                           Tinycast/Features/Widgets/Model/WidgetBoard.swift

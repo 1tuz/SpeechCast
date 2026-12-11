@@ -6,8 +6,11 @@ struct WidgetFailure: Error {
 }
 
 enum WidgetScriptRunner {
+    private typealias LimitCallback = @convention(c) (OpaquePointer?, UnsafeMutableRawPointer?) -> Bool
+    private typealias SetLimit = @convention(c) (OpaquePointer?, Double, LimitCallback?, UnsafeMutableRawPointer?) -> Void
+    private typealias ClearLimit = @convention(c) (OpaquePointer?) -> Void
+
     /// User scripts return a schema-1 object. No file, network or `require` bridge.
-    /// ponytail: a script that loops forever blocks only its own detached task; there is no JS interrupt. Upgrade path is a separate process with a wall-clock kill.
     static func evaluate(source: String) -> Result<JSONWidgetDocument, WidgetFailure> {
         if source.utf8.count > 16_000 {
             return .failure(WidgetFailure(message: String(localized: "Widget script is over 16 KB.")))
@@ -22,7 +25,22 @@ enum WidgetScriptRunner {
             context?.exception = nil
         }
         let script = "(function(){\n\(source)\n})()"
-        guard let context, let result = context.evaluateScript(script), !result.isUndefined, !result.isNull
+        guard let context, let group = JSContextGetGroup(context.jsGlobalContextRef),
+              let framework = dlopen("/System/Library/Frameworks/JavaScriptCore.framework/JavaScriptCore", RTLD_LAZY)
+        else {
+            return .failure(WidgetFailure(message: String(localized: "Widget script did not return an object.")))
+        }
+        defer { dlclose(framework) }
+        guard let setPointer = dlsym(framework, "JSContextGroupSetExecutionTimeLimit"),
+              let clearPointer = dlsym(framework, "JSContextGroupClearExecutionTimeLimit") else {
+            return .failure(WidgetFailure(message: String(localized: "Widget script did not return an object.")))
+        }
+        let setLimit = unsafeBitCast(setPointer, to: SetLimit.self)
+        let clearLimit = unsafeBitCast(clearPointer, to: ClearLimit.self)
+        let interrupt: LimitCallback = { _, _ in true }
+        setLimit(group, 0.25, interrupt, nil)
+        defer { clearLimit(group) }
+        guard let result = context.evaluateScript(script), !result.isUndefined, !result.isNull
         else {
             return .failure(WidgetFailure(message: String(localized: "Widget script did not return an object.")))
         }

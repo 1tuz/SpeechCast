@@ -32,6 +32,10 @@ profile for each card in widget settings. Each profile may contain `compact` and
 objects with the same fields as the `expanded` object described below; missing fields inherit from the
 document. Existing schema 1 files without profiles continue to work unchanged.
 
+JavaScript widget files run in a separate JavaScriptCore context with a short execution limit.
+Scripts that exceed the limit fail; if macOS cannot enforce the limit, scripts do not run.
+`WidgetScriptRunnerTests` checks both a valid script and an interrupted infinite loop.
+
 ```json
 {
   "schemaVersion": 1, "template": "stats", "title": "Builds", "value": "0",
