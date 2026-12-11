@@ -42,7 +42,7 @@ struct PaletteEscapeTests {
         for behavior in EscapeKeyBehavior.allCases {
             expect(
                 resolve(query: "notes", behavior: behavior, compactRootExpanded: true),
-                .clearQuery, "compact root clears text before collapsing under either preference")
+                .collapsePalette, "compact root clears and collapses under either preference")
             expect(
                 resolve(behavior: behavior, compactRootExpanded: true),
                 .collapsePalette, "empty expanded compact root collapses under either preference")
