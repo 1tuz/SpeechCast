@@ -10,7 +10,7 @@ Each version carries an Apple Silicon `SpeechCast-<version>.dmg` and `SpeechCast
 
 ## Release workflow
 
-Trigger `.github/workflows/release.yml` with a version tag or a manual version. It validates the version, dependencies, secrets and public pin before building. It retains `com.tinycast.app`, existing entitlements, nested helper signatures and the Release hardened runtime. It does not require an Apple Team ID, notarization or a paid Apple account.
+Local releases are built and published from the exact tagged checkout. Pushing a tag does not start a competing cloud release. `.github/workflows/release.yml` remains available as a manual fallback; it validates the version, dependencies, secrets and public pin before building. Both paths retain `com.tinycast.app`, existing entitlements, nested helper signatures and the Release hardened runtime. They do not require an Apple Team ID, notarization or a paid Apple account.
 
 The build uses a temporary keychain and deletes signing material unconditionally. Verification checks shipping bytes, every nested executable and the pinned certificate. Fresh macOS runners test the installer with quarantine present and exercise the production Swift updater, settings preservation, migration and rejection paths. Publication is gated on those checks. Failed staging drafts must not become public updates.
 

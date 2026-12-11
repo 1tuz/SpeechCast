@@ -34,7 +34,7 @@ For a future explicitly approved signing generation, use the one-time `Scripts/c
 
 ## Release gates
 
-The workflow accepts a version tag or a manual version. Supported forms include `v0.11.1`, `v0.11.1-beta` and `v0.11.1-beta.1`. The prerelease flag must agree with the tag. Release builds target Apple Silicon and retain bundle ID `com.tinycast.app`.
+The cloud fallback accepts a manually supplied version. Tag pushes belong to the local release path and do not start a cloud release. Supported forms include `v0.11.1`, `v0.11.1-beta` and `v0.11.1-beta.1`. The prerelease flag must agree with the tag. Release builds target Apple Silicon and retain bundle ID `com.tinycast.app`.
 
 The build imports the encrypted certificate into a temporary keychain, checks it against the committed public certificate, builds with the hardened runtime and signs every executable. It packages a signed DMG and a ZIP that preserves bundle metadata. Release metadata and checksums describe the exact shipping bytes. Checksums do not replace certificate verification.
 

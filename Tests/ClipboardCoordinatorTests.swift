@@ -264,8 +264,15 @@ final class ClipboardManager {
 
 @MainActor
 final class PaletteWindowController {
+    let quickLook = QuickLookStub()
     var previousApp: NSRunningApplication? { nil }
     func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool { true }
+}
+
+@MainActor
+final class QuickLookStub {
+    func close() {}
+    func toggle(_ url: URL, title: String?) {}
 }
 
 @MainActor
