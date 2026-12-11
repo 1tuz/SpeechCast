@@ -831,6 +831,17 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run WidgetBoardLockTests Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run KubernetesRunnerTests Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
+                          Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run WidgetCIProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
+                       Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
+                       Tinycast/Features/Widgets/Model/WidgetBoard.swift \
+                       Tinycast/Platform/MediaRemoteNowPlaying.swift
+run WidgetGitProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
+                        Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
+                        Tinycast/Features/Widgets/Model/WidgetBoard.swift \
+                        Tinycast/Platform/MediaRemoteNowPlaying.swift
 
 run VoiceCommandTests  Tinycast/Features/Launcher/Model/SearchRelevance.swift \
                        Tinycast/Features/Launcher/Model/ScriptRomanization.swift \

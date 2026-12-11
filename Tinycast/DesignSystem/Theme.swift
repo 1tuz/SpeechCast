@@ -43,6 +43,9 @@ enum Theme {
         static let navigationHeight: CGFloat = 36
         static let navigationSymbol: CGFloat = 12
         static let cardFill = Colors.cardFill.opacity(0.55)
+        static let statusSuccess = Color.green.opacity(0.7)
+        static let statusFailure = Color.red.opacity(0.7)
+        static let statusPending = Color.orange.opacity(0.7)
     }
 
     enum Radius {

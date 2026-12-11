@@ -4,6 +4,9 @@ The launcher displays one horizontal row of cards while its search field is empt
 one or two units. The board and each card's settings remain in `widgets-board.json` under the app's
 Application Support directory. Widget sampling stops when the launcher is hidden; system, storage,
 Git, weather and media probes run only for visible cards.
+Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
+settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
+continue to use the original card id.
 
 ## JSON widgets
 
@@ -21,6 +24,21 @@ content, never dimensions, fonts or colors. For example:
   "unit": "passed",
   "subtitle": "Today",
   "progress": 0.8
+}
+```
+
+Optional named `profiles` let copies of a JSON card use independent data and actions. Select a
+profile for each card in widget settings. Each profile may contain `compact` and `expanded`
+objects with the same fields as the `expanded` object described below; missing fields inherit from the
+document. Existing schema 1 files without profiles continue to work unchanged.
+
+```json
+{
+  "schemaVersion": 1, "template": "stats", "title": "Builds", "value": "0",
+  "profiles": {
+    "development": {"compact": {"value": "2"}, "expanded": {"template": "list", "items": [{"title": "Dev build"}]}},
+    "production": {"compact": {"value": "8"}}
+  }
 }
 ```
 
@@ -44,10 +62,11 @@ commands. The editor previews the same native renderer used by the launcher. JSO
 external producers should atomically replace the file when updating it. The launcher watches the
 widget directory while the strip is visible and reloads changed files without reopening the palette.
 
-The optional `expanded` object enables a native details popover. It can override `template`,
+Cards expand in place in the carousel. The optional `expanded` object can override `template`,
 `subtitle`, `items`, `value`, `unit`, `progress`, `samples`, `image`, `targetDate`, `url`, and
-`appBundleID`; omitted fields inherit their compact values. The same templates, data and action
-restrictions apply in both presentations. For example:
+`appBundleID`; omitted fields inherit their compact values. Without that object, the expanded card
+uses the original content with a wider layout. The same templates, data and action restrictions
+apply in both presentations. For example:
 
 ```json
 {
@@ -58,3 +77,34 @@ restrictions apply in both presentations. For example:
 
 The widget settings select horizontal or vertical gesture direction. Both modes show a single
 horizontal row and remember its position; vertical gestures move the same row.
+
+The Endpoints card sends an HTTP(S) `HEAD` request to the configured URL while that card is
+visible, with a 30-second refresh interval and a short timeout. It does not persist response bodies
+or headers. URLs containing embedded credentials are rejected. Each duplicated card keeps its own
+address and result.
+
+The Kubernetes card requires an explicit kubeconfig, context and namespace for each profile.
+Contexts and namespaces are loaded on request; `kubectl` is never asked to switch the global context.
+Resource lists and metrics refresh only while the card is visible. Selecting a pod reads at most 50
+lines and 16 KiB of logs; log text stays in memory and is discarded on collapse or hide. Commands run
+without a shell in a bounded process group and are stopped on cancellation. Metrics require the
+cluster's Metrics Server and appropriate read permissions.
+
+The Docker card uses an explicitly configured Docker context and read-only `ps`, `image ls` and
+`stats --no-stream` calls. It never switches the global context. Checks run only while the card is
+visible, share the bounded process runner, and keep each card's result separate.
+
+The SSH card opens an explicitly configured host or SSH alias through macOS's registered SSH URL
+handler only when Connect is pressed. It does not store passwords or start background connections.
+If no port is set, the SSH client's own configuration applies.
+
+The Focus card can run a regular session or a Pomodoro cycle with independent work and break
+durations. It uses the existing Focus session clock and persistence; app and website blocking is
+paused during breaks and resumes in work phases. A paused cycle retains its current phase.
+
+The CI/CD card reads recent GitHub Actions workflow runs or GitLab pipelines using a user-supplied
+API URL (`/repos/OWNER/REPO/actions/runs` for GitHub or `/api/v4/projects/ID/pipelines` for GitLab).
+Remote API URLs require HTTPS and cannot contain query parameters or embedded credentials. Optional
+bearer tokens stay in the login Keychain, are bound to the saved server origin, and are not copied
+to duplicate cards. Redirects are refused; response bodies are limited to 256 KiB and remain in
+memory. Checks run only while the card is visible.

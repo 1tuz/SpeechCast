@@ -30,7 +30,7 @@ struct WidgetCatalogView: View {
             List {
                 ForEach(widgets.board.slots) { slot in
                     HStack {
-                        Image(systemName: WidgetID.builtin(slot.id)?.symbol ?? "square.grid.2x2")
+                        Image(systemName: WidgetID.builtin(slot.source)?.symbol ?? "square.grid.2x2")
                             .frame(width: 20)
                         Text(title(slot.id)).lineLimit(1)
                         Spacer()
@@ -41,6 +41,11 @@ struct WidgetCatalogView: View {
                         }
                         .labelsHidden()
                         .frame(width: 110)
+                        Button { widgets.duplicate(slot.id) } label: {
+                            Image(systemName: "plus.square.on.square")
+                        }
+                        .buttonStyle(.plain)
+                        .help("Duplicate")
                         Button { widgets.remove(slot.id) } label: {
                             Image(systemName: "minus.circle")
                         }
@@ -75,7 +80,11 @@ struct WidgetCatalogView: View {
     @ViewBuilder
     private var settings: some View {
         if let id = selected ?? widgets.board.slots.first?.id {
-            if id == WidgetKind.git.rawValue {
+            let source = widgets.board.slot(id)?.source ?? id
+            TextField("Profile name", text: settingsText(id, get: { $0.profileName ?? "" }) { text, settings in
+                settings.profileName = text.isEmpty ? nil : text
+            })
+            if source == WidgetKind.git.rawValue {
                 TextField(
                     "Repositories, one path per line",
                     text: settingsText(id, get: { $0.gitPaths.joined(separator: "\n") }) { text, settings in
@@ -83,16 +92,44 @@ struct WidgetCatalogView: View {
                     },
                     axis: .vertical)
                     .lineLimit(2...4)
-            } else if id == WidgetKind.weather.rawValue {
+            } else if source == WidgetKind.cicd.rawValue {
+                WidgetCISettings(slotID: id).id(id)
+            } else if source == WidgetKind.ssh.rawValue {
+                WidgetSSHSettings(slotID: id)
+            } else if source == WidgetKind.docker.rawValue {
+                TextField("Docker context", text: settingsText(id, get: { $0.dockerContext ?? "" }) { text, settings in
+                    settings.dockerContext = text.isEmpty ? nil : text
+                })
+            } else if source == WidgetKind.kubernetes.rawValue {
+                WidgetKubernetesSettings(slotID: id)
+            } else if source == WidgetKind.endpoints.rawValue {
+                TextField("Endpoint URL", text: settingsText(id, get: { $0.endpointURL ?? "" }) { text, settings in
+                    settings.endpointURL = text.isEmpty ? nil : text
+                })
+            } else if source == WidgetKind.weather.rawValue {
                 TextField(
                     "City",
                     text: settingsText(id, get: { $0.weatherPlace }) { text, settings in
                         settings.weatherPlace = text
                     })
-            } else if id == WidgetKind.focus.rawValue {
+            } else if source == WidgetKind.focus.rawValue {
+                Toggle("Pomodoro", isOn: Binding(
+                    get: { widgets.board.slot(id)?.settings.focusPomodoro ?? false },
+                    set: { value in widgets.updateSettings(id) { $0.focusPomodoro = value } }))
                 Stepper(
                     "\(widgets.board.slot(id)?.settings.clampedFocusMinutes ?? 25) minutes",
                     value: focusMinutes(id), in: 5...240, step: 5)
+                if widgets.board.slot(id)?.settings.focusPomodoro ?? false {
+                    Stepper(value: Binding(
+                        get: { widgets.board.slot(id)?.settings.clampedBreakMinutes ?? 5 },
+                        set: { value in widgets.updateSettings(id) { $0.focusBreakMinutes = value } }), in: 1...60) {
+                        HStack {
+                            Text("Break")
+                            Text("\(widgets.board.slot(id)?.settings.clampedBreakMinutes ?? 5)")
+                            Text("min")
+                        }
+                    }
+                }
             }
         }
     }
@@ -122,9 +159,11 @@ struct WidgetCatalogView: View {
     }
 
     private func title(_ id: String) -> String {
-        if let kind = WidgetID.builtin(id) { return kind.title }
-        if let widget = WidgetID.extensionWidget(id) { return widget.widget }
-        return WidgetID.jsonName(id) ?? WidgetID.scriptName(id) ?? id
+        let source = widgets.board.slot(id)?.source ?? id
+        if let name = widgets.board.slot(id)?.settings.profileName, !name.isEmpty { return name }
+        if let kind = WidgetID.builtin(source) { return kind.title }
+        if let widget = WidgetID.extensionWidget(source) { return widget.widget }
+        return WidgetID.jsonName(source) ?? WidgetID.scriptName(source) ?? source
     }
 
     private func settingsText(

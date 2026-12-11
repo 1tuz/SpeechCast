@@ -54,6 +54,7 @@ final class FocusSessionCoordinator {
     }
     var isActive: Bool { session != nil }
     var isPaused: Bool { session?.pausedSeconds != nil }
+    var isOnBreak: Bool { session?.pomodoro?.phase == .rest }
     var clockText: String { Self.clock(remainingSeconds) }
 
     static func clock(_ remaining: Int) -> String {
@@ -103,7 +104,7 @@ final class FocusSessionCoordinator {
     }
 
     @discardableResult
-    func start(profileID: UUID? = nil, minutes: Int? = nil) -> Bool {
+    func start(profileID: UUID? = nil, minutes: Int? = nil, pomodoro: FocusPomodoro? = nil) -> Bool {
         let id = profileID ?? selectedProfileID
         guard let profile = profiles.first(where: { $0.id == id }) else { return false }
         let duration = minutes ?? profile.durationMinutes
@@ -114,7 +115,8 @@ final class FocusSessionCoordinator {
         if session != nil { finish(runEndShortcut: false) }
         let now = Date()
         session = FocusSession(
-            profileID: id, startedAt: now, deadline: now.addingTimeInterval(TimeInterval(duration * 60)))
+            profileID: id, startedAt: now, deadline: now.addingTimeInterval(TimeInterval(duration * 60)),
+            pomodoro: pomodoro)
         selectedProfileID = id
         persist()
         refresh()
@@ -123,6 +125,12 @@ final class FocusSessionCoordinator {
         if let workflowID = profile.startWorkflowID { runWorkflow(workflowID) }
         if let shortcutID = profile.startShortcutID { runShortcut(shortcutID) }
         return true
+    }
+
+    @discardableResult
+    func startPomodoro(workMinutes: Int, breakMinutes: Int) -> Bool {
+        guard (5...240).contains(workMinutes), (1...60).contains(breakMinutes) else { return false }
+        return start(minutes: workMinutes, pomodoro: FocusPomodoro(workMinutes: workMinutes, breakMinutes: breakMinutes))
     }
 
     func startSpoken(profileName: String?, minutes: Int?) {
@@ -328,9 +336,16 @@ final class FocusSessionCoordinator {
             remainingSeconds = Int(ceil(paused))
             return
         }
-        if Date() >= session.deadline {
-            finish()
-            return
+        let now = Date()
+        if now >= session.deadline {
+            guard session.advancePomodoro(now: now) else {
+                finish()
+                return
+            }
+            self.session = session
+            websiteTask?.cancel()
+            persist()
+            if !isOnBreak, let activeApp = NSWorkspace.shared.frontmostApplication { blockIfNeeded(activeApp) }
         }
         remainingSeconds = Int(ceil(session.deadline.timeIntervalSinceNow))
         let filtered = session.allowedDomainsUntil.filter { $0.value > Date() }
@@ -343,7 +358,7 @@ final class FocusSessionCoordinator {
     }
 
     private func blockIfNeeded(_ app: NSRunningApplication) {
-        guard let session, session.pausedSeconds == nil,
+        guard let session, session.pausedSeconds == nil, session.pomodoro?.phase != .rest,
               let profile = profiles.first(where: { $0.id == session.profileID }),
               let bundleID = app.bundleIdentifier,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
@@ -359,7 +374,7 @@ final class FocusSessionCoordinator {
     private func checkWebsite() {
         guard websiteTask == nil,
               Date().timeIntervalSince(lastWebsitePoll) >= 2,
-              let session, session.pausedSeconds == nil,
+              let session, session.pausedSeconds == nil, session.pomodoro?.phase != .rest,
               let profile = activeProfile,
               let id = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
               FocusWebsiteBlocker.supports(id)
@@ -377,7 +392,7 @@ final class FocusSessionCoordinator {
             let blocked = await job.value
             guard let self else { return }
             if self.websiteTask != nil { self.websiteTask = nil }
-            if blocked, self.session?.pausedSeconds == nil {
+            if blocked, self.session?.pausedSeconds == nil, !self.isOnBreak {
                 self.core?.showMessage("Сайт заблокирован до конца сеанса", tone: .neutral)
             }
         }

@@ -19,6 +19,27 @@ struct FocusProfileTest {
         precondition(decoded.profiles == [profile])
         precondition(decoded.session?.profileID == profile.id)
 
+        let start = Date(timeIntervalSince1970: 1_000)
+        var pomodoro = FocusSession(profileID: profile.id, startedAt: start,
+            deadline: start.addingTimeInterval(300),
+            pomodoro: FocusPomodoro(workMinutes: 5, breakMinutes: 1))
+        precondition(!pomodoro.advancePomodoro(now: start.addingTimeInterval(299)))
+        precondition(pomodoro.advancePomodoro(now: start.addingTimeInterval(300)))
+        precondition(pomodoro.pomodoro?.phase == .rest && pomodoro.pomodoro?.completedWorkSessions == 1)
+        precondition(pomodoro.deadline == start.addingTimeInterval(360))
+        precondition(pomodoro.advancePomodoro(now: start.addingTimeInterval(360)))
+        precondition(pomodoro.pomodoro?.phase == .work && pomodoro.deadline == start.addingTimeInterval(660))
+        pomodoro.pausedSeconds = 12
+        precondition(!pomodoro.advancePomodoro(now: start.addingTimeInterval(10_000)))
+        pomodoro.pausedSeconds = nil
+        precondition(pomodoro.advancePomodoro(now: start.addingTimeInterval(3_900)))
+        precondition(pomodoro.pomodoro?.phase == .rest && pomodoro.pomodoro?.completedWorkSessions == 11)
+        precondition(pomodoro.deadline == start.addingTimeInterval(3_960))
+        let savedPomodoro = try JSONDecoder().decode(FocusSession.self, from: JSONEncoder().encode(pomodoro))
+        precondition(savedPomodoro == pomodoro)
+        let legacySession = try JSONDecoder().decode(FocusSession.self, from: JSONEncoder().encode(session))
+        precondition(legacySession.pomodoro == nil)
+
         let secondProfile = FocusProfile(name: "Чтение", durationMinutes: 30)
         let activeRemoval = FocusProfileRemovalPlan(
             profileID: profile.id, profiles: [profile, secondProfile],

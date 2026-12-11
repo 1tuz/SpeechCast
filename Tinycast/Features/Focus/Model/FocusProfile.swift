@@ -27,6 +27,18 @@ struct FocusProfile: Codable, Equatable, Identifiable, Sendable {
     ]
 }
 
+enum FocusPomodoroPhase: String, Codable, Sendable {
+    case work, rest
+}
+
+/// The deadline remains on FocusSession so pause, wake and persistence share one clock.
+struct FocusPomodoro: Codable, Equatable, Sendable {
+    var workMinutes: Int
+    var breakMinutes: Int
+    var phase: FocusPomodoroPhase = .work
+    var completedWorkSessions = 0
+}
+
 struct FocusSession: Codable, Equatable, Sendable {
     var profileID: UUID
     var startedAt: Date
@@ -38,6 +50,36 @@ struct FocusSession: Codable, Equatable, Sendable {
     var extraBlockedApplications: [FocusBlockedApplication] = []
     var extraBlockedDomains: [String] = []
     var allowedDomainsUntil: [String: Date] = [:]
+    /// Missing in existing saved sessions; ordinary Focus behaviour is unchanged.
+    var pomodoro: FocusPomodoro?
+
+    /// Advances to the current phase even after sleep, without looping once per missed cycle.
+    mutating func advancePomodoro(now: Date) -> Bool {
+        guard var plan = pomodoro, pausedSeconds == nil, now >= deadline,
+              (5...240).contains(plan.workMinutes), (1...60).contains(plan.breakMinutes) else { return false }
+        func transition() {
+            if plan.phase == .work {
+                plan.phase = .rest
+                plan.completedWorkSessions += 1
+                deadline.addTimeInterval(Double(plan.breakMinutes * 60))
+            } else {
+                plan.phase = .work
+                deadline.addTimeInterval(Double(plan.workMinutes * 60))
+            }
+        }
+        transition()
+        if now >= deadline {
+            let cycle = Double((plan.workMinutes + plan.breakMinutes) * 60)
+            let skipped = Int(now.timeIntervalSince(deadline) / cycle)
+            if skipped > 0 {
+                deadline.addTimeInterval(Double(skipped) * cycle)
+                plan.completedWorkSessions += skipped
+            }
+            while now >= deadline { transition() }
+        }
+        pomodoro = plan
+        return true
+    }
 }
 
 struct FocusSavedState: Codable, Sendable {

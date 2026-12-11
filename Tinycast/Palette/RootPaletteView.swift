@@ -440,6 +440,7 @@ struct RootPaletteView: View {
                 searchFocused = !screen.hidesSearchField
             }
             .onChange(of: vm.isVisible) {
+                if vm.isVisible { widgets.reloadBoard() }
                 resetCompactSelection()
                 refreshWidgetStrip()
             }
@@ -653,6 +654,10 @@ struct RootPaletteView: View {
                 return screen.pasteKeepingWindowOpen(at: selection) ? .handled : .ignored
             }
             .onKeyPress(.escape) {
+                if widgets.expandedID != nil {
+                    withAnimation(.easeInOut(duration: 0.22)) { widgets.expandedID = nil }
+                    return .handled
+                }
                 // An open control list owns Escape before the palette beneath it.
                 if vm.isControlListOpen { return .ignored }
                 if vm.isComposing, !menuOpen { return .ignored }

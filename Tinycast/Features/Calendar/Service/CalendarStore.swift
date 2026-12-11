@@ -6,6 +6,8 @@ import EventKit
 final class CalendarStore {
     /// Flattened occurrences over `span`, newest query wins.
     private(set) var events: [MeetingEvent] = []
+    /// Also changes for edits outside the launcher's agenda span.
+    private(set) var revision = 0
     private(set) var calendars: [MeetingCalendar] = []
     private(set) var access: CalendarAccess = Permissions.calendarAccess()
     /// The details page's meeting, re-read with every reload so an edit never shows stale.
@@ -84,7 +86,10 @@ final class CalendarStore {
         let token = center.addObserver(
             forName: .EKEventStoreChanged, object: eventStore, queue: .main
         ) { [weak self] _ in
-            Task { @MainActor in self?.reload() }
+            Task { @MainActor in
+                self?.revision += 1
+                self?.reload()
+            }
         }
         changeObserver = NotificationToken(token, center: center)
     }
@@ -149,6 +154,21 @@ final class CalendarStore {
         let predicate = store.predicateForEvents(
             withStart: interval.start, end: interval.end, calendars: selected)
         publish(store.events(matching: predicate).compactMap(Self.meeting(from:)))
+    }
+
+    /// Reads one day for the expanded widget without changing the launcher's agenda span.
+    func events(on date: Date) -> [MeetingEvent] {
+        refreshAccess()
+        guard access == .granted,
+              let interval = Calendar.current.dateInterval(of: .day, for: date) else { return [] }
+        let store = eventStore ?? EKEventStore()
+        eventStore = store
+        observeStoreChanges()
+        let selected = store.calendars(for: .event).filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
+        guard !selected.isEmpty else { return [] }
+        let predicate = store.predicateForEvents(withStart: interval.start, end: interval.end, calendars: selected)
+        return store.events(matching: predicate).compactMap(Self.meeting(from:))
+            .filter { !$0.isDeclined }.sorted { $0.start < $1.start }
     }
 
     private func publish(_ next: [MeetingEvent]) {

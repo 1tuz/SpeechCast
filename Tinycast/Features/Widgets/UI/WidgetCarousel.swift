@@ -25,7 +25,7 @@ struct WidgetCarousel: View {
     }
     private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
-    private var widths: [CGFloat] { widgets.board.slots.map { width($0.span) } }
+    private var widths: [CGFloat] { widgets.board.slots.map { width($0) } }
     private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
     private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
 
@@ -33,8 +33,10 @@ struct WidgetCarousel: View {
         ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: gap) {
                     ForEach(widgets.board.slots) { slot in
-                        WidgetFace(slot: slot)
-                            .frame(width: width(slot.span), height: height)
+                        WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
+                            toggleExpansion(slot)
+                        }
+                            .frame(width: width(slot), height: height)
                             .id(slot.id)
                     }
                 }
@@ -50,6 +52,7 @@ struct WidgetCarousel: View {
                     }
                 }
             }
+            .animation(.easeInOut(duration: 0.22), value: widgets.expandedID)
             .scrollTargetBehavior(.viewAligned)
             .frame(height: height)
             .padding(.horizontal, horizontalInset)
@@ -61,7 +64,6 @@ struct WidgetCarousel: View {
                         Spacer(minLength: 0)
                         navigationButton(forward: true)
                     }
-                    .padding(.horizontal, metrics.spacing.md)
                 }
             }
             .background {
@@ -115,15 +117,33 @@ struct WidgetCarousel: View {
         .accessibilityLabel(forward ? Text("Next") : Text("Back"))
     }
 
-    private func width(_ span: WidgetSpan) -> CGFloat {
-        WidgetLayout.cardWidth(span: span, unit: unit, gap: gap)
+    private func width(_ slot: WidgetSlot) -> CGFloat {
+        let base = WidgetLayout.cardWidth(span: slot.span, unit: unit, gap: gap)
+        return widgets.expandedID == slot.id ? base + unit + gap : base
     }
 
-
+    private func toggleExpansion(_ slot: WidgetSlot) {
+        withAnimation(.easeInOut(duration: 0.22)) {
+            widgets.expandedID = widgets.expandedID == slot.id ? nil : slot.id
+        }
+        guard widgets.expandedID == slot.id,
+              let index = widgets.board.slots.firstIndex(where: { $0.id == slot.id }) else { return }
+        let start = widths.prefix(index).reduce(0, +) + gap * CGFloat(index)
+        let end = start + widths[index]
+        let target = max(start, end - widgets.stripViewport)
+        if start < widgets.stripOffset || end > widgets.stripOffset + widgets.stripViewport {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+                guard widgets.expandedID == slot.id else { return }
+                navigationTarget = target
+                navigationRevision += 1
+            }
+        }
+    }
 }
 
 struct WidgetCardChrome<Content: View>: View {
     @Environment(\.metrics) private var metrics
+    @Environment(\.widgetProfileName) private var profileName
     var title: String
     var symbol: String
     @ViewBuilder var content: () -> Content
@@ -132,7 +152,7 @@ struct WidgetCardChrome<Content: View>: View {
         VStack(alignment: .leading, spacing: metrics.spacing.md) {
             HStack(spacing: metrics.spacing.sm) {
                 SymbolImage(name: symbol, size: metrics.scaled(12), monochrome: true)
-                Text(title)
+                Text(profileName.flatMap { $0.isEmpty ? nil : $0 } ?? title)
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -152,11 +172,20 @@ struct WidgetCardChrome<Content: View>: View {
     }
 }
 
+private struct WidgetProfileNameKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
 private struct WidgetSpanKey: EnvironmentKey {
     static let defaultValue: WidgetSpan = .compact
 }
 
 extension EnvironmentValues {
+    var widgetProfileName: String? {
+        get { self[WidgetProfileNameKey.self] }
+        set { self[WidgetProfileNameKey.self] = newValue }
+    }
+
     var widgetSpan: WidgetSpan {
         get { self[WidgetSpanKey.self] }
         set { self[WidgetSpanKey.self] = newValue }
@@ -204,14 +233,28 @@ struct WidgetProgress: View {
     }
 }
 
+enum WidgetStatusTone {
+    case success, failure, pending, neutral
+
+    var color: Color {
+        switch self {
+        case .success: Theme.Widget.statusSuccess
+        case .failure: Theme.Widget.statusFailure
+        case .pending: Theme.Widget.statusPending
+        case .neutral: Theme.Colors.textTertiary
+        }
+    }
+}
+
 struct WidgetStatus: View {
     @Environment(\.metrics) private var metrics
     var message: String
     var active: Bool
+    var tone: WidgetStatusTone?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: metrics.spacing.xs) {
-            Circle().fill(active ? Color.green.opacity(0.7) : Theme.Colors.textTertiary)
+            Circle().fill(tone?.color ?? (active ? Theme.Widget.statusSuccess : Theme.Colors.textTertiary))
                 .frame(width: metrics.spacing.sm, height: metrics.spacing.sm)
                 .accessibilityHidden(true)
             Text(message).font(metrics.typography.keyCap.weight(.medium)).lineLimit(2)
@@ -461,6 +504,12 @@ struct WidgetWheelBridge: NSViewRepresentable {
             guard let scroll = enclosingScrollView, window === event.window else { return event }
             let point = scroll.convert(event.locationInWindow, from: nil)
             guard scroll.bounds.contains(point) else { return event }
+            // Nested vertical content, such as a log viewer, owns its own wheel events.
+            var hit = scroll.contentView.hitTest(point)
+            while let view = hit, view !== scroll {
+                if view is NSScrollView { return event }
+                hit = view.superview
+            }
             let vertical = abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
             guard self.vertical, vertical, abs(event.scrollingDeltaY) > 0 else { return event }
             snapTimer?.invalidate()

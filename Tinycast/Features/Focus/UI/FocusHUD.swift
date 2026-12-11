@@ -49,7 +49,7 @@ private struct FocusHUDView: View {
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(.primary)
             VStack(alignment: .leading, spacing: 3) {
-                Text(coordinator.activeProfile?.name ?? "Фокус")
+                Text(coordinator.isOnBreak ? String(localized: "Break") : (coordinator.activeProfile?.name ?? "Фокус"))
                     .font(.system(size: 12, weight: .semibold))
                     .lineLimit(1)
                 Text(coordinator.clockText)

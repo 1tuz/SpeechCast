@@ -36,6 +36,17 @@ struct WidgetLayoutTest {
         board.scrollDirection = .vertical
         let verticalBoard = try JSONDecoder().decode(WidgetBoard.self, from: JSONEncoder().encode(board))
         precondition(verticalBoard.scrollDirection == .vertical)
+        let oldSlotData = Data(#"""
+            {"id":"git","span":"compact","settings":{"gitPaths":[],"weatherPlace":"",
+             "focusMinutes":25,"pinnedNoteIDs":[]}}
+            """#.utf8)
+        let oldSlot = try JSONDecoder().decode(WidgetSlot.self, from: oldSlotData)
+        precondition(oldSlot.source == "git" && oldSlot.sourceID == nil)
+        var copy = WidgetSlot(id: "independent", span: .compact, settings: oldSlot.settings, sourceID: oldSlot.source)
+        copy.settings.gitPaths = ["/example"]
+        let restoredCopy = try JSONDecoder().decode(WidgetSlot.self, from: JSONEncoder().encode(copy))
+        precondition(restoredCopy.id == "independent" && restoredCopy.source == "git")
+        precondition(restoredCopy.settings.gitPaths == ["/example"] && oldSlot.settings.gitPaths.isEmpty)
         precondition(WidgetID.jsonName("json:deploy") == "deploy")
         precondition(WidgetID.extensionWidget("ext:git/status")?.widget == "status")
 
@@ -45,6 +56,10 @@ struct WidgetLayoutTest {
         let legacy = Data(#"{"schemaVersion":1,"template":"status","title":"OK","subtitle":"up"}"#.utf8)
         let legacyDocument = try JSONDecoder().decode(JSONWidgetDocument.self, from: legacy)
         precondition(legacyDocument == status)
+        precondition(legacyDocument.detailDocument == legacyDocument)
+        let jsonSlot = WidgetSlot(id: "json:deploy", span: .compact, settings: .empty)
+        let jsonCopy = jsonSlot.duplicate()
+        precondition(jsonCopy.id != jsonSlot.id && jsonCopy.source == "json:deploy")
         for template in ["stats", "chart", "media", "timer", "controls"] {
             let json = Data("{\"schemaVersion\":1,\"template\":\"\(template)\",\"title\":\"Test\"}".utf8)
             let document = try JSONDecoder().decode(JSONWidgetDocument.self, from: json)
@@ -63,6 +78,21 @@ struct WidgetLayoutTest {
         let details = try JSONDecoder().decode(JSONWidgetDocument.self, from: detailsJSON)
         precondition(details.detailDocument.template == "list" && details.detailDocument.items?.first?.title == "Build")
         precondition(details.detailDocument.value == "42")
+        let profilesJSON = Data(#"""
+            {"schemaVersion":1,"template":"stats","title":"Builds","value":"0",
+             "profiles":{"dev":{"compact":{"value":"2","url":"https://example.com/dev"},
+                                  "expanded":{"template":"list","items":[{"title":"Dev build"}]}},
+                         "prod":{"compact":{"value":"8"}}}}
+            """#.utf8)
+        let profiles = try JSONDecoder().decode(JSONWidgetDocument.self, from: profilesJSON)
+        let dev = profiles.resolved(profile: "dev")
+        let prod = profiles.resolved(profile: "prod")
+        precondition(dev.value == "2" && dev.url == "https://example.com/dev")
+        precondition(dev.detailDocument.template == "list" && dev.detailDocument.items?.first?.title == "Dev build")
+        precondition(prod.value == "8" && profiles.resolved(profile: nil).value == "0")
+        precondition(profiles.resolved(profile: "missing").value == "0")
+        let profilesRoundTrip = try JSONDecoder().decode(JSONWidgetDocument.self, from: JSONEncoder().encode(profiles))
+        precondition(profilesRoundTrip == profiles)
         let chartRoundTrip = try JSONDecoder().decode(JSONWidgetDocument.self, from: JSONEncoder().encode(chartDocument))
         precondition(chartRoundTrip == chartDocument)
         let controlsJSON = Data(#"""
@@ -83,6 +113,67 @@ struct WidgetLayoutTest {
         precondition(JSONWidgetAction.webURL("https://example.com/status") != nil)
         precondition(JSONWidgetAction.webURL("file:///etc/passwd") == nil)
         precondition(JSONWidgetAction.webURL("javascript:alert(1)") == nil)
+        precondition(WidgetEndpointAddress.parse("http://localhost:8000/health")?.host == "localhost")
+        precondition(WidgetEndpointAddress.parse("https://user:pass@example.com") == nil)
+        precondition(WidgetEndpointAddress.parse("file:///etc/passwd") == nil)
+        precondition(WidgetEndpointAddress.parse("not a url") == nil)
+        let ciURL = WidgetCIAddress.parse("https://ci.example/api/runs")!
+        precondition(WidgetCIAddress.credentialMatches(
+            ciURL, recorded: "https://ci.example:443", protected: "https://ci.example:443"))
+        precondition(!WidgetCIAddress.credentialMatches(
+            ciURL, recorded: "https://ci.example:443", protected: "https://other.example:443"))
+        precondition(!WidgetCIAddress.credentialMatches(ciURL, recorded: nil, protected: "https://ci.example:443"))
+        precondition(WidgetCIAddress.parse("http://ci.example/api/runs") == nil)
+        precondition(WidgetCIAddress.parse("https://ci.example/api?token=secret") == nil)
+        precondition(WidgetCIAddress.parse("http://127.0.0.1:8080/api") != nil)
+        let ghData = Data(#"""
+            {"workflow_runs":[{"id":42,"name":"Build","status":"completed","conclusion":"success",
+              "html_url":"https://github.com/x/y/actions/runs/42"}]}
+            """#.utf8)
+        let ghRuns = WidgetCIParser.runs(ghData, provider: .github)
+        precondition(ghRuns?.first?.title == "Build" && ghRuns?.first?.status == "success")
+        let glData = Data(#"[{"id":9,"ref":"main","status":"running","web_url":"https://gitlab.example/p/9"}]"#.utf8)
+        precondition(WidgetCIParser.runs(glData, provider: .gitlab)?.first?.status == "running")
+        precondition(WidgetCIParser.runs(Data("{}".utf8), provider: .gitlab) == nil)
+        let ssh = WidgetSSHAddress.url(host: "example.org", user: "demo", port: 2222)
+        precondition(ssh?.absoluteString == "ssh://demo@example.org:2222")
+        precondition(WidgetSSHAddress.url(host: "host; touch /tmp/x", user: nil, port: nil) == nil)
+        precondition(WidgetSSHAddress.url(host: "example.org", user: "-bad", port: 22) == nil)
+        precondition(WidgetSSHAddress.url(host: "example.org", user: nil, port: 65536) == nil)
+        var ciSlot = WidgetSlot.builtin(.cicd)
+        ciSlot.settings.ciCredentialID = UUID()
+        ciSlot.settings.ciCredentialOrigin = "https://example.com:443"
+        ciSlot.settings.ciCredentialRevision = UUID()
+        let ciCopy = ciSlot.duplicate()
+        precondition(ciCopy.id != ciSlot.id && ciCopy.source == "cicd")
+        precondition(ciCopy.settings.ciCredentialID == nil && ciCopy.settings.ciCredentialOrigin == nil)
+        precondition(ciCopy.settings.ciCredentialRevision == nil && ciSlot.settings.ciCredentialID != nil)
+        var changedCI = ciSlot.settings
+        precondition(changedCI.hasSameCICredentialState(as: ciSlot.settings))
+        changedCI.ciCredentialRevision = UUID()
+        precondition(!changedCI.hasSameCICredentialState(as: ciSlot.settings))
+        changedCI = ciSlot.settings
+        changedCI.ciURL = "https://different.example/api"
+        precondition(!changedCI.hasSameCICredentialState(as: ciSlot.settings))
+        precondition(changedCI.hasSameCISecret(as: ciSlot.settings))
+        let dockerArgs = WidgetDockerResource.containers.arguments(context: "demo") ?? []
+        precondition(dockerArgs == ["--context=demo", "ps", "--all", "--format", "{{json .}}"])
+        precondition(WidgetDockerResource.images.arguments(context: "") == nil)
+        precondition(WidgetDockerResource.metrics.arguments(context: "demo\n--host=x") == nil)
+        let kube = WidgetKubernetesProfile(kubeconfig: "/tmp/kubeconfig", context: "review", namespace: "default")
+        let args = WidgetKubernetesQuery.pods.arguments(profile: kube) ?? []
+        precondition(args.contains("--context=review") && args.contains("--namespace=default"))
+        precondition(args.contains("--kubeconfig=/tmp/kubeconfig") && !args.contains("use-context"))
+        let namespaces = WidgetKubernetesQuery.namespaces.arguments(profile: .init(
+            kubeconfig: "/tmp/kubeconfig", context: "review", namespace: "")) ?? []
+        precondition(namespaces.contains("--context=review") && !namespaces.contains("--namespace="))
+        let logs = WidgetKubernetesQuery.logs(pod: "api-123").arguments(profile: kube) ?? []
+        precondition(logs.contains("--tail=50") && logs.contains("--limit-bytes=16384"))
+        precondition(WidgetKubernetesQuery.logs(pod: "--all").arguments(profile: kube) == nil)
+        precondition(WidgetKubernetesQuery.pods.arguments(profile: .init(
+            kubeconfig: "/tmp/kubeconfig", context: "", namespace: "default")) == nil)
+        precondition(WidgetKubernetesQuery.pods.arguments(profile: .init(
+            kubeconfig: "relative", context: "review", namespace: "default")) == nil)
         let invalid = JSONWidgetDocument(
             schemaVersion: 1, template: "unknown", title: "CPU", subtitle: nil, items: nil)
         precondition(invalid.unsupportedReason != nil)

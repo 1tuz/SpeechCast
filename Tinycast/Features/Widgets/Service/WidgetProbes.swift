@@ -64,35 +64,38 @@ enum VolumeProbe {
 enum GitProbe {
     /// `git` on a background thread. A missing repo becomes a snapshot with an error summary.
     static func status(paths: [String]) -> [GitRepoSnapshot] {
-        paths.map { path in
+        var snapshots: [GitRepoSnapshot] = []
+        for path in paths {
+            guard !Task<Never, Never>.isCancelled else { break }
             let expanded = (path as NSString).expandingTildeInPath
             guard let branch = run(expanded, ["rev-parse", "--abbrev-ref", "HEAD"])?
                 .trimmingCharacters(in: .whitespacesAndNewlines), !branch.isEmpty
             else {
-                return GitRepoSnapshot(
+                snapshots.append(GitRepoSnapshot(
                     path: path, branch: "—", dirty: false,
-                    summary: String(localized: "Not a Git repository"))
+                    summary: String(localized: "Not a Git repository")))
+                continue
             }
-            let porcelain = run(expanded, ["status", "--porcelain"]) ?? ""
+            guard let porcelain = run(expanded, ["status", "--porcelain"]) else {
+                snapshots.append(GitRepoSnapshot(
+                    path: path, branch: branch, dirty: false,
+                    summary: String(localized: "Unavailable")))
+                continue
+            }
             let dirty = !porcelain.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let summary = dirty
                 ? String(localized: "Changes")
                 : String(localized: "Clean")
-            return GitRepoSnapshot(path: path, branch: branch, dirty: dirty, summary: summary)
+            snapshots.append(GitRepoSnapshot(path: path, branch: branch, dirty: dirty, summary: summary))
         }
+        return snapshots
     }
 
     private static func run(_ path: String, _ args: [String]) -> String? {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/git")
-        process.arguments = ["-C", path] + args
-        process.standardError = Pipe()
-        let output = Pipe()
-        process.standardOutput = output
-        do { try process.run() } catch { return nil }
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { return nil }
-        return String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)
+        let result = KubernetesCommandRunner.run(
+            executable: "/usr/bin/git", arguments: ["--no-optional-locks", "-C", path] + args)
+        guard case .success(let output) = result else { return nil }
+        return String(data: output, encoding: .utf8)
     }
 }
 
@@ -179,4 +182,94 @@ enum NowPlayingProbe {
     static func next() { _ = MediaRemoteNowPlaying.nextTrack() }
 
     static func previous() { _ = MediaRemoteNowPlaying.previousTrack() }
+}
+
+/// A HEAD check never reads a response body or persists a URL, header or response content.
+struct EndpointSnapshot: Equatable, Sendable {
+    var statusCode: Int?
+    var elapsed: TimeInterval
+    var checkedAt: Date
+    var succeeded: Bool
+}
+
+enum EndpointProbe {
+    static func check(_ url: URL) async -> EndpointSnapshot {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 6
+        configuration.timeoutIntervalForResource = 8
+        let session = URLSession(configuration: configuration)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: url)
+        request.httpMethod = "HEAD"
+        let started = Date()
+        do {
+            let (_, response) = try await session.data(for: request)
+            let code = (response as? HTTPURLResponse)?.statusCode
+            return EndpointSnapshot(statusCode: code, elapsed: Date().timeIntervalSince(started),
+                                    checkedAt: Date(), succeeded: code.map { (200..<400).contains($0) } ?? false)
+        } catch {
+            return EndpointSnapshot(statusCode: nil, elapsed: Date().timeIntervalSince(started),
+                                    checkedAt: Date(), succeeded: false)
+        }
+    }
+}
+
+struct WidgetCISnapshot: Sendable {
+    var runs: [WidgetCIRun]
+    var error: String?
+}
+
+/// Authenticated CI requests never follow a redirect to another origin (or any redirect).
+private final class WidgetCINoRedirect: NSObject, URLSessionTaskDelegate, Sendable {
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
+    }
+}
+
+enum WidgetCIProbe {
+    static func fetch(url: URL, provider: WidgetCIProvider, token: String?) async -> WidgetCISnapshot {
+        if token != nil && url.scheme?.lowercased() != "https" {
+            return .init(runs: [], error: String(localized: "CI tokens require HTTPS"))
+        }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "per_page", value: "5")]
+        guard let apiURL = components?.url else {
+            return .init(runs: [], error: String(localized: "Invalid CI address"))
+        }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForResource = 10
+        let session = URLSession(configuration: configuration, delegate: WidgetCINoRedirect(), delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        var request = URLRequest(url: apiURL)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("SpeechCast", forHTTPHeaderField: "User-Agent")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        do {
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let response = response as? HTTPURLResponse, (200..<300).contains(response.statusCode) else {
+                return .init(runs: [], error: String(localized: "Unable to read CI runs"))
+            }
+            var data = Data()
+            for try await byte in bytes {
+                guard data.count < 256 * 1024 else {
+                    return .init(runs: [], error: String(localized: "Response is too large"))
+                }
+                data.append(byte)
+            }
+            guard let runs = WidgetCIParser.runs(data, provider: provider) else {
+                return .init(runs: [], error: String(localized: "Invalid CI response"))
+            }
+            return .init(runs: runs, error: nil)
+        } catch {
+            return .init(runs: [], error: String(localized: "Unable to read CI runs"))
+        }
+    }
 }

@@ -5,11 +5,14 @@ import Observation
 struct WidgetCache: Codable, Equatable, Sendable {
     var cpu: Double = 0
     var cpuHistory: [Double] = []
+    var memoryHistory: [Double]?
     var memoryUsed: Double = 0
     var memoryTotal: Double = 0
     var volumes: [VolumeSnapshot] = []
     var weather: WeatherSnapshot?
     var git: [GitRepoSnapshot] = []
+    var gitBySlot: [String: [GitRepoSnapshot]]?
+    var weatherBySlot: [String: WeatherSnapshot]?
     var nowPlaying: NowPlayingSnapshot?
     var documents: [String: JSONWidgetDocument] = [:]
     var documentErrors: [String: String] = [:]
@@ -23,13 +26,40 @@ final class WidgetCoordinator {
     private(set) var cache: WidgetCache
     private(set) var isLive = false
     private(set) var visible: Set<String> = []
+    var expandedID: String? {
+        didSet {
+            if oldValue != expandedID, let oldValue { closeKubernetesLogs(oldValue) }
+        }
+    }
+    private(set) var endpoints: [String: EndpointSnapshot] = [:]
+    private(set) var ci: [String: WidgetCISnapshot] = [:]
+    private(set) var ciCredentialErrors: [String: String] = [:]
+    private(set) var kubernetes: [String: KubernetesWidgetSnapshot] = [:]
+    private(set) var docker: [String: DockerWidgetSnapshot] = [:]
+    private(set) var kubernetesContexts: [String: KubernetesChoiceSnapshot] = [:]
+    private(set) var kubernetesNamespaces: [String: KubernetesChoiceSnapshot] = [:]
+    private(set) var kubernetesLogs: [String: KubernetesLogSnapshot] = [:]
+    private(set) var kubernetesLogLoading: Set<String> = []
     private(set) var stripOffset: CGFloat = 0
     private(set) var stripViewport: CGFloat = 1
     private(set) var stripContent: CGFloat = 1
 
     @ObservationIgnored private var previousTicks: CPUTicks?
     @ObservationIgnored private var poll: Task<Void, Never>?
-    @ObservationIgnored private var weatherTask: Task<Void, Never>?
+    @ObservationIgnored private var ticking = false
+    @ObservationIgnored private var dockerTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var dockerAttempts: [String: Date] = [:]
+    @ObservationIgnored private var kubernetesChoiceTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var kubernetesLogTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var kubernetesTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var kubernetesAttempts: [String: Date] = [:]
+    @ObservationIgnored private var ciTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var ciAttempts: [String: Date] = [:]
+    @ObservationIgnored private var ciGenerations: [String: UUID] = [:]
+    @ObservationIgnored private var endpointTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var endpointAttempts: [String: Date] = [:]
+    @ObservationIgnored private var weatherTasks: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var gitTasks: [String: Task<[GitRepoSnapshot], Never>] = [:]
     @ObservationIgnored private var lastGit = Date.distantPast
     @ObservationIgnored private var lastStorage = Date.distantPast
     @ObservationIgnored private var volumeObservers: [NSObjectProtocol] = []
@@ -37,16 +67,24 @@ final class WidgetCoordinator {
     @ObservationIgnored private var documentReloadTask: Task<Void, Never>?
     @ObservationIgnored private var documentGeneration = 0
     @ObservationIgnored private let boardURL: URL
+    @ObservationIgnored private let boardNotification: Notification.Name
+    @ObservationIgnored private var boardObserver: NSObjectProtocol?
     @ObservationIgnored private let cacheURL: URL
     @ObservationIgnored private let widgetsDirectory: URL
 
     init() {
         let support = AppPaths.applicationSupport()
         boardURL = support.appendingPathComponent("widgets-board.json")
+        boardNotification = Notification.Name("\(Bundle.main.bundleIdentifier ?? "com.tinycast.app").widgets.board.changed")
         cacheURL = support.appendingPathComponent("widgets-cache.json")
         widgetsDirectory = support.appendingPathComponent("widgets", isDirectory: true)
         board = Self.read(WidgetBoard.self, from: boardURL) ?? .standard
         cache = Self.read(WidgetCache.self, from: cacheURL) ?? WidgetCache()
+        boardObserver = DistributedNotificationCenter.default().addObserver(
+            forName: boardNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.reloadBoard() }
+        }
         let center = NSWorkspace.shared.notificationCenter
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             volumeObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -60,6 +98,30 @@ final class WidgetCoordinator {
         isLive = live
         poll?.cancel()
         if !live {
+            expandedID = nil
+            for id in dockerTasks.keys { dockerAttempts.removeValue(forKey: id) }
+            dockerTasks.values.forEach { $0.cancel() }
+            dockerTasks.removeAll()
+            kubernetesChoiceTasks.values.forEach { $0.cancel() }
+            kubernetesChoiceTasks.removeAll()
+            kubernetesLogTasks.values.forEach { $0.cancel() }
+            kubernetesLogTasks.removeAll()
+            kubernetesLogs.removeAll()
+            kubernetesLogLoading.removeAll()
+            for id in kubernetesTasks.keys { kubernetesAttempts.removeValue(forKey: id) }
+            kubernetesTasks.values.forEach { $0.cancel() }
+            kubernetesTasks.removeAll()
+            for id in ciTasks.keys { ciAttempts.removeValue(forKey: id) }
+            ciTasks.values.forEach { $0.cancel() }
+            ciTasks.removeAll()
+            ciGenerations.removeAll()
+            for id in endpointTasks.keys { endpointAttempts.removeValue(forKey: id) }
+            endpointTasks.values.forEach { $0.cancel() }
+            endpointTasks.removeAll()
+            weatherTasks.values.forEach { $0.cancel() }
+            weatherTasks.removeAll()
+            gitTasks.values.forEach { $0.cancel() }
+            gitTasks.removeAll()
             documentsWatcher?.cancel()
             documentsWatcher = nil
             documentReloadTask?.cancel()
@@ -80,57 +142,211 @@ final class WidgetCoordinator {
 
     func cardDidAppear(_ id: String) {
         visible.insert(id)
+        if board.slot(id)?.source == WidgetKind.git.rawValue, cache.gitBySlot?[id] == nil {
+            lastGit = .distantPast
+        }
         if isLive { Task { await tick() } }
     }
 
     func cardDidDisappear(_ id: String) {
         visible.remove(id)
+        weatherTasks.removeValue(forKey: id)?.cancel()
+        gitTasks.removeValue(forKey: id)?.cancel()
+        ciTasks.removeValue(forKey: id)?.cancel()
+        ciGenerations.removeValue(forKey: id)
+        ciAttempts.removeValue(forKey: id)
+        dockerTasks.removeValue(forKey: id)?.cancel()
+        dockerAttempts.removeValue(forKey: id)
+        cancelKubernetesChoices(id)
+        closeKubernetesLogs(id)
+        kubernetesTasks.removeValue(forKey: id)?.cancel()
+        kubernetesAttempts.removeValue(forKey: id)
+        endpointTasks.removeValue(forKey: id)?.cancel()
+        endpointAttempts.removeValue(forKey: id)
     }
 
     func setEnabled(_ enabled: Bool) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        let previous = board
         board.enabled = enabled
-        persistBoard()
+        guard commitBoard(revertingTo: previous) else { return }
         if !enabled { setLive(false) }
     }
 
     func setScrollDirection(_ direction: WidgetScrollDirection) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        let previous = board
         board.scrollDirection = direction
-        persistBoard()
+        commitBoard(revertingTo: previous)
     }
 
     func add(_ id: String) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
         guard !board.slots.contains(where: { $0.id == id }) else { return }
+        let previous = board
         board.slots.append(WidgetSlot(id: id, span: .compact, settings: .empty))
-        persistBoard()
+        commitBoard(revertingTo: previous)
+    }
+
+    func duplicate(_ id: String) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        guard let slot = board.slot(id) else { return }
+        let copy = slot.duplicate()
+        guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return }
+        let previous = board
+        board.slots.insert(copy, at: index + 1)
+        commitBoard(revertingTo: previous)
     }
 
     func remove(_ id: String) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        guard let slot = board.slot(id) else { return }
+        let previous = board
+        var savedValues: [String: String] = [:]
+        if let account = slot.settings.ciCredentialID {
+            do {
+                savedValues = try KeychainSecretStore.widgetCI.values(for: account)
+                try KeychainSecretStore.widgetCI.removeSecret(for: account)
+            } catch {
+                ciCredentialErrors[id] = String(localized: "The credentials could not be removed from your login Keychain.")
+                return
+            }
+        }
         board.slots.removeAll { $0.id == id }
-        persistBoard()
+        guard commitBoard(revertingTo: previous) else {
+            if let account = slot.settings.ciCredentialID, !savedValues.isEmpty {
+                try? KeychainSecretStore.widgetCI.setValues(savedValues, for: account)
+            }
+            ciCredentialErrors[id] = String(localized: "The credentials could not be removed from your login Keychain.")
+            return
+        }
+        ciTasks.removeValue(forKey: id)?.cancel()
+        ciGenerations.removeValue(forKey: id)
+        ciAttempts.removeValue(forKey: id)
+        ci.removeValue(forKey: id)
+        ciCredentialErrors.removeValue(forKey: id)
+        dockerTasks.removeValue(forKey: id)?.cancel()
+        dockerAttempts.removeValue(forKey: id)
+        docker.removeValue(forKey: id)
+        closeKubernetesLogs(id)
+        cancelKubernetesChoices(id)
+        kubernetesContexts.removeValue(forKey: id)
+        kubernetesNamespaces.removeValue(forKey: id)
+        kubernetesTasks.removeValue(forKey: id)?.cancel()
+        kubernetesAttempts.removeValue(forKey: id)
+        kubernetes.removeValue(forKey: id)
+        weatherTasks.removeValue(forKey: id)?.cancel()
+        gitTasks.removeValue(forKey: id)?.cancel()
+        endpointTasks.removeValue(forKey: id)?.cancel()
+        endpointAttempts.removeValue(forKey: id)
+        endpoints.removeValue(forKey: id)
+        cache.gitBySlot?.removeValue(forKey: id)
+        cache.weatherBySlot?.removeValue(forKey: id)
+        if expandedID == id { expandedID = nil }
     }
 
     func setSpan(_ id: String, span: WidgetSpan) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
         guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return }
+        let previous = board
         board.slots[index].span = span
-        persistBoard()
+        commitBoard(revertingTo: previous)
     }
 
-    func updateSettings(_ id: String, _ edit: (inout WidgetSlotSettings) -> Void) {
-        guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return }
+    @discardableResult
+    func updateSettings(_ id: String, _ edit: (inout WidgetSlotSettings) -> Void) -> Bool {
+        guard let lock = beginBoardUpdate() else { return false }
+        defer { WidgetBoardFileLock.release(lock) }
+        guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return false }
+        let priorBoard = board
+        let previous = board.slots[index].settings
         edit(&board.slots[index].settings)
-        persistBoard()
+        if board.slots[index].settings.gitPaths != previous.gitPaths {
+            gitTasks.removeValue(forKey: id)?.cancel()
+            cache.gitBySlot?.removeValue(forKey: id)
+            lastGit = .distantPast
+        }
+        if board.slots[index].settings.weatherPlace != previous.weatherPlace {
+            weatherTasks.removeValue(forKey: id)?.cancel()
+            cache.weatherBySlot?.removeValue(forKey: id)
+        }
+        if board.slots[index].settings.ciURL != previous.ciURL
+            || board.slots[index].settings.ciProvider != previous.ciProvider
+            || board.slots[index].settings.ciCredentialID != previous.ciCredentialID
+            || board.slots[index].settings.ciCredentialOrigin != previous.ciCredentialOrigin
+            || board.slots[index].settings.ciCredentialRevision != previous.ciCredentialRevision {
+            ciTasks.removeValue(forKey: id)?.cancel()
+            ciGenerations.removeValue(forKey: id)
+            ciAttempts[id] = Date().addingTimeInterval(-58)
+            ci.removeValue(forKey: id)
+        }
+        if board.slots[index].settings.dockerContext != previous.dockerContext
+            || board.slots[index].settings.dockerResource != previous.dockerResource {
+            dockerTasks.removeValue(forKey: id)?.cancel()
+            dockerAttempts[id] = Date().addingTimeInterval(-28)
+            docker.removeValue(forKey: id)
+        }
+        if board.slots[index].settings.kubernetes != previous.kubernetes
+            || board.slots[index].settings.kubernetesResource != previous.kubernetesResource {
+            kubernetesTasks.removeValue(forKey: id)?.cancel()
+            closeKubernetesLogs(id)
+            if board.slots[index].settings.kubernetes != previous.kubernetes {
+                cancelKubernetesChoices(id)
+                if board.slots[index].settings.kubernetes?.kubeconfig != previous.kubernetes?.kubeconfig {
+                    kubernetesContexts.removeValue(forKey: id)
+                }
+                kubernetesNamespaces.removeValue(forKey: id)
+            }
+            kubernetesAttempts[id] = Date().addingTimeInterval(-28)
+            kubernetes.removeValue(forKey: id)
+        }
+        if board.slots[index].settings.endpointURL != previous.endpointURL {
+            endpointTasks.removeValue(forKey: id)?.cancel()
+            // Debounce edits so an incomplete address is not queried on every keystroke.
+            endpointAttempts[id] = Date().addingTimeInterval(-28)
+            endpoints.removeValue(forKey: id)
+        }
+        guard persistBoard() else {
+            board = priorBoard
+            return false
+        }
+        return true
     }
 
     func move(from source: IndexSet, to offset: Int) {
-        board.slots.move(fromOffsets: source, toOffset: offset)
-        persistBoard()
+        let ids = source.compactMap { board.slots.indices.contains($0) ? board.slots[$0].id : nil }
+        guard ids.count == source.count, offset >= 0, offset <= board.slots.count else { return }
+        let anchor = offset < board.slots.count ? board.slots[offset].id : nil
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        let indices = IndexSet(board.slots.indices.filter { ids.contains(board.slots[$0].id) })
+        guard indices.count == ids.count else { return }
+        let destination: Int
+        if let anchor {
+            guard let index = board.slots.firstIndex(where: { $0.id == anchor }) else { return }
+            destination = index
+        } else {
+            destination = board.slots.count
+        }
+        let previous = board
+        board.slots.move(fromOffsets: indices, toOffset: destination)
+        commitBoard(revertingTo: previous)
     }
 
     func noteScroll(_ offset: CGFloat) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
         let next = Double(offset)
         guard abs(next - board.scrollOffset) > 0.5 else { return }
+        let previous = board
         board.scrollOffset = next
-        persistBoard()
+        commitBoard(revertingTo: previous)
     }
 
     func noteStrip(offset: CGFloat, viewport: CGFloat, content: CGFloat, persist: Bool) {
@@ -141,8 +357,42 @@ final class WidgetCoordinator {
     }
 
     func reload() {
-        if let stored = Self.read(WidgetBoard.self, from: boardURL) { board = stored }
+        reloadBoard()
         reloadDocuments()
+    }
+
+    func reloadBoard() {
+        guard let stored = Self.read(WidgetBoard.self, from: boardURL), stored != board else { return }
+        let changed = board.slots.filter { old in
+            guard let next = stored.slot(old.id) else { return true }
+            return old.source != next.source || old.settings != next.settings
+        }.map(\.id)
+        board = stored
+        for id in changed {
+            ciTasks.removeValue(forKey: id)?.cancel()
+            ciGenerations.removeValue(forKey: id)
+            ciAttempts.removeValue(forKey: id)
+            ci.removeValue(forKey: id)
+            dockerTasks.removeValue(forKey: id)?.cancel()
+            dockerAttempts.removeValue(forKey: id)
+            docker.removeValue(forKey: id)
+            kubernetesTasks.removeValue(forKey: id)?.cancel()
+            kubernetesAttempts.removeValue(forKey: id)
+            kubernetes.removeValue(forKey: id)
+            cancelKubernetesChoices(id)
+            closeKubernetesLogs(id)
+            kubernetesContexts.removeValue(forKey: id)
+            kubernetesNamespaces.removeValue(forKey: id)
+            endpointTasks.removeValue(forKey: id)?.cancel()
+            endpointAttempts.removeValue(forKey: id)
+            endpoints.removeValue(forKey: id)
+            weatherTasks.removeValue(forKey: id)?.cancel()
+            gitTasks.removeValue(forKey: id)?.cancel()
+            cache.weatherBySlot?.removeValue(forKey: id)
+            cache.gitBySlot?.removeValue(forKey: id)
+            lastGit = .distantPast
+        }
+        if let expandedID, stored.slot(expandedID) == nil { self.expandedID = nil }
     }
 
     var widgetsFolder: URL { widgetsDirectory }
@@ -244,13 +494,30 @@ final class WidgetCoordinator {
     }
 
     private func tick() async {
-        if visible.contains(WidgetKind.system.rawValue) { await refreshSystem() }
-        if visible.contains(WidgetKind.storage.rawValue) { refreshVolumesIfNeeded(force: false) }
-        if visible.contains(WidgetKind.git.rawValue), lastGit.timeIntervalSinceNow < -15 {
-            await refreshGit()
+        guard isLive, !ticking else { return }
+        ticking = true
+        defer { ticking = false }
+        var active = board.slots.filter { visible.contains($0.id) }
+        var sources = Set(active.map(\.source))
+        if sources.contains(WidgetKind.system.rawValue) { await refreshSystem() }
+        guard isLive else { return }
+        active = board.slots.filter { visible.contains($0.id) }
+        sources = Set(active.map(\.source))
+        if sources.contains(WidgetKind.storage.rawValue) { refreshVolumesIfNeeded(force: false) }
+        if sources.contains(WidgetKind.git.rawValue), lastGit.timeIntervalSinceNow < -15 {
+            await refreshGit(active.filter { $0.source == WidgetKind.git.rawValue })
         }
-        if visible.contains(WidgetKind.nowPlaying.rawValue) { await refreshNowPlaying() }
-        if visible.contains(WidgetKind.weather.rawValue) { refreshWeatherIfStale() }
+        guard isLive else { return }
+        active = board.slots.filter { visible.contains($0.id) }
+        sources = Set(active.map(\.source))
+        if sources.contains(WidgetKind.nowPlaying.rawValue) { await refreshNowPlaying() }
+        guard isLive else { return }
+        active = board.slots.filter { visible.contains($0.id) }
+        for slot in active where slot.source == WidgetKind.weather.rawValue { refreshWeatherIfStale(slot) }
+        for slot in active where slot.source == WidgetKind.endpoints.rawValue { refreshEndpointIfStale(slot) }
+        for slot in active where slot.source == WidgetKind.kubernetes.rawValue { refreshKubernetesIfStale(slot) }
+        for slot in active where slot.source == WidgetKind.docker.rawValue { refreshDockerIfStale(slot) }
+        for slot in active where slot.source == WidgetKind.cicd.rawValue { refreshCIIfStale(slot) }
     }
 
     private func refreshSystem() async {
@@ -258,6 +525,9 @@ final class WidgetCoordinator {
         let sample = await Task.detached { () -> (CPUTicks?, (used: Double, total: Double)) in
             (SystemSampler.cpuTicks(), SystemSampler.memory())
         }.value
+        guard isLive, board.slots.contains(where: {
+            visible.contains($0.id) && $0.source == WidgetKind.system.rawValue
+        }) else { return }
         if let ticks = sample.0 {
             if let previous {
                 let fraction = SystemSampler.cpuFraction(from: previous, to: ticks)
@@ -269,6 +539,11 @@ final class WidgetCoordinator {
         }
         cache.memoryUsed = sample.1.used
         cache.memoryTotal = sample.1.total
+        if sample.1.total > 0 {
+            var history = cache.memoryHistory ?? []
+            history.append(sample.1.used / sample.1.total)
+            cache.memoryHistory = Array(history.suffix(24))
+        }
     }
 
     private func refreshVolumesIfNeeded(force: Bool) {
@@ -278,38 +553,357 @@ final class WidgetCoordinator {
         cache.volumes = volumes
     }
 
-    private func refreshGit() async {
+    private func refreshGit(_ slots: [WidgetSlot]) async {
         lastGit = Date()
-        let paths = board.slots.first { $0.id == WidgetKind.git.rawValue }?.settings.gitPaths ?? []
-        let cleaned = paths.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        let snapshots = await Task.detached { GitProbe.status(paths: cleaned) }.value
-        cache.git = snapshots
+        for slot in slots {
+            guard isLive else { return }
+            guard visible.contains(slot.id) else { continue }
+            let paths = slot.settings.gitPaths.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let task = Task.detached { GitProbe.status(paths: paths) }
+            gitTasks[slot.id] = task
+            let snapshots = await task.value
+            guard !task.isCancelled else { continue }
+            gitTasks[slot.id] = nil
+            guard isLive, visible.contains(slot.id),
+                  board.slot(slot.id)?.settings.gitPaths == slot.settings.gitPaths else { continue }
+            if cache.gitBySlot == nil { cache.gitBySlot = [:] }
+            cache.gitBySlot?[slot.id] = snapshots
+        }
     }
 
     private func refreshNowPlaying() async {
         let snapshot = await Task.detached { NowPlayingProbe.snapshot() }.value
+        guard isLive, board.slots.contains(where: {
+            visible.contains($0.id) && $0.source == WidgetKind.nowPlaying.rawValue
+        }) else { return }
         cache.nowPlaying = snapshot
     }
 
-    private func refreshWeatherIfStale() {
-        let place = board.slots.first { $0.id == WidgetKind.weather.rawValue }?.settings.weatherPlace ?? ""
-        let stale = cache.weather.map { Date().timeIntervalSince($0.fetchedAt) > 15 * 60 } ?? true
-        guard stale, weatherTask == nil else { return }
-        let trimmed = place.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        weatherTask = Task { [weak self] in
+    private func refreshWeatherIfStale(_ slot: WidgetSlot) {
+        let trimmed = slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cached = cache.weatherBySlot?[slot.id]
+        guard !trimmed.isEmpty, weatherTasks[slot.id] == nil,
+              cached.map({ Date().timeIntervalSince($0.fetchedAt) > 15 * 60 }) ?? true else { return }
+        weatherTasks[slot.id] = Task { [weak self] in
             let snapshot = await WeatherProbe.fetch(place: trimmed)
-            await MainActor.run {
-                guard let self else { return }
-                if let snapshot { self.cache.weather = snapshot }
-                self.weatherTask = nil
-                self.persistCache()
+            guard !Task.isCancelled, let self else { return }
+            self.weatherTasks[slot.id] = nil
+            guard self.isLive, self.visible.contains(slot.id),
+                  self.board.slot(slot.id)?.settings.weatherPlace == slot.settings.weatherPlace else { return }
+            if let snapshot {
+                if self.cache.weatherBySlot == nil { self.cache.weatherBySlot = [:] }
+                self.cache.weatherBySlot?[slot.id] = snapshot
             }
+            self.persistCache()
         }
     }
 
-    private func persistBoard() {
-        Self.write(board, to: boardURL)
+    func loadKubernetesChoices(_ id: String, namespaces: Bool) {
+        guard let slot = board.slot(id) else { return }
+        let profile = slot.settings.kubernetes ?? WidgetKubernetesProfile(kubeconfig: "", context: "", namespace: "")
+        let query: WidgetKubernetesQuery = namespaces ? .namespaces : .contexts
+        guard let arguments = query.arguments(profile: profile) else {
+            let message = namespaces ? String(localized: "Enter a kubeconfig path and context")
+                : String(localized: "Enter a kubeconfig path")
+            let result = KubernetesChoiceSnapshot(values: [], error: message)
+            if namespaces { kubernetesNamespaces[id] = result } else { kubernetesContexts[id] = result }
+            return
+        }
+        let key = id + (namespaces ? ":namespaces" : ":contexts")
+        kubernetesChoiceTasks.removeValue(forKey: key)?.cancel()
+        guard let executable = KubernetesCommandRunner.findExecutable() else {
+            let result = KubernetesChoiceSnapshot.parse(.unavailable, namespaces: namespaces)
+            if namespaces { kubernetesNamespaces[id] = result } else { kubernetesContexts[id] = result }
+            return
+        }
+        kubernetesChoiceTasks[key] = Task.detached { [weak self] in
+            let result = KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            guard !Task.isCancelled else { return }
+            let snapshot = KubernetesChoiceSnapshot.parse(result, namespaces: namespaces)
+            await self?.receiveKubernetesChoices(snapshot, id: id, profile: profile, namespaces: namespaces)
+        }
+    }
+
+    private func receiveKubernetesChoices(
+        _ snapshot: KubernetesChoiceSnapshot, id: String, profile: WidgetKubernetesProfile, namespaces: Bool
+    ) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        let key = id + (namespaces ? ":namespaces" : ":contexts")
+        kubernetesChoiceTasks[key] = nil
+        guard board.slot(id)?.settings.kubernetes == profile else { return }
+        if namespaces { kubernetesNamespaces[id] = snapshot } else { kubernetesContexts[id] = snapshot }
+    }
+
+    func cancelKubernetesChoices(_ id: String) {
+        for suffix in [":contexts", ":namespaces"] {
+            kubernetesChoiceTasks.removeValue(forKey: id + suffix)?.cancel()
+        }
+    }
+
+    func showKubernetesLogs(_ id: String, pod: String) {
+        guard isLive, visible.contains(id), expandedID == id,
+              let slot = board.slot(id), let profile = slot.settings.kubernetes,
+              let arguments = WidgetKubernetesQuery.logs(pod: pod).arguments(profile: profile),
+              let executable = KubernetesCommandRunner.findExecutable() else { return }
+        closeKubernetesLogs(id)
+        kubernetesLogLoading.insert(id)
+        kubernetesLogTasks[id] = Task.detached { [weak self] in
+            let result = KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            guard !Task.isCancelled else { return }
+            let snapshot: KubernetesLogSnapshot
+            if case .success(let data) = result {
+                // Pod output can contain invalid UTF-8; keep readable replacement characters.
+                // swiftlint:disable:next optional_data_string_conversion
+                snapshot = KubernetesLogSnapshot(pod: pod, text: String(decoding: data, as: UTF8.self), error: nil)
+            } else {
+                snapshot = KubernetesLogSnapshot(pod: pod, text: "", error: String(localized: "Unable to read pod logs"))
+            }
+            await self?.receiveKubernetesLogs(snapshot, for: slot)
+        }
+    }
+
+    private func receiveKubernetesLogs(_ snapshot: KubernetesLogSnapshot, for slot: WidgetSlot) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        kubernetesLogTasks[slot.id] = nil
+        kubernetesLogLoading.remove(slot.id)
+        guard isLive, visible.contains(slot.id), expandedID == slot.id,
+              board.slot(slot.id)?.settings.kubernetes == slot.settings.kubernetes else { return }
+        kubernetesLogs[slot.id] = snapshot
+    }
+
+    func closeKubernetesLogs(_ id: String) {
+        kubernetesLogTasks.removeValue(forKey: id)?.cancel()
+        kubernetesLogLoading.remove(id)
+        kubernetesLogs.removeValue(forKey: id)
+    }
+
+    private func refreshDockerIfStale(_ slot: WidgetSlot) {
+        guard dockerTasks[slot.id] == nil,
+              dockerAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
+              let context = slot.settings.dockerContext else { return }
+        let resource = slot.settings.dockerResource ?? .containers
+        guard let arguments = resource.arguments(context: context) else { return }
+        dockerAttempts[slot.id] = Date()
+        guard let executable = KubernetesCommandRunner.findExecutable(named: "docker") else {
+            docker[slot.id] = DockerWidgetSnapshot.parse(.unavailable, resource: resource)
+            return
+        }
+        dockerTasks[slot.id] = Task.detached { [weak self] in
+            let result = KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            guard !Task.isCancelled else { return }
+            let snapshot = DockerWidgetSnapshot.parse(result, resource: resource)
+            await self?.receiveDocker(snapshot, for: slot)
+        }
+    }
+
+    private func receiveDocker(_ snapshot: DockerWidgetSnapshot, for slot: WidgetSlot) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        dockerTasks[slot.id] = nil
+        guard isLive, visible.contains(slot.id),
+              board.slot(slot.id)?.settings.dockerContext == slot.settings.dockerContext,
+              board.slot(slot.id)?.settings.dockerResource == slot.settings.dockerResource else { return }
+        docker[slot.id] = snapshot
+    }
+
+    private func refreshKubernetesIfStale(_ slot: WidgetSlot) {
+        guard kubernetesTasks[slot.id] == nil,
+              kubernetesAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
+              let profile = slot.settings.kubernetes else { return }
+        let resource = slot.settings.kubernetesResource ?? .pods
+        guard let arguments = resource.query.arguments(profile: profile) else { return }
+        kubernetesAttempts[slot.id] = Date()
+        guard let executable = KubernetesCommandRunner.findExecutable() else {
+            kubernetes[slot.id] = KubernetesWidgetSnapshot.parse(.unavailable, resource: resource)
+            return
+        }
+        kubernetesTasks[slot.id] = Task.detached { [weak self] in
+            let result = KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            guard !Task.isCancelled else { return }
+            let snapshot = KubernetesWidgetSnapshot.parse(result, resource: resource)
+            await self?.receiveKubernetes(snapshot, for: slot)
+        }
+    }
+
+    private func receiveKubernetes(_ snapshot: KubernetesWidgetSnapshot, for slot: WidgetSlot) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        kubernetesTasks[slot.id] = nil
+        guard isLive, visible.contains(slot.id),
+              board.slot(slot.id)?.settings.kubernetes == slot.settings.kubernetes,
+              board.slot(slot.id)?.settings.kubernetesResource == slot.settings.kubernetesResource else { return }
+        kubernetes[slot.id] = snapshot
+    }
+
+    func saveCISecret(_ id: String, token: String) {
+        reloadBoard()
+        guard let slot = board.slot(id), let url = WidgetCIAddress.parse(slot.settings.ciURL),
+              url.scheme?.lowercased() == "https", let origin = WidgetCIAddress.origin(url) else {
+            ciCredentialErrors[id] = String(localized: "Enter an HTTPS CI address before saving a token")
+            return
+        }
+        let token = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !token.isEmpty,
+              token.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
+            ciCredentialErrors[id] = String(localized: "Enter a valid CI token")
+            return
+        }
+        // A new account makes a concurrent replacement independent of the old secret.
+        let account = UUID()
+        do {
+            try KeychainSecretStore.widgetCI.setValues(["origin": origin, "token": token], for: account)
+            var committed = false
+            let persisted = updateSettings(id) {
+                guard $0.hasSameCICredentialState(as: slot.settings) else { return }
+                $0.ciCredentialID = account
+                $0.ciCredentialOrigin = origin
+                $0.ciCredentialRevision = UUID()
+                committed = true
+            }
+            guard committed && persisted else {
+                try? KeychainSecretStore.widgetCI.removeSecret(for: account)
+                ciCredentialErrors[id] = String(localized: "The credentials could not be saved to your login Keychain.")
+                return
+            }
+            if let previous = slot.settings.ciCredentialID {
+                try? KeychainSecretStore.widgetCI.removeSecret(for: previous)
+            }
+            ciTasks.removeValue(forKey: id)?.cancel()
+            ciGenerations.removeValue(forKey: id)
+            ciAttempts.removeValue(forKey: id)
+            ci.removeValue(forKey: id)
+            ciCredentialErrors.removeValue(forKey: id)
+        } catch {
+            ciCredentialErrors[id] = String(localized: "The credentials could not be saved to your login Keychain.")
+        }
+    }
+
+    func clearCISecret(_ id: String) {
+        reloadBoard()
+        guard let previous = board.slot(id)?.settings, let account = previous.ciCredentialID else { return }
+        do {
+            let savedValues = try KeychainSecretStore.widgetCI.values(for: account)
+            try KeychainSecretStore.widgetCI.removeSecret(for: account)
+            var committed = false
+            let persisted = updateSettings(id) {
+                guard $0.hasSameCISecret(as: previous) else { return }
+                $0.ciCredentialID = nil
+                $0.ciCredentialOrigin = nil
+                $0.ciCredentialRevision = nil
+                committed = true
+            }
+            if committed && persisted {
+                ciCredentialErrors.removeValue(forKey: id)
+            } else if !persisted {
+                if !savedValues.isEmpty { try? KeychainSecretStore.widgetCI.setValues(savedValues, for: account) }
+                ciCredentialErrors[id] = String(localized: "The credentials could not be removed from your login Keychain.")
+            }
+        } catch {
+            ciCredentialErrors[id] = String(localized: "The credentials could not be removed from your login Keychain.")
+        }
+    }
+
+    private func refreshCIIfStale(_ slot: WidgetSlot) {
+        guard ciTasks[slot.id] == nil,
+              ciAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 60 }) ?? true,
+              let url = WidgetCIAddress.parse(slot.settings.ciURL) else { return }
+        let provider = slot.settings.ciProvider ?? .github
+        ciAttempts[slot.id] = Date()
+        let credentialID = slot.settings.ciCredentialID
+        let origin = slot.settings.ciCredentialOrigin
+        let generation = UUID()
+        ciGenerations[slot.id] = generation
+        ciTasks[slot.id] = Task.detached { [weak self] in
+            let token: String?
+            if let credentialID {
+                guard origin == WidgetCIAddress.origin(url) else {
+                    await self?.receiveCI(
+                        .init(runs: [], error: String(localized: "CI token belongs to another server")),
+                        for: slot, generation: generation)
+                    return
+                }
+                do {
+                    let saved = try KeychainSecretStore.widgetCI.values(for: credentialID)
+                    guard let savedToken = saved["token"], !savedToken.isEmpty else {
+                        await self?.receiveCI(
+                        .init(runs: [], error: String(localized: "CI token is missing from Keychain")),
+                        for: slot, generation: generation)
+                        return
+                    }
+                    guard WidgetCIAddress.credentialMatches(url, recorded: origin, protected: saved["origin"]) else {
+                        await self?.receiveCI(
+                        .init(runs: [], error: String(localized: "CI token belongs to another server")),
+                        for: slot, generation: generation)
+                        return
+                    }
+                    token = savedToken
+                } catch {
+                    await self?.receiveCI(
+                        .init(runs: [], error: String(localized: "The login Keychain could not be accessed.")),
+                        for: slot, generation: generation)
+                    return
+                }
+            } else {
+                token = nil
+            }
+            guard !Task.isCancelled else { return }
+            let snapshot = await WidgetCIProbe.fetch(url: url, provider: provider, token: token)
+            guard !Task.isCancelled else { return }
+            await self?.receiveCI(snapshot, for: slot, generation: generation)
+        }
+    }
+
+    private func receiveCI(_ snapshot: WidgetCISnapshot, for slot: WidgetSlot, generation: UUID) {
+        guard ciGenerations[slot.id] == generation else { return }
+        ciGenerations.removeValue(forKey: slot.id)
+        ciTasks[slot.id] = nil
+        guard isLive, visible.contains(slot.id),
+              let current = board.slot(slot.id)?.settings,
+              current.ciURL == slot.settings.ciURL, current.ciProvider == slot.settings.ciProvider,
+              current.ciCredentialID == slot.settings.ciCredentialID,
+              current.ciCredentialOrigin == slot.settings.ciCredentialOrigin,
+              current.ciCredentialRevision == slot.settings.ciCredentialRevision else { return }
+        ci[slot.id] = snapshot
+    }
+
+    private func refreshEndpointIfStale(_ slot: WidgetSlot) {
+        guard endpointTasks[slot.id] == nil,
+              endpointAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
+              let url = WidgetEndpointAddress.parse(slot.settings.endpointURL) else { return }
+        endpointAttempts[slot.id] = Date()
+        endpointTasks[slot.id] = Task { [weak self] in
+            let result = await EndpointProbe.check(url)
+            guard !Task.isCancelled, let self else { return }
+            self.endpointTasks[slot.id] = nil
+            guard self.isLive, self.visible.contains(slot.id),
+                  self.board.slot(slot.id)?.settings.endpointURL == slot.settings.endpointURL else { return }
+            self.endpoints[slot.id] = result
+        }
+    }
+
+    private func beginBoardUpdate() -> Int32? {
+        guard let lock = WidgetBoardFileLock.acquire(for: boardURL) else {
+            NSLog("SpeechCast: unable to lock widget settings for writing")
+            return nil
+        }
+        reloadBoard()
+        return lock
+    }
+
+    @discardableResult
+    private func commitBoard(revertingTo previous: WidgetBoard) -> Bool {
+        guard persistBoard() else {
+            board = previous
+            return false
+        }
+        return true
+    }
+
+    @discardableResult
+    private func persistBoard() -> Bool {
+        guard Self.write(board, to: boardURL) else { return false }
+        DistributedNotificationCenter.default().postNotificationName(
+            boardNotification, object: nil, userInfo: nil, deliverImmediately: true)
+        return true
     }
 
     private func persistCache() {
@@ -350,10 +944,17 @@ final class WidgetCoordinator {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private static func write<T: Encodable>(_ value: T, to url: URL) {
+    @discardableResult
+    private static func write<T: Encodable>(_ value: T, to url: URL) -> Bool {
         let directory = url.deletingLastPathComponent()
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        guard let data = try? JSONEncoder().encode(value) else { return }
-        try? data.write(to: url, options: .atomic)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(value)
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch {
+            NSLog("SpeechCast: unable to write widget data: %@", String(describing: error))
+            return false
+        }
     }
 }
