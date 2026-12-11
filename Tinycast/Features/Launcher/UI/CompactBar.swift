@@ -110,6 +110,7 @@ struct CompactBar: View {
             .clear.tint(selection == command ? Theme.Colors.compactShortcutSelectionTint : nil)
                 .interactive(), in: .circle
         )
+        .opacity(0.9)
         .scaleEffect(revealed ? 1 : BarMotion.parkedScale)
         .position(revealed ? geometry.center(of: index) : geometry.parked)
         .allowsHitTesting(revealed)
