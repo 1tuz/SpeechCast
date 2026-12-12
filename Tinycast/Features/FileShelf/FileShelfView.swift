@@ -28,7 +28,7 @@ struct FileShelfView: View {
                 .buttonStyle(.plain)
                 Spacer()
                 if !shelf.store.items.isEmpty {
-                    Button("Clear") { shelf.clear() }
+                    Button("Clear shelf") { shelf.clear() }
                         .buttonStyle(.plain)
                 }
             }
