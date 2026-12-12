@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Foundation
 import Observation
 
@@ -36,6 +37,24 @@ final class WidgetCoordinator {
     private(set) var ciCredentialErrors: [String: String] = [:]
     private(set) var kubernetes: [String: KubernetesWidgetSnapshot] = [:]
     private(set) var docker: [String: DockerWidgetSnapshot] = [:]
+    private(set) var localPorts: [LocalPortEntry]?
+    private(set) var localPortsUnavailable = false
+    private(set) var cleanerCandidates: [ProjectCleanerCandidate] = []
+    private(set) var cleanerSelection: Set<String> = []
+    private(set) var cleanerScanning = false
+    private(set) var cleanerHasScanned = false
+    private(set) var cleanerTrashing = false
+    private(set) var cleanerConfirming = false
+    private(set) var sshHosts: [String] = []
+    private(set) var browserTabs: [BrowserTab]?
+    private(set) var browserTabFailures = 0
+    private(set) var browserTabActivationFailed = false
+    private(set) var browserTabsLoading = false
+    private(set) var browserFavicons: [String: Data] = [:]
+    private(set) var translationLanguages: [String] = []
+    private(set) var translations: [String: String] = [:]
+    private(set) var translationErrors: [String: String] = [:]
+    private(set) var translating: Set<String> = []
     private(set) var kubernetesContexts: [String: KubernetesChoiceSnapshot] = [:]
     private(set) var kubernetesNamespaces: [String: KubernetesChoiceSnapshot] = [:]
     private(set) var kubernetesLogs: [String: KubernetesLogSnapshot] = [:]
@@ -60,6 +79,18 @@ final class WidgetCoordinator {
     @ObservationIgnored private var endpointAttempts: [String: Date] = [:]
     @ObservationIgnored private var weatherTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var gitTasks: [String: Task<[GitRepoSnapshot], Never>] = [:]
+    @ObservationIgnored private var portsTask: Task<Void, Never>?
+    @ObservationIgnored private var lastPorts = Date.distantPast
+    @ObservationIgnored private var cleanerTask: Task<Void, Never>?
+    @ObservationIgnored private var sshTask: Task<Void, Never>?
+    @ObservationIgnored private var browserTabsTask: Task<Void, Never>?
+    @ObservationIgnored private var browserFaviconTask: Task<Void, Never>?
+    @ObservationIgnored private var browserActivationTask: Task<Void, Never>?
+    @ObservationIgnored private var browserTabsGeneration = UUID()
+    @ObservationIgnored private var sshLoaded = false
+    @ObservationIgnored private var languageTask: Task<Void, Never>?
+    @ObservationIgnored private var translationLanguagesLoaded = false
+    @ObservationIgnored private var translationTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastGit = Date.distantPast
     @ObservationIgnored private var lastStorage = Date.distantPast
     @ObservationIgnored private var volumeObservers: [NSObjectProtocol] = []
@@ -98,6 +129,21 @@ final class WidgetCoordinator {
         isLive = live
         poll?.cancel()
         if !live {
+            languageTask?.cancel()
+            languageTask = nil
+            translationTasks.values.forEach { $0.cancel() }
+            translationTasks.removeAll()
+            translating.removeAll()
+            clearBrowserTabs()
+            sshTask?.cancel()
+            sshTask = nil
+            sshLoaded = false
+            cleanerTask?.cancel()
+            cleanerTask = nil
+            cleanerScanning = false
+            portsTask?.cancel()
+            portsTask = nil
+            lastPorts = .distantPast
             expandedID = nil
             for id in dockerTasks.keys { dockerAttempts.removeValue(forKey: id) }
             dockerTasks.values.forEach { $0.cancel() }
@@ -150,6 +196,25 @@ final class WidgetCoordinator {
 
     func cardDidDisappear(_ id: String) {
         visible.remove(id)
+        translationTasks.removeValue(forKey: id)?.cancel()
+        translating.remove(id)
+        if !hasVisibleTranslator { languageTask?.cancel(); languageTask = nil }
+        if !hasVisiblePorts {
+            portsTask?.cancel()
+            portsTask = nil
+            lastPorts = .distantPast
+        }
+        if !hasVisibleCleaner {
+            cleanerTask?.cancel()
+            cleanerTask = nil
+            cleanerScanning = false
+        }
+        if !hasVisibleBrowserTabs { clearBrowserTabs() }
+        if !hasVisibleSSH {
+            sshTask?.cancel()
+            sshTask = nil
+            sshLoaded = false
+        }
         weatherTasks.removeValue(forKey: id)?.cancel()
         gitTasks.removeValue(forKey: id)?.cancel()
         ciTasks.removeValue(forKey: id)?.cancel()
@@ -518,6 +583,314 @@ final class WidgetCoordinator {
         for slot in active where slot.source == WidgetKind.kubernetes.rawValue { refreshKubernetesIfStale(slot) }
         for slot in active where slot.source == WidgetKind.docker.rawValue { refreshDockerIfStale(slot) }
         for slot in active where slot.source == WidgetKind.cicd.rawValue { refreshCIIfStale(slot) }
+        if hasVisiblePorts { refreshPortsIfStale() }
+        if hasVisibleSSH { refreshSSHHosts() }
+        if hasVisibleTranslator { loadTranslationLanguages() }
+    }
+
+    private var hasVisibleBrowserTabs: Bool {
+        board.slots.contains { visible.contains($0.id) && $0.source == WidgetKind.browserTabs.rawValue }
+    }
+
+    private func clearBrowserTabs() {
+        browserTabsGeneration = UUID()
+        browserTabsTask?.cancel()
+        browserTabsTask = nil
+        browserFaviconTask?.cancel()
+        browserFaviconTask = nil
+        browserActivationTask?.cancel()
+        browserActivationTask = nil
+        browserTabActivationFailed = false
+        browserFavicons = [:]
+        browserTabsLoading = false
+        browserTabs = nil
+        browserTabFailures = 0
+    }
+
+    func loadBrowserTabs() {
+        guard isLive, hasVisibleBrowserTabs, browserTabsTask == nil else { return }
+        browserFaviconTask?.cancel()
+        browserTabActivationFailed = false
+        browserFavicons = [:]
+        let instances = BrowserTabsService.running()
+        let generation = UUID()
+        browserTabsGeneration = generation
+        browserTabsLoading = true
+        browserTabsTask = Task.detached { [weak self] in
+            let result = BrowserTabsService.load(instances)
+            guard !Task.isCancelled else { return }
+            await self?.receiveBrowserTabs(result.tabs, failures: result.failures, generation: generation)
+        }
+    }
+
+    private func receiveBrowserTabs(_ tabs: [BrowserTab], failures: Int, generation: UUID) {
+        guard isLive, hasVisibleBrowserTabs, browserTabsGeneration == generation else { return }
+        browserTabsTask = nil
+        browserTabsLoading = false
+        browserTabs = tabs
+        browserTabFailures = failures
+        var seen = Set<String>()
+        let origins = tabs.compactMap { BrowserFavicons.origin($0.url) }.filter { seen.insert($0).inserted }
+        browserFaviconTask = Task { [weak self] in
+            await BrowserFavicons.fetch(origins) { [weak self] origin, data in
+                guard let self, self.isLive, self.hasVisibleBrowserTabs,
+                      self.browserTabsGeneration == generation else { return }
+                self.browserFavicons[origin] = data
+            }
+            guard !Task.isCancelled, let self, self.browserTabsGeneration == generation else { return }
+            self.browserFaviconTask = nil
+        }
+    }
+
+    func activateBrowserTab(_ tab: BrowserTab) {
+        guard isLive, hasVisibleBrowserTabs else { return }
+        guard BrowserTabsService.running().contains(where: {
+            $0.bundleID == tab.browser && $0.processID == tab.processID
+        }) else { browserTabActivationFailed = true; return }
+        browserActivationTask?.cancel()
+        browserTabActivationFailed = false
+        let generation = browserTabsGeneration
+        browserActivationTask = Task.detached { [weak self] in
+            let succeeded = BrowserTabsService.activate(tab)
+            guard !Task.isCancelled else { return }
+            await self?.receiveBrowserActivation(succeeded, generation: generation)
+        }
+    }
+
+    private func receiveBrowserActivation(_ succeeded: Bool, generation: UUID) {
+        guard isLive, hasVisibleBrowserTabs, browserTabsGeneration == generation else { return }
+        browserActivationTask = nil
+        browserTabActivationFailed = !succeeded
+    }
+
+    private var hasVisibleSSH: Bool {
+        board.slots.contains { visible.contains($0.id) && $0.source == WidgetKind.ssh.rawValue }
+    }
+
+    private var hasVisibleTranslator: Bool {
+        board.slots.contains { visible.contains($0.id) && $0.source == WidgetKind.translator.rawValue }
+    }
+
+    static var defaultTranslationTarget: String {
+        let current = Locale.current.language.minimalIdentifier
+        return current.hasPrefix("en") ? "es" : current
+    }
+
+    func setTranslationPair(_ id: String, source: String, target: String) {
+        guard updateSettings(id, { $0.translationSource = source; $0.translationTarget = target }) else { return }
+        translationTasks.removeValue(forKey: id)?.cancel()
+        translating.remove(id)
+        translations[id] = nil
+        translationErrors[id] = nil
+    }
+
+    func loadTranslationLanguages() {
+        guard isLive, hasVisibleTranslator, !translationLanguagesLoaded, languageTask == nil else { return }
+        languageTask = Task { [weak self] in
+            let languages = await TextTranslator.supportedLanguages()
+            guard !Task.isCancelled, let self else { return }
+            self.languageTask = nil
+            guard self.isLive, self.hasVisibleTranslator else { return }
+            var seen = Set<String>()
+            self.translationLanguages = languages.map(\.minimalIdentifier).filter { seen.insert($0).inserted }
+            self.translationLanguagesLoaded = true
+        }
+    }
+
+    func translateSelection(slot: WidgetSlot, core: AppCore) {
+        guard isLive, visible.contains(slot.id), translationTasks[slot.id] == nil else { return }
+        var text: String?
+        if Permissions.isAccessibilityTrusted(), !IsSecureEventInputEnabled(),
+            let app = core.paletteCoordinator.targetApp, app.bundleIdentifier != Bundle.main.bundleIdentifier
+        {
+            text = AccessibilityText.nonsecureSelection(in: app)
+        }
+        let input = text ?? NSPasteboard.general.string(forType: .string) ?? ""
+        guard let input = try? QuickActionRunner.accepted(input) else {
+            translationErrors[slot.id] = String(localized: "Select or copy text to translate")
+            return
+        }
+        let source = slot.settings.translationSource ?? "en"
+        let target = slot.settings.translationTarget ?? Self.defaultTranslationTarget
+        translating.insert(slot.id)
+        translationErrors[slot.id] = nil
+        translationTasks[slot.id] = Task { [weak self] in
+            do {
+                let result = try await TextTranslator.translate(
+                    input, from: Locale.Language(identifier: source), to: Locale.Language(identifier: target))
+                guard !Task.isCancelled, let self else { return }
+                self.finishTranslation(result, error: nil, slotID: slot.id, source: source, target: target)
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.finishTranslation(nil, error: error.localizedDescription,
+                                       slotID: slot.id, source: source, target: target)
+            }
+        }
+    }
+
+    private func finishTranslation(_ result: String?, error: String?, slotID: String, source: String, target: String) {
+        translationTasks[slotID] = nil
+        translating.remove(slotID)
+        guard isLive, visible.contains(slotID), let slot = board.slot(slotID),
+            (slot.settings.translationSource ?? "en") == source,
+            (slot.settings.translationTarget ?? Self.defaultTranslationTarget) == target
+        else { return }
+        translations[slotID] = result
+        translationErrors[slotID] = error
+    }
+
+    func refreshSSHHosts() {
+        guard isLive, hasVisibleSSH, !sshLoaded, sshTask == nil else { return }
+        sshTask = Task.detached { [weak self] in
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            let hosts = SSHConfigReader.hosts(config: home.appendingPathComponent(".ssh/config"), home: home)
+            guard !Task.isCancelled else { return }
+            await self?.receiveSSHHosts(hosts)
+        }
+    }
+
+    private func receiveSSHHosts(_ hosts: [String]) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        sshTask = nil
+        guard isLive, hasVisibleSSH else { return }
+        sshHosts = hosts
+        sshLoaded = true
+    }
+
+    func toggleSSHFavorite(_ host: String, slotID: String) {
+        updateSettings(slotID) { settings in
+            var favorites = settings.sshFavorites ?? []
+            if let index = favorites.firstIndex(of: host) {
+                favorites.remove(at: index)
+            } else {
+                favorites.append(host)
+            }
+            settings.sshFavorites = favorites
+        }
+    }
+
+    func connectSSH(_ url: URL, terminalID: String?, core: AppCore) {
+        guard let terminalID, !terminalID.isEmpty else {
+            if !NSWorkspace.shared.open(url) {
+                core.showMessage(String(localized: "Couldn’t open SSH connection"), tone: .danger)
+            }
+            return
+        }
+        guard let application = NSWorkspace.shared.urlForApplication(withBundleIdentifier: terminalID) else {
+            core.showMessage(String(localized: "Selected terminal is unavailable"), tone: .danger)
+            return
+        }
+        Task {
+            do {
+                _ = try await NSWorkspace.shared.open(
+                    [url], withApplicationAt: application, configuration: NSWorkspace.OpenConfiguration())
+            } catch {
+                core.showMessage(String(localized: "Couldn’t open SSH connection"), tone: .danger)
+            }
+        }
+    }
+
+    private var hasVisiblePorts: Bool {
+        board.slots.contains { visible.contains($0.id) && $0.source == WidgetKind.localPorts.rawValue }
+    }
+
+    private var hasVisibleCleaner: Bool {
+        board.slots.contains { visible.contains($0.id) && $0.source == WidgetKind.projectCleaner.rawValue }
+    }
+
+    var cleanerRoots: [String] {
+        board.slots.filter { $0.source == WidgetKind.git.rawValue }.flatMap(\.settings.gitPaths)
+    }
+
+    func scanProjects() {
+        guard isLive, hasVisibleCleaner, !cleanerScanning, !cleanerTrashing, !cleanerConfirming else { return }
+        let paths = cleanerRoots
+        cleanerScanning = true
+        cleanerSelection = []
+        cleanerTask = Task.detached { [weak self] in
+            let candidates = ProjectCleanerScanner.scan(paths: paths)
+            guard !Task.isCancelled else { return }
+            await self?.receiveCleaner(candidates, paths: paths)
+        }
+    }
+
+    private func receiveCleaner(_ candidates: [ProjectCleanerCandidate], paths: [String]) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        cleanerTask = nil
+        cleanerScanning = false
+        guard isLive, hasVisibleCleaner, cleanerRoots == paths else { return }
+        cleanerCandidates = candidates
+        cleanerHasScanned = true
+    }
+
+    func toggleCleanerSelection(_ id: String) {
+        guard cleanerCandidates.contains(where: { $0.id == id }), !cleanerTrashing, !cleanerConfirming else { return }
+        if !cleanerSelection.insert(id).inserted { cleanerSelection.remove(id) }
+    }
+
+    func trashSelectedProjects(core: AppCore) {
+        let chosen = cleanerCandidates.filter { cleanerSelection.contains($0.id) }
+        guard !chosen.isEmpty, !cleanerTrashing, !cleanerConfirming else { return }
+        cleanerConfirming = true
+        Task {
+            defer { cleanerConfirming = false }
+            let count = chosen.count
+            guard await core.confirm(
+                title: String(localized: "Move \(count) items to Trash?"),
+                message: String(localized: "Selected build artifacts can be restored from the Trash."),
+                symbol: "trash", confirmTitle: String(localized: "Move to Trash")) else { return }
+            let roots = Set(cleanerRoots.map {
+                URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath).resolvingSymlinksInPath().path
+            })
+            guard !cleanerTrashing, chosen.allSatisfy({
+                cleanerSelection.contains($0.id) && roots.contains($0.root.path)
+            }) else { return }
+            cleanerTrashing = true
+            let moved = await Task.detached(priority: .userInitiated) {
+                ProjectCleanerScanner.trash(chosen)
+            }.value
+            cleanerTrashing = false
+            cleanerCandidates.removeAll { moved.contains($0.id) }
+            cleanerSelection.subtract(moved)
+            if moved.count != chosen.count {
+                core.showMessage(String(localized: "Some items could not be moved to Trash"), tone: .danger)
+            }
+        }
+    }
+
+    private func refreshPortsIfStale() {
+        guard portsTask == nil, lastPorts.timeIntervalSinceNow < -10 else { return }
+        lastPorts = Date()
+        portsTask = Task.detached { [weak self] in
+            let ports = LocalPortsProbe.snapshot()
+            guard !Task.isCancelled else { return }
+            await self?.receivePorts(ports)
+        }
+    }
+
+    private func receivePorts(_ ports: [LocalPortEntry]?) {
+        guard !Task<Never, Never>.isCancelled else { return }
+        portsTask = nil
+        guard isLive, hasVisiblePorts else { return }
+        localPortsUnavailable = ports == nil
+        localPorts = ports
+    }
+
+    func terminatePort(_ entry: LocalPortEntry, core: AppCore) {
+        Task {
+            let process = entry.port.processName
+            let pid = entry.port.processID
+            guard await core.confirm(
+                title: String(localized: "Terminate “\(process)” (PID \(pid))?"),
+                message: String(localized: "This sends a termination signal to the process."),
+                symbol: "network", confirmTitle: String(localized: "Terminate")) else { return }
+            guard LocalPortsProbe.terminate(entry) else {
+                core.showMessage(String(localized: "Couldn’t terminate the process"), tone: .danger)
+                return
+            }
+            lastPorts = .distantPast
+            if isLive && hasVisiblePorts { refreshPortsIfStale() }
+        }
     }
 
     private func refreshSystem() async {

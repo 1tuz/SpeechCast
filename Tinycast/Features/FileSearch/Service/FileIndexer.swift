@@ -1,10 +1,13 @@
 import CoreServices
+import CoreGraphics
 import Foundation
+import OSLog
 
 /// The crawl runs in `FileIndexHelper`, so its memory leaves when that process exits.
 @MainActor
 @Observable
 final class FileIndexer {
+    private static let logger = Logger(subsystem: "com.tinycast", category: "FileContent")
     enum Status: Codable, Equatable, Sendable {
         case off
         case needsAccess
@@ -19,10 +22,16 @@ final class FileIndexer {
     @ObservationIgnored let index = FileIndex()
     @ObservationIgnored var onIndexChanged: (() -> Void)?
     @ObservationIgnored var onRecentChanged: (() -> Void)?
+    @ObservationIgnored var onContentChanged: (() -> Void)?
     @ObservationIgnored private var policy: FileSearchPolicy?
     @ObservationIgnored private var isEnabled = false
+    @ObservationIgnored private var hasAppliedEnabled = false
     @ObservationIgnored private var watcher: FileSystemWatcher?
     @ObservationIgnored private var buildTask: Task<Void, Never>?
+    @ObservationIgnored private var contentTask: Task<Void, Never>?
+    @ObservationIgnored private var cleanupTask: Task<Void, Never>?
+    @ObservationIgnored private var lifecycleGeneration = 0
+    @ObservationIgnored private var contentGeneration = 0
     @ObservationIgnored private var liveRefresh: Task<Void, Never>?
     @ObservationIgnored private var isRecentStale = false
     @ObservationIgnored private let directory = AppPaths.applicationSupport()
@@ -31,17 +40,33 @@ final class FileIndexer {
         label: "com.tinycast.file-index.events", qos: .utility)
 
     private var indexURL: URL { directory.appending(path: FileIndexSnapshot.fileName) }
+    var contentURL: URL { directory.appending(path: "content.sqlite") }
 
     func setEnabled(_ enabled: Bool) {
+        if !hasAppliedEnabled {
+            hasAppliedEnabled = true
+            if !enabled {
+                try? FileManager.default.removeItem(at: directory)
+                return
+            }
+        }
         guard enabled != isEnabled else { return }
+        lifecycleGeneration &+= 1
         isEnabled = enabled
         if enabled {
             activate()
         } else {
+            let build = buildTask
+            let content = contentTask
+            let generation = lifecycleGeneration
             resetIndex()
-            // An index of every filename is not something to leave behind once it is unused.
-            try? FileManager.default.removeItem(at: directory)
             status = .off
+            cleanupTask = Task { [weak self] in
+                await build?.value
+                await content?.value
+                guard let self, !self.isEnabled, self.lifecycleGeneration == generation else { return }
+                try? FileManager.default.removeItem(at: self.directory)
+            }
         }
     }
 
@@ -69,6 +94,20 @@ final class FileIndexer {
     func rebuild() {
         guard isEnabled, status != .needsAccess else { return }
         build(after: .zero)
+    }
+
+    func prepareForTermination() {
+        contentGeneration &+= 1
+        contentTask?.cancel()
+        buildTask?.cancel()
+        liveRefresh?.cancel()
+        watcher = nil
+    }
+
+    func waitForTermination() async {
+        await contentTask?.value
+        await buildTask?.value
+        await cleanupTask?.value
     }
 
     private func activate() {
@@ -99,6 +138,8 @@ final class FileIndexer {
     }
 
     private func resetIndex(policy: FileSearchPolicy? = nil) {
+        contentGeneration &+= 1
+        contentTask?.cancel()
         buildTask?.cancel()
         buildTask = nil
         liveRefresh?.cancel()
@@ -117,6 +158,54 @@ final class FileIndexer {
         watch(snapshot)
         status = .ready(items: index.itemCount, builtAt: snapshot.builtAt)
         onIndexChanged?()
+        startContentIndex(fingerprint: snapshot.fingerprint)
+    }
+
+    private func startContentIndex(fingerprint: UInt64) {
+        contentGeneration &+= 1
+        let generation = contentGeneration
+        let previous = contentTask
+        previous?.cancel()
+        let index = index
+        let output = contentURL
+        contentTask = Task { [weak self] in
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            while !Task.isCancelled {
+                do {
+                    try await FileContentIndexer.run(
+                        index: index, databaseURL: output, fingerprint: fingerprint,
+                        isIdle: {
+                            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null) >= 2
+                        },
+                        extract: { candidate in
+                            let url = URL(fileURLWithPath: candidate.path)
+                            switch candidate.kind {
+                            case .text: return FileContentText.read(url)
+                            case .document:
+                                return try await ClipboardTextWorker.extractDocument(
+                                    at: url, executable: ClipboardTextWorker.executable)
+                            case .pdf, .image:
+                                return try await ClipboardTextWorker.extract(
+                                    at: url, isPDF: candidate.kind == .pdf,
+                                    executable: ClipboardTextWorker.executable, avoidMaterialization: true)
+                            }
+                        }, onChange: { [weak self] in
+                            Task { @MainActor in
+                                guard let self, self.isEnabled, self.contentGeneration == generation else { return }
+                                self.onContentChanged?()
+                            }
+                        })
+                    return
+                } catch is CancellationError {
+                    return
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    Self.logger.error("Content indexing failed: \(String(describing: error), privacy: .private)")
+                    do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                }
+            }
+        }
     }
 
     /// Replayed from the snapshot's own event id, so whatever changed since the crawl began lands.

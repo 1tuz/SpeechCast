@@ -107,7 +107,7 @@ enum SettingsSearchCatalog {
 
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
+        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + fileShelf + windowManagement
         + navigation + notes + calendar + focus + widgets + emoji + voice + ai + quickActions + extensions
         + permissions + backup + about
 
@@ -394,6 +394,14 @@ enum SettingsSearchCatalog {
         .init(
             group: .fileSearchIgnorePatterns, "Ignore Patterns",
             keywords: ["exclude", "glob", "node_modules", "skip", "ignore folder"])
+    ]
+
+    private static let fileShelf: [SettingsSearchEntry] = [
+        .init(pane: .fileShelf, keywords: ["files", "drag", "drop"]),
+        .init(.fileShelfOptions, "Enable File Shelf"),
+        .init(.fileShelfOptions, "Save shelf contents"),
+        .init(.fileShelfOptions, "Hide empty shelf"),
+        .init(.fileShelfOptions, "Show thumbnails")
     ]
 
     private static let notes: [SettingsSearchEntry] = [

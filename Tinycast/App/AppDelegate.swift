@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         terminationRequestInFlight = true
         Task { @MainActor [weak self] in
             // A 300 ms-debounced draft still has to reach disk, but it can no longer veto the quit.
-            await AppCore.shared.flushNotesForTermination()
+            await AppCore.shared.prepareForTerminationAsync()
             self?.terminationRequestInFlight = false
             sender.reply(toApplicationShouldTerminate: true)
         }

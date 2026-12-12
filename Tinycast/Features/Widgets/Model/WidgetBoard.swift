@@ -35,6 +35,11 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case nowPlaying
     case weather
     case git
+    case localPorts
+    case projectCleaner
+    case translator
+    case ocrCapture
+    case browserTabs
     case endpoints
     case kubernetes
     case docker
@@ -58,6 +63,11 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .nowPlaying: String(localized: "Now Playing")
         case .weather: String(localized: "Weather")
         case .git: String(localized: "Git")
+        case .localPorts: String(localized: "Local Ports")
+        case .projectCleaner: String(localized: "Project Cleaner")
+        case .translator: String(localized: "Translator")
+        case .ocrCapture: String(localized: "OCR Capture")
+        case .browserTabs: String(localized: "Browser Tabs")
         case .endpoints: String(localized: "Endpoints")
         case .kubernetes: String(localized: "Kubernetes")
         case .docker: String(localized: "Docker")
@@ -81,6 +91,11 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .nowPlaying: "music.note"
         case .weather: "cloud.sun"
         case .git: "arrow.triangle.branch"
+        case .localPorts: "network"
+        case .projectCleaner: "folder.badge.gearshape"
+        case .translator: "translate"
+        case .ocrCapture: "text.viewfinder"
+        case .browserTabs: "safari"
         case .endpoints: "network"
         case .kubernetes: "shippingbox"
         case .docker: "shippingbox.fill"
@@ -133,6 +148,10 @@ struct WidgetSlotSettings: Codable, Equatable, Sendable {
     var sshHost: String?
     var sshUser: String?
     var sshPort: Int?
+    var sshFavorites: [String]?
+    var sshTerminalBundleID: String?
+    var translationSource: String?
+    var translationTarget: String?
     var ciProvider: WidgetCIProvider?
     var ciURL: String?
     var ciCredentialID: UUID?

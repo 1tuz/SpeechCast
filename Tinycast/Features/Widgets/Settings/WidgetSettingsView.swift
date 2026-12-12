@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -369,6 +370,15 @@ struct WidgetSSHSettings: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             TextField("Host or SSH alias", text: field(\.sshHost))
             TextField("User", text: field(\.sshUser))
+            Picker("Terminal", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.sshTerminalBundleID ?? "" },
+                set: { value in widgets.updateSettings(slotID) { $0.sshTerminalBundleID = value.isEmpty ? nil : value } }
+            )) {
+                Text("Default").tag("")
+                ForEach(handlers, id: \.id) { handler in
+                    Text(handler.name).tag(handler.id)
+                }
+            }
             Stepper(value: Binding(
                 get: { widgets.board.slot(slotID)?.settings.sshPort ?? 22 },
                 set: { value in widgets.updateSettings(slotID) { $0.sshPort = value } }), in: 1...65535) {
@@ -382,6 +392,14 @@ struct WidgetSSHSettings: View {
                 Button("Use SSH configuration") { widgets.updateSettings(slotID) { $0.sshPort = nil } }
             }
         }
+    }
+
+    private var handlers: [(id: String, name: String)] {
+        guard let url = URL(string: "ssh://localhost") else { return [] }
+        return NSWorkspace.shared.urlsForApplications(toOpen: url).compactMap { application in
+            guard let id = Bundle(url: application)?.bundleIdentifier else { return nil }
+            return (id, FileManager.default.displayName(atPath: application.path))
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func field(_ key: WritableKeyPath<WidgetSlotSettings, String?>) -> Binding<String> {

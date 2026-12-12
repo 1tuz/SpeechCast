@@ -35,12 +35,27 @@ struct FileIndexTests {
 
         layout(snapshot, root: root.path)
         search(index, root: root.path)
+        contentCandidates(index, root: root)
         try exactPaths(index, policy: policy, in: scratch)
         try live(index, root: root, policy: policy)
         try folders(in: scratch)
 
         print(failures == 0 ? "File index tests passed" : "\(failures) file index tests failed")
         exit(failures == 0 ? 0 : 1)
+    }
+
+    static func contentCandidates(_ index: FileIndex, root: URL) {
+        guard let stamp = index.contentScanStamp else { return expect(false, "content scan has a stamp") }
+        var offset = 0
+        var paths: [String] = []
+        while let batch = index.contentBatch(stamp: stamp, offset: offset, limit: 2) {
+            paths += batch.candidates.map(\.path)
+            offset = batch.nextOffset
+            if batch.isFinished { break }
+        }
+        expect(paths.contains(root.appending(path: "Documents/notes.txt").path), "content scan sees indexed text")
+        expect(paths.contains(root.appending(path: "Pictures/beach.png").path), "content scan sees indexed images")
+        expect(!paths.contains { $0.contains("node_modules") }, "content scan respects ignored folders")
     }
 
     static func build(_ policy: FileSearchPolicy, at url: URL) throws -> FileIndexSnapshot {
@@ -86,7 +101,9 @@ struct FileIndexTests {
         expect(names(index, "report", filter: .images).isEmpty, "the filter narrows")
         expect(names(index, "beach", filter: .images) == ["beach.png"], "an image is an image")
         expect(names(index, "app", filter: .folders) == ["app"], "Folders keeps folders only")
-        expect(paths(index, root + "/Documents/") == ["~/Documents"], "a pasted path lists that place")
+        expect(names(index, root + "/Documents/") == ["Archive", "Annual Report.pdf", "notes.txt", "Résumé.pdf"],
+               "a trailing slash lists indexed children")
+        expect(names(index, "~/Documents/not") == ["notes.txt"], "a partial path filters immediate children")
         expect(
             paths(index, "~/Documents/notes.txt") == ["~/Documents/notes.txt"],
             "a tilde path is home, listed once though the index finds it too")
@@ -130,7 +147,7 @@ struct FileIndexTests {
             return index.search(prepared, filter: .all).map(\.id)
         }
         expect(ids(index, "/") == ["/"], "the root is itself a result")
-        expect(ids(index, "~/") == [policy.homeDirectory.path], "home is itself a result")
+        expect(names(index, "~/").contains("Documents"), "home navigation lists indexed children")
         expect(
             ids(index, link.path + "/../Report.txt") == [report.path],
             "the filesystem follows the symlink before taking its parent")
@@ -157,17 +174,42 @@ struct FileIndexTests {
     static func live(_ index: FileIndex, root: URL, policy: FileSearchPolicy) throws {
         let documents = root.appending(path: "Documents")
         let revision = index.recentRevision
+        let contentStamp = index.contentScanStamp!
+        let captured = index.beginContentScan()!
         try write(documents.appending(path: "new-plan.md"))
         index.apply(folder: documents.path)
         expect(names(index, "new-plan") == ["new-plan.md"], "a new file appears")
+        expect(index.contentBatch(stamp: contentStamp, offset: 0) == nil,
+               "a live change invalidates an in-progress content scan")
+        expect(captured.batch(offset: 0, limit: 4_096) != nil, "a captured scan stays consistent across changes")
+        let contentChanges = index.contentChanges(after: captured.stamp)!
+        expect(contentChanges.changes.flatMap(\.added).contains { $0.path.hasSuffix("/new-plan.md") },
+               "content changes include a live addition")
+        let freshStamp = index.contentScanStamp!
+        let fresh = index.contentBatch(stamp: freshStamp, offset: 0, limit: 4_096)!
+        expect(fresh.candidates.contains { $0.path.hasSuffix("/new-plan.md") },
+               "content scan includes live additions")
+        expect(names(index, "~/Documents/new") == ["new-plan.md"], "navigation includes live additions")
         let added = index.recentRevision
         expect(added != revision, "a new home file moves Recent")
         index.apply(folder: documents.path)
         expect(index.itemCount == 16 && index.recentRevision == added, "applying twice changes nothing")
 
+        let notesPath = documents.appending(path: "notes.txt").path
+        let hit = FileContentHit(path: notesPath, fingerprint: FileContentText.fingerprint(notesPath)!)
+        expect(index.contentResults([hit], filter: .all).map(\.id) == [notesPath],
+               "a current content hit is admitted by the filename index")
+        expect(index.contentResults([hit], filter: .images).isEmpty, "content hits respect the type filter")
+        try Data("replacement".utf8).write(to: URL(fileURLWithPath: notesPath), options: .atomic)
+        expect(index.contentResults([hit], filter: .all).isEmpty,
+               "a replaced file cannot expose its previous indexed contents")
         try FileManager.default.removeItem(at: documents.appending(path: "notes.txt"))
         index.apply(folder: documents.path)
         expect(names(index, "notes").isEmpty, "a deleted file goes")
+        expect(index.contentChanges(after: contentChanges.stamp)!.changes.flatMap(\.removed).contains(notesPath),
+               "content changes include a live deletion")
+        expect(index.contentResults([hit], filter: .all).isEmpty, "a deleted content hit cannot appear")
+        expect(names(index, "~/Documents/not").isEmpty, "navigation omits live deletions")
 
         let developer = root.appending(path: "Developer")
         try FileManager.default.moveItem(

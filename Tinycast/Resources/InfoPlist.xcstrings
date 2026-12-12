@@ -7,55 +7,55 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast verwendet Automation nur für Systemaktionen, die du ausdrücklich ausführst."
+            "value" : "SpeechCast verwendet Automation für angeforderte Aktionen, einschließlich des Lesens und Wechselns von Browser-Tabs."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast uses automation to perform system actions you explicitly run."
+            "value" : "SpeechCast uses Automation for actions you request, including reading and switching browser tabs."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast usa la automatización para realizar las acciones del sistema que ejecutas expresamente."
+            "value" : "SpeechCast usa Automatización para las acciones que solicitas, como leer y cambiar pestañas del navegador."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast utilise l’automatisation pour exécuter des actions dans d’autres apps."
+            "value" : "SpeechCast utilise Automatisation pour les actions demandées, notamment lire et changer les onglets du navigateur."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCastは、あなたが明示的に実行するシステムアクションにオートメーションを使用します。"
+            "value" : "SpeechCastは、ブラウザのタブの読み取りや切り替えなど、依頼された操作にオートメーションを使用します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast는 사용자가 직접 실행하는 시스템 동작을 수행할 때 자동화를 사용합니다."
+            "value" : "SpeechCast는 브라우저 탭 읽기와 전환 등 요청한 작업에 자동화를 사용합니다."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O SpeechCast usa automação para realizar as ações do sistema que você executa explicitamente."
+            "value" : "O SpeechCast usa Automação para ações solicitadas, incluindo ler e alternar abas do navegador."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast использует автоматизацию для выполнения системных действий, которые вы запускаете явно."
+            "value" : "SpeechCast использует автоматизацию для запрошенных действий, включая чтение и переключение вкладок браузера."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "SpeechCast 使用自动化来执行你主动运行的系统操作。"
+            "value" : "SpeechCast 使用自动化执行你请求的操作，包括读取和切换浏览器标签页。"
           }
         }
       }

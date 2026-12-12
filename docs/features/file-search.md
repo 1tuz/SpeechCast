@@ -1,7 +1,7 @@
 # Search Files
 
-Search Files is a palette screen for opening any file or folder on the disk. It searches Tinycast's own
-filename index, built by crawling the search scopes and kept current from FSEvents. Spotlight is not
+Search Files is a palette screen for opening files and folders. It searches Tinycast's own filename
+and content indexes, built from the search scopes and kept current from FSEvents. Spotlight is not
 involved. It is reached from the built-in Search Files launcher command, or its own global shortcut, after the
 feature is enabled in Settings; with **Show in launcher** on, root search lists the top hits too. The
 design follows [fsearch](https://github.com/noahdunnagan/fsearch).
@@ -108,10 +108,12 @@ A `/` separates terms as a space does, since no name holds one, and a leading `~
 dropped, so `tinycast/Tinycast/App` or `~/.claude/skills` matches through folders like the same words
 with spaces.
 A query that reads as a local path (`/`, `/…`, `~`, `~/…` or a local `file://` URL) is also checked on disk.
-With Full Disk Access this works during the first crawl or with an empty scope list. When the type filter
-admits it, the entry lists first, even if it is hidden, ignored or outside every scope. The filesystem
-resolves parent components and supplies the canonical spelling used to deduplicate indexed hits. A path
-that names a symbolic link directly keeps that link as the target of row actions.
+Within an indexed folder, a trailing slash lists its immediate indexed children; a partial last component
+filters those children. Tab enters the selected folder and Shift-Tab goes to its parent. The listing uses
+the live overlay, so additions and deletions follow the same rules as ordinary search. Exact paths still
+work during the first crawl or with an empty scope list and can name entries outside the index. The
+filesystem resolves parent components and supplies the canonical spelling used to deduplicate indexed hits.
+A path that names a symbolic link directly keeps that link as the target of row actions.
 
 `prior` is set per folder at crawl time and inherited by its files: 2 under home and the cloud drives,
 1 elsewhere in plain sight (`/Applications`, `/Users/Shared`) and for hidden paths, 0 for system
@@ -370,3 +372,17 @@ keyed on the entry's `preferenceKey`. The entry behind it comes from
 `CommandCatalog.entry(for:)` rather than `AppIndex`, because the index drops the command entirely while
 the feature switch is off, exactly when the pane still has to draw the row. Hiding the command leaves
 the shortcut working, as it does for every other feature.
+
+## Content search
+
+When File Search is enabled, a low-priority worker indexes text from the same indexed paths while the
+Mac is idle. It reads plain-text and source files directly, and sends PDF, image, RTF, DOCX and ODT
+extraction to `ClipboardTextHelper`, which uses PDFKit and Vision for PDFs and images. The helper is
+asked not to materialize cloud files. The content database lives beside the filename index, is private
+to the current user, and is removed when File Search is disabled. A changed scope replaces its contents.
+
+Content matches join filename matches for ordinary text queries; direct path browsing remains a folder
+listing. Search matches word prefixes and folds diacritics. Extraction skips files larger than 32 MB;
+plain text is limited to its first 1 MB, and the shared PDF, image and document helper returns at most
+32 KB of text. PDF extraction visits at most 64 pages. The worker follows the filename index's ignore
+rules and live updates, and validates file identity before displaying a cached match.

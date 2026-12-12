@@ -42,6 +42,13 @@ struct WidgetLayoutTest {
             """#.utf8)
         let oldSlot = try JSONDecoder().decode(WidgetSlot.self, from: oldSlotData)
         precondition(oldSlot.source == "git" && oldSlot.sourceID == nil)
+        precondition(oldSlot.settings.translationSource == nil && oldSlot.settings.translationTarget == nil)
+        var translator = WidgetSlot.builtin(.translator)
+        translator.settings.translationSource = "en"
+        translator.settings.translationTarget = "ru"
+        let restoredTranslator = try JSONDecoder().decode(WidgetSlot.self, from: JSONEncoder().encode(translator))
+        precondition(restoredTranslator.settings.translationSource == "en")
+        precondition(restoredTranslator.settings.translationTarget == "ru")
         var copy = WidgetSlot(id: "independent", span: .compact, settings: oldSlot.settings, sourceID: oldSlot.source)
         copy.settings.gitPaths = ["/example"]
         let restoredCopy = try JSONDecoder().decode(WidgetSlot.self, from: JSONEncoder().encode(copy))

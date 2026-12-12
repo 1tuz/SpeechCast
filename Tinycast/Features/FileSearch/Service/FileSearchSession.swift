@@ -31,13 +31,24 @@ final class FileSearchSession {
     }
 
     /// No debounce: a search costs milliseconds, and the worker already runs only the newest.
-    init(index: FileIndex) {
+    init(index: FileIndex, contentURL: URL? = nil) {
         searchOperation = { query, filter in
             await Task.detached(priority: .userInitiated) {
                 guard let prepared = FileSearchQuery.prepare(query) else {
                     return index.recent(filter: filter)
                 }
-                return index.search(prepared, filter: filter)
+                let named = index.search(prepared, filter: filter)
+                guard prepared.location == nil, !prepared.terms.isEmpty, let contentURL,
+                    let snapshot = index.snapshot,
+                    let database = try? FileContentDatabase(
+                        url: contentURL, fingerprint: snapshot.fingerprint, writable: false),
+                    let hits = try? database.search(query), index.snapshot === snapshot
+                else { return named }
+                let known = Set(named.map(\.id))
+                let content = index.contentResults(hits, filter: filter).filter { !known.contains($0.id) }
+                guard !content.isEmpty, index.snapshot === snapshot else { return named }
+                let first = Array(named.prefix(100))
+                return Array((first + content + named.dropFirst(first.count)).prefix(FileSearchQuery.resultLimit))
             }.value
         }
     }
@@ -66,6 +77,11 @@ final class FileSearchSession {
     /// Only the kept rows move, so a list on screen never shifts under the pointer.
     func refreshRecent() {
         Task { [weak self] in await self?.run(.recent) }
+    }
+
+    func refreshContent() {
+        guard let request, !request.query.isEmpty else { return }
+        enqueue(request)
     }
 
     /// Idle already means no results and nothing that can publish, so it notifies no observer.

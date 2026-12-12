@@ -6,7 +6,7 @@ final class FileIndex: Sendable {
     /// Past this many changes since the snapshot, a rebuild is cheaper than carrying them.
     static let rebuildThreshold = 100_000
 
-    private struct Added: Sendable {
+    fileprivate struct Added: Sendable {
         let name: String
         let isDirectory: Bool
         let mtime: UInt32
@@ -16,7 +16,12 @@ final class FileIndex: Sendable {
         var isRecent: Bool { prior == 2 && !isDirectory }
     }
 
-    private struct State: Sendable {
+    fileprivate struct State: Sendable {
+        var contentEpoch = UUID()
+        var contentRevision = 0
+        var contentJournal: [FileContentChange] = []
+        var contentJournalWeight = 0
+        var contentJournalFloor = 0
         var snapshot: FileIndexSnapshot?
         var policy: FileSearchPolicy?
         var dead: [UInt64] = []
@@ -26,6 +31,25 @@ final class FileIndex: Sendable {
         var recentRevision = 0
 
         var changeCount: Int { deadCount + added.count }
+
+        mutating func recordContent(removed: [String], added: [FileContentCandidate]) {
+            let weight = removed.count + added.count
+            guard weight > 0 else { return }
+            contentRevision &+= 1
+            if weight > 8_192 {
+                contentJournal.removeAll()
+                contentJournalWeight = 0
+                contentJournalFloor = contentRevision
+                return
+            }
+            contentJournal.append(FileContentChange(revision: contentRevision, removed: removed, added: added))
+            contentJournalWeight += weight
+            while contentJournal.count > 256 || contentJournalWeight > 8_192 {
+                let discarded = contentJournal.removeFirst()
+                contentJournalWeight -= discarded.removed.count + discarded.added.count
+                contentJournalFloor = discarded.revision
+            }
+        }
 
         func isDead(_ index: Int) -> Bool { dead[index >> 6] & (1 << UInt64(index & 63)) != 0 }
 
@@ -76,6 +100,99 @@ final class FileIndex: Sendable {
 
     var snapshot: FileIndexSnapshot? { state.withLock { $0.snapshot } }
 
+    var contentScanStamp: FileContentScanStamp? {
+        state.withLock {
+            guard $0.snapshot != nil else { return nil }
+            return FileContentScanStamp(epoch: $0.contentEpoch, revision: $0.contentRevision)
+        }
+    }
+
+    struct ContentScan: Sendable {
+        fileprivate let captured: State
+
+        var stamp: FileContentScanStamp {
+            FileContentScanStamp(epoch: captured.contentEpoch, revision: captured.contentRevision)
+        }
+
+        func batch(offset: Int, limit: Int = 1_024) -> FileContentBatch? {
+            FileIndex.contentBatch(captured, offset: offset, limit: limit)
+        }
+    }
+
+    func beginContentScan() -> ContentScan? {
+        state.withLock { state in
+            guard state.snapshot != nil else { return nil }
+            return ContentScan(captured: state)
+        }
+    }
+
+    func contentChanges(after stamp: FileContentScanStamp) -> FileContentChanges? {
+        state.withLock { state in
+            guard state.snapshot != nil, state.contentEpoch == stamp.epoch,
+                stamp.revision >= state.contentJournalFloor, stamp.revision <= state.contentRevision
+            else { return nil }
+            return FileContentChanges(
+                stamp: FileContentScanStamp(epoch: state.contentEpoch, revision: state.contentRevision),
+                changes: state.contentJournal.filter { $0.revision > stamp.revision })
+        }
+    }
+
+    func contentBatch(stamp: FileContentScanStamp, offset: Int, limit: Int = 1_024) -> FileContentBatch? {
+        let current = state.withLock { $0 }
+        guard current.snapshot != nil,
+            stamp == FileContentScanStamp(epoch: current.contentEpoch, revision: current.contentRevision),
+            offset >= 0, limit > 0 else { return nil }
+        return Self.contentBatch(current, offset: offset, limit: limit)
+    }
+
+    private static func contentBatch(_ current: State, offset: Int, limit: Int) -> FileContentBatch? {
+        guard let snapshot = current.snapshot, offset >= 0, limit > 0 else { return nil }
+        let total = snapshot.entryCount + current.added.count
+        guard offset <= total else { return nil }
+        let end = min(total, offset + min(limit, 4_096))
+        var candidates: [FileContentCandidate] = []
+        if offset < snapshot.entryCount {
+            for entry in offset..<min(end, snapshot.entryCount)
+            where !snapshot.isDirectory(entry) && !current.isDead(entry) {
+                let name = snapshot.nameString(entry)
+                guard let kind = FileContentKind.classify(name) else { continue }
+                let path = snapshot.path(of: entry)
+                if current.added[path] == nil { candidates.append(FileContentCandidate(path: path, kind: kind)) }
+            }
+        }
+        if end > snapshot.entryCount {
+            let start = max(0, offset - snapshot.entryCount)
+            let count = end - max(offset, snapshot.entryCount)
+            for (path, entry) in current.added.dropFirst(start).prefix(count) where !entry.isDirectory {
+                if let kind = FileContentKind.classify(entry.name) {
+                    candidates.append(FileContentCandidate(path: path, kind: kind))
+                }
+            }
+        }
+        return FileContentBatch(candidates: candidates, nextOffset: end, isFinished: end == total)
+    }
+
+    func contentResults(_ hits: [FileContentHit], filter: FileSearchFilter) -> [FileSearchResult] {
+        let current = state.withLock { $0 }
+        guard let snapshot = current.snapshot, let policy = current.policy else { return [] }
+        var types = TypeFilter(filter: filter)
+        return hits.compactMap { hit in
+            let isIndexed: Bool
+            if let entry = current.added[hit.path] {
+                isIndexed = !entry.isDirectory
+            } else if let entry = snapshot.lookup(hit.path) {
+                isIndexed = !snapshot.isDirectory(entry) && !current.isDead(entry)
+            } else {
+                isIndexed = false
+            }
+            guard isIndexed, FileContentText.fingerprint(hit.path) == hit.fingerprint else { return nil }
+            let url = URL(fileURLWithPath: hit.path)
+            var name = url.lastPathComponent
+            guard name.withUTF8({ types.accepts(name: $0, isDirectory: false) }) else { return nil }
+            return FileSearchResult(url: url, isDirectory: false, homeDirectory: policy.homeDirectory)
+        }
+    }
+
     var itemCount: Int {
         state.withLock { state in
             guard let snapshot = state.snapshot else { return 0 }
@@ -97,6 +214,13 @@ final class FileIndex: Sendable {
         let state = state.withLock { $0 }
         guard let policy = state.policy else { return [] }
         let place = query.location.flatMap { Self.place($0, filter: filter, home: policy.homeDirectory) }
+        let isBrowsing = query.location.map { $0.hasSuffix("/") || $0 == "~" || place == nil } ?? false
+        if let location = query.location, isBrowsing,
+            let snapshot = state.snapshot,
+            let browsed = Self.browse(location, filter: filter, state: state, snapshot: snapshot, policy: policy)
+        {
+            return browsed
+        }
         guard let snapshot = state.snapshot, !query.terms.isEmpty else {
             return place.map { [$0] } ?? []
         }
@@ -106,6 +230,66 @@ final class FileIndex: Sendable {
         if found.count == FileSearchQuery.resultLimit { found.removeLast() }
         found.insert(place, at: 0)
         return found
+    }
+
+    private static func browse(
+        _ location: String, filter: FileSearchFilter, state: State,
+        snapshot: FileIndexSnapshot, policy: FileSearchPolicy
+    ) -> [FileSearchResult]? {
+        guard !location.utf8.contains(0), location.hasPrefix("/") || location == "~" || location.hasPrefix("~/")
+        else { return nil }
+        let expanded = location.hasPrefix("~") ? policy.homeDirectory.path + location.dropFirst() : location
+        let browsingFolder = location.hasSuffix("/") || location == "~"
+        let path = String(expanded)
+        let folderInput = browsingFolder ? path : (path as NSString).deletingLastPathComponent
+        guard let resolved = realpath(folderInput, nil) else { return nil }
+        defer { free(resolved) }
+        let folder = String(cString: resolved)
+        let prefix = browsingFolder ? "" : FileSearchQuery.fold((path as NSString).lastPathComponent)
+        let overlay = state.added[folder]
+        let base = overlay == nil ? snapshot.lookup(folder) : nil
+        guard overlay?.isDirectory == true || base.map({ snapshot.isDirectory($0) && !state.isDead($0) }) == true
+        else { return nil }
+        var matches: [FileSearchResult] = []
+        var types = TypeFilter(filter: filter)
+        func precedes(_ lhs: FileSearchResult, _ rhs: FileSearchResult) -> Bool {
+            if lhs.isDirectory != rhs.isDirectory { return lhs.isDirectory }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+        func append(_ name: String, isDirectory: Bool) {
+            guard FileSearchQuery.fold(name).hasPrefix(prefix) else { return }
+            var name = name
+            guard name.withUTF8({ types.accepts(name: $0, isDirectory: isDirectory) }) else { return }
+            let path = FileIndexCrawler.path(folder, name)
+            let result = FileSearchResult(
+                url: URL(fileURLWithPath: path, isDirectory: isDirectory),
+                isDirectory: isDirectory, homeDirectory: policy.homeDirectory)
+            if matches.count == FileSearchQuery.resultLimit, let last = matches.last, !precedes(result, last) {
+                return
+            }
+            var lower = 0
+            var upper = matches.count
+            while lower < upper {
+                let middle = (lower + upper) / 2
+                if precedes(result, matches[middle]) { upper = middle } else { lower = middle + 1 }
+            }
+            matches.insert(result, at: lower)
+            if matches.count > FileSearchQuery.resultLimit { matches.removeLast() }
+        }
+        if let base {
+            for index in snapshot.children(of: base) where !state.isDead(index) {
+                let name = snapshot.nameString(index)
+                if state.added[FileIndexCrawler.path(folder, name)] == nil {
+                    append(name, isDirectory: snapshot.isDirectory(index))
+                }
+            }
+        }
+        for name in state.addedChildren[folder] ?? [] {
+            if let entry = state.added[FileIndexCrawler.path(folder, name)] {
+                append(name, isDirectory: entry.isDirectory)
+            }
+        }
+        return matches
     }
 
     private static func indexed(
@@ -358,14 +542,71 @@ final class FileIndex: Sendable {
     /// Idempotent, so a replayed or duplicate event is harmless; true asks for a rebuild.
     @discardableResult
     func apply(folder path: String, recursive: Bool = false) -> Bool {
-        guard let (snapshot, changes) = diff(folder: path, recursive: recursive) else { return false }
-        return state.withLock { state in
+        guard let (snapshot, changes) = diff(folder: path, recursive: recursive) else {
+            noteContentEvent(folder: path, recursive: recursive)
+            return false
+        }
+        let needsRebuild = state.withLock { state in
             // A rebuild landed meanwhile; it replays this event from its own start.
             guard state.snapshot === snapshot else { return false }
             for index in changes.kills { state.kill(index, in: snapshot) }
             for removal in changes.removals { state.remove(removal.path, isDirectory: removal.isDirectory) }
             for (childPath, child) in changes.additions { state.add(childPath, child) }
+            let removed = changes.kills.compactMap { index -> String? in
+                let path = snapshot.path(of: index)
+                return snapshot.isDirectory(index) || FileContentKind.classify(snapshot.nameString(index)) != nil
+                    ? path : nil
+            } + changes.removals.compactMap { removal -> String? in
+                removal.isDirectory || FileContentKind.classify((removal.path as NSString).lastPathComponent) != nil
+                    ? removal.path : nil
+            }
+            let added = changes.additions.compactMap { path, child -> FileContentCandidate? in
+                guard !child.isDirectory, let kind = FileContentKind.classify(child.name) else { return nil }
+                return FileContentCandidate(path: path, kind: kind)
+            }
+            state.recordContent(removed: removed, added: added)
             return state.changeCount > Self.rebuildThreshold
+        }
+        noteContentEvent(folder: path, recursive: recursive)
+        return needsRebuild
+    }
+
+    private func noteContentEvent(folder: String, recursive: Bool) {
+        state.withLock { state in
+            guard let snapshot = state.snapshot else { return }
+            let overlay = state.added[folder]
+            let base = overlay == nil ? snapshot.lookup(folder) : nil
+            guard overlay?.isDirectory == true || base.map({ snapshot.isDirectory($0) && !state.isDead($0) }) == true
+            else { return }
+            var candidates: [FileContentCandidate] = []
+            if let base {
+                let range = recursive ? snapshot.subtree(of: base) : snapshot.children(of: base)
+                for entry in range where !snapshot.isDirectory(entry) && !state.isDead(entry) {
+                    guard let kind = FileContentKind.classify(snapshot.nameString(entry)) else { continue }
+                    let path = snapshot.path(of: entry)
+                    if state.added[path] == nil { candidates.append(FileContentCandidate(path: path, kind: kind)) }
+                    if candidates.count > 8_192 { break }
+                }
+            }
+            if candidates.count <= 8_192 {
+                if recursive {
+                    let prefix = folder == "/" ? "/" : folder + "/"
+                    for (path, entry) in state.added where !entry.isDirectory && path.hasPrefix(prefix) {
+                        guard let kind = FileContentKind.classify(entry.name) else { continue }
+                        candidates.append(FileContentCandidate(path: path, kind: kind))
+                        if candidates.count > 8_192 { break }
+                    }
+                } else {
+                    for name in state.addedChildren[folder] ?? [] {
+                        let path = FileIndexCrawler.path(folder, name)
+                        guard let entry = state.added[path], !entry.isDirectory,
+                            let kind = FileContentKind.classify(name) else { continue }
+                        candidates.append(FileContentCandidate(path: path, kind: kind))
+                        if candidates.count > 8_192 { break }
+                    }
+                }
+            }
+            state.recordContent(removed: [], added: candidates)
         }
     }
 
