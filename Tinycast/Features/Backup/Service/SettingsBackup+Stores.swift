@@ -34,6 +34,10 @@ extension SettingsBackup {
             paletteDraggable: s.paletteDraggable,
             animationsEnabled: s.animationsEnabled,
             iconStyle: s.iconStyle.rawValue,
+            fileShelfEnabled: s.fileShelfEnabled,
+            fileShelfSavesContents: s.fileShelfSavesContents,
+            fileShelfHidesWhenEmpty: s.fileShelfHidesWhenEmpty,
+            fileShelfShowsThumbnails: s.fileShelfShowsThumbnails,
             fileSearchEnabled: s.fileSearchEnabled,
             fileSearchScopes: s.fileSearchScopes,
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
@@ -301,6 +305,22 @@ extension SettingsBackup {
             count += 1
         }
         // Writing through AppSettings is enough; AppCore's sinks re-project the rest.
+        if let flag = s.fileShelfEnabled {
+            settings.fileShelfEnabled = flag
+            count += 1
+        }
+        if let flag = s.fileShelfSavesContents {
+            settings.fileShelfSavesContents = flag
+            count += 1
+        }
+        if let flag = s.fileShelfHidesWhenEmpty {
+            settings.fileShelfHidesWhenEmpty = flag
+            count += 1
+        }
+        if let flag = s.fileShelfShowsThumbnails {
+            settings.fileShelfShowsThumbnails = flag
+            count += 1
+        }
         if let flag = s.fileSearchEnabled {
             settings.fileSearchEnabled = flag
             count += 1

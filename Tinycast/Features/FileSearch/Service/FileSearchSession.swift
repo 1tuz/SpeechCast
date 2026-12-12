@@ -20,7 +20,7 @@ final class FileSearchSession {
     @ObservationIgnored private var workerTask: Task<Void, Never>?
     @ObservationIgnored private let searchOperation: SearchOperation
     /// Kept across closes, so the blank screen opens on its rows instead of on nothing.
-    @ObservationIgnored private var recent: [FileSearchResult]?
+    @ObservationIgnored private(set) var recent: [FileSearchResult]?
     @ObservationIgnored private var recentStamp = 0
 
     private struct Request: Equatable {

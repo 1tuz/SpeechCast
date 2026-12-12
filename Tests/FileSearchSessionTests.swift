@@ -173,7 +173,7 @@ struct FileSearchSessionTests {
         let probe = FileSearchProbe()
         let session = makeSession(probe: probe)
         session.refresh()
-        try? await Task.sleep(for: .milliseconds(150))
+        await waitUntil { session.recent != nil }
         session.search("")
         expect(
             session.state == .ready && !session.results.isEmpty,

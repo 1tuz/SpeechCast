@@ -9,3 +9,5 @@ The shelf is off by default. Settings can hide an empty shelf until a file is dr
 turn thumbnails off, and choose whether its contents survive a restart. Saved entries contain file URLs
 and bookmarks in `Application Support/<bundle id>/file-shelf.json`; file contents are never copied.
 Turning off content saving removes that file while retaining the current session's entries.
+
+Settings backups include the shelf preferences, but never include the local file references.

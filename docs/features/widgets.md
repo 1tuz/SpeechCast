@@ -10,6 +10,11 @@ continue to use the original card id.
 For cards with row actions, right-click a row for its actions or the card title for widget actions.
 The strip's upper gap offers the catalog and the option to hide widgets.
 
+Now Playing uses the system media service when it supplies metadata. On macOS versions that restrict
+that service, the card can also read Vibe's visible track information when Accessibility is already
+allowed, and uses Core Audio for its output state. The card does not request Accessibility itself; if
+metadata cannot be read, it reports that rather than claiming that playback has stopped.
+
 Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
 Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its
 process. Termination sends SIGTERM only after confirmation and verifies that the PID still refers to

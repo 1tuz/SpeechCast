@@ -448,10 +448,9 @@ struct RootPaletteView: View {
         refreshActionsMenu()
     }
 
-    /// Split from `body` for the same reason `keyHandlers` is: one chain cannot carry them all.
     @ViewBuilder
-    private func stateObservers(_ content: some View) -> some View {
-        emojiObservers(lifecycleObservers(content))
+    private func widgetObservers(_ content: some View) -> some View {
+        content
             // Every show bumps focusToken so the search field refocuses.
             .onChange(of: vm.focusToken) {
                 resetCompactSelection()
@@ -469,6 +468,12 @@ struct RootPaletteView: View {
             }
             .onChange(of: shelf.isVisible) { core.paletteCoordinator.syncPaletteSize() }
             .onChange(of: shelf.isCollapsed) { core.paletteCoordinator.syncPaletteSize() }
+    }
+
+    /// Split from `body` for the same reason `keyHandlers` is: one chain cannot carry them all.
+    @ViewBuilder
+    private func stateObservers(_ content: some View) -> some View {
+        widgetObservers(emojiObservers(lifecycleObservers(content)))
             .onChange(of: vm.isComposing) {
                 if vm.isComposing { resetCompactSelection() }
             }

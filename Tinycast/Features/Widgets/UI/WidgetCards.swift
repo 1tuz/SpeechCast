@@ -590,6 +590,10 @@ private struct NowPlayingWidget: View {
                         if let artist = playing?.artist, !artist.isEmpty {
                             Text(artist).font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                         }
+                    } else if playing?.accessibilityRequired == true {
+                        WidgetState(message: String(localized: "Allow Accessibility to read Vibe playback"))
+                    } else if playing?.metadataUnavailable == true {
+                        WidgetState(message: String(localized: "Now playing unavailable on this Mac"))
                     } else {
                         WidgetState(message: String(localized: "Nothing playing"))
                     }

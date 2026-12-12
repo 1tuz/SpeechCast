@@ -836,6 +836,7 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run VibeNowPlayingTests Tinycast/Platform/VibeNowPlayingText.swift
 run LocalPortsTests    Tinycast/Features/Widgets/Model/LocalPorts.swift
 run SSHConfigTests     Tinycast/Features/Widgets/Model/SSHConfigParser.swift Tinycast/Features/Widgets/Service/SSHConfigReader.swift
 run ProjectCleanerTests Tinycast/Features/Widgets/Model/ProjectCleaner.swift Tinycast/Features/Widgets/Service/ProjectCleanerScanner.swift
@@ -847,11 +848,11 @@ run KubernetesRunnerTests Tinycast/Features/Widgets/Service/KubernetesCommandRun
 run WidgetCIProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
                        Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                        Tinycast/Features/Widgets/Model/WidgetBoard.swift \
-                       Tinycast/Platform/MediaRemoteNowPlaying.swift
+                       Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
 run WidgetGitProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
                         Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                         Tinycast/Features/Widgets/Model/WidgetBoard.swift \
-                        Tinycast/Platform/MediaRemoteNowPlaying.swift
+                        Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
 
 run VoiceCommandTests  Tinycast/Features/Launcher/Model/SearchRelevance.swift \
                        Tinycast/Features/Launcher/Model/ScriptRomanization.swift \
