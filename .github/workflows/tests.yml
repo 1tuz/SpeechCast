@@ -29,15 +29,19 @@ jobs:
           [ -n "$XCODE_PATH" ] || { ls /Applications | grep -i xcode; exit 1; }
           echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
 
-      # The project requires a warning-free Debug build; signed Release builds are checked by
-      # the release pipeline. Xcode 26's optimizer crashes on the hosted runner.
+      # The harnesses compile most sources, but only the app target links everything together.
+      # Release defaults to whole-module optimization, whose optimizer crashes swift-frontend on
+      # macos-26 runners (reproducible across commits; green locally on newer Xcode). Per-file
+      # compilation keeps -O and the full link while staying inside the runner's budget.
       - name: Build the app (unsigned)
         run: |
-          if ! xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Debug \
+          if ! xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
-            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            SWIFT_COMPILATION_MODE=singlefile build \
             > "$RUNNER_TEMP/build.log" 2>&1; then
             grep -nE "error:|fatal|LLVM|signal" "$RUNNER_TEMP/build.log" | head -150
+            python3 -c 'import sys; s=open(sys.argv[1], errors="replace").readlines(); hits=[i for i, line in enumerate(s) if "Stack dump without" in line]; [print("".join(line[:1000] for line in s[max(0, i-30):i+25])) for i in hits]' "$RUNNER_TEMP/build.log"
             tail -80 "$RUNNER_TEMP/build.log"
             exit 1
           fi
