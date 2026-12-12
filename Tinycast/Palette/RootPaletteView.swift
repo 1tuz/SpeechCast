@@ -360,7 +360,7 @@ struct RootPaletteView: View {
                     VStack(spacing: 0) {
                         header
                         if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed) }
-                        if acceptsShelfFiles && shelf.isVisible { FileShelfView() }
+                        if acceptsShelfFiles && shelf.isVisible { FileShelfView(isCompact: isCollapsed) }
                     }
                     .onDrop(of: [.fileURL], isTargeted: Binding(
                         get: { shelf.isDropTargeted }, set: { shelf.isDropTargeted = $0 && acceptsShelfFiles }

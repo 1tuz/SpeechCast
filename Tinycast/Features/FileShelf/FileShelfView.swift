@@ -12,6 +12,7 @@ enum FileShelfGeometry {
 struct FileShelfView: View {
     @Environment(FileShelfCoordinator.self) private var shelf
     @Environment(\.metrics) private var metrics
+    var isCompact: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing.xs) {
@@ -47,7 +48,17 @@ struct FileShelfView: View {
         .padding(.vertical, metrics.spacing.xs)
         .frame(height: FileShelfGeometry.height(metrics, collapsed: shelf.isCollapsed), alignment: .top)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.Colors.cardFill, in: RoundedRectangle(cornerRadius: metrics.radius.card))
+        .background {
+            let shape = RoundedRectangle(cornerRadius: metrics.radius.card, style: .continuous)
+            if isCompact {
+                Color.clear
+                    .glassEffect(.clear, in: shape)
+                    .overlay { shape.fill(Theme.Colors.panelScrim) }
+                    .clipShape(shape)
+            } else {
+                shape.fill(Theme.Colors.cardFill)
+            }
+        }
     }
 
 }
