@@ -78,14 +78,19 @@ struct WidgetCarousel: View {
                 }
             }
         .padding(.top, WidgetStripGeometry.topGap(metrics))
-        .contextMenu {
-            Button(String(localized: "Widget Catalog")) { showCatalog = true }
-            Button(
-                widgets.board.enabled
-                    ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
-            ) {
-                widgets.setEnabled(!widgets.board.enabled)
-            }
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: WidgetStripGeometry.topGap(metrics))
+                .contentShape(Rectangle())
+                .contextMenu {
+                    Button(String(localized: "Widget Catalog")) { showCatalog = true }
+                    Button(
+                        widgets.board.enabled
+                            ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
+                    ) {
+                        widgets.setEnabled(!widgets.board.enabled)
+                    }
+                }
         }
         .popover(isPresented: $showCatalog, arrowEdge: .bottom) {
             WidgetCatalogView()

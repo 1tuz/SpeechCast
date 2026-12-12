@@ -57,15 +57,22 @@ struct WidgetFace: View {
             if visible { widgets.cardDidAppear(slot.id) } else { widgets.cardDidDisappear(slot.id) }
         }
         .onDisappear { if !isPreview { widgets.cardDidDisappear(slot.id) } }
-        .contextMenu {
+        .modifier(WidgetMenuModifier(headerOnly: hasRowContextMenu) {
             if !isPreview && (WidgetID.builtin(slot.source) != nil || widgets.cache.documents[slot.source] != nil) {
                 Button(isExpanded ? "Collapse" : "Show widget details") { onToggleExpansion?() }
             }
             Button("Widget Catalog") { showCatalog = true }
             Button("Remove") { widgets.remove(slot.id) }
-        }
+        })
         .popover(isPresented: $showCatalog) {
             WidgetCatalogView().frame(width: 420, height: 480)
+        }
+    }
+
+    private var hasRowContextMenu: Bool {
+        switch WidgetID.builtin(slot.source) {
+        case .localPorts, .ssh, .notes, .translator: true
+        default: false
         }
     }
 
@@ -102,6 +109,27 @@ struct WidgetFace: View {
         let name = WidgetID.extensionWidget(slot.source)?.widget ?? slot.id
         return WidgetCardChrome(title: name, symbol: "puzzlepiece.extension") {
             WidgetState(message: String(localized: "Unknown widget"), symbol: "puzzlepiece.extension")
+        }
+    }
+}
+
+private struct WidgetMenuModifier<MenuItems: View>: ViewModifier {
+    @Environment(\.metrics) private var metrics
+    var headerOnly: Bool
+    @ViewBuilder var menuItems: () -> MenuItems
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if headerOnly {
+            content.overlay(alignment: .topLeading) {
+                Color.clear
+                    .frame(height: metrics.scaled(28))
+                    .padding(.trailing, metrics.scaled(30))
+                    .contentShape(Rectangle())
+                    .contextMenu(menuItems: menuItems)
+            }
+        } else {
+            content.contextMenu(menuItems: menuItems)
         }
     }
 }

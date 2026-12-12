@@ -7,6 +7,8 @@ Git, weather and media probes run only for visible cards.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
 settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
 continue to use the original card id.
+For cards with row actions, right-click a row for its actions or the card title for widget actions.
+The strip's upper gap offers the catalog and the option to hide widgets.
 
 Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
 Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its
