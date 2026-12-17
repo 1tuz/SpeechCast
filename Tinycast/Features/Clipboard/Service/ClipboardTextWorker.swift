@@ -21,13 +21,26 @@ nonisolated enum ClipboardTextWorker {
     }
 
     static func extract(
-        at url: URL, isPDF: Bool, executable: URL, timeout: Duration = .seconds(60)
+        at url: URL, isPDF: Bool, executable: URL, timeout: Duration = .seconds(60),
+        avoidMaterialization: Bool = false
+    ) async throws -> String {
+        try await extract(at: url, mode: isPDF ? "pdf" : "image", executable: executable,
+                          timeout: timeout, avoidMaterialization: avoidMaterialization)
+    }
+
+    static func extractDocument(at url: URL, executable: URL, timeout: Duration = .seconds(60)) async throws -> String {
+        try await extract(at: url, mode: "document", executable: executable,
+                          timeout: timeout, avoidMaterialization: true)
+    }
+
+    private static func extract(
+        at url: URL, mode: String, executable: URL, timeout: Duration, avoidMaterialization: Bool
     ) async throws -> String {
         try Task.checkCancellation()
         let process = Process()
         let output = Pipe()
         process.executableURL = executable
-        process.arguments = [isPDF ? "pdf" : "image", url.path]
+        process.arguments = [mode, url.path] + (avoidMaterialization ? ["--no-materialize"] : [])
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice

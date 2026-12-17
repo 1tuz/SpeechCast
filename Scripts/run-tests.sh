@@ -117,10 +117,15 @@ run slow -O FuzzTests      $L/SearchRelevance.swift $L/ScriptRomanization.swift 
                            $L/LauncherMatch.swift $L/EntryNaming.swift $L/LauncherOrder.swift \
                            $L/LauncherRankingStore.swift $L/LauncherSuggestions.swift
 FS=Tinycast/Features/FileSearch
-FILE_INDEX="$FS/Service/FileIndex.swift $FS/Service/FileIndexSnapshot.swift $FS/Service/FileIndexCrawler.swift"
+FILE_INDEX="$FS/Service/FileIndex.swift $FS/Service/FileIndexSnapshot.swift $FS/Service/FileIndexCrawler.swift $FS/Service/FileContentText.swift"
 run FileSearchTests        $FS/Model/*.swift Tinycast/Platform/QuickLookPolicy.swift
+run FileShelfTests         Tinycast/Features/FileShelf/Service/FileShelfStore.swift
 run FileIndexTests         $FS/Model/*.swift $FILE_INDEX
-run FileSearchSessionTests $FS/Model/*.swift $FS/Service/FileSearchSession.swift $FILE_INDEX
+run FileContentDatabaseTests $FS/Model/FileContentCandidate.swift $FS/Service/FileContentDatabase.swift
+run FileContentDatabaseRaceTests $FS/Model/FileContentCandidate.swift $FS/Service/FileContentDatabase.swift
+run FileContentTextTests $FS/Model/FileContentCandidate.swift $FS/Service/FileContentText.swift
+run FileContentIndexerTests $FS/Model/*.swift $FILE_INDEX $FS/Service/FileContentDatabase.swift $FS/Service/FileContentIndexer.swift $FS/Service/FileSearchSession.swift
+run FileSearchSessionTests $FS/Model/*.swift $FS/Service/FileSearchSession.swift $FILE_INDEX $FS/Service/FileContentDatabase.swift
 run MenuSearchTests        $L/SearchRelevance.swift \
                            Tinycast/Features/MenuSearch/Model/*.swift \
                            Tinycast/Features/MenuSearch/Service/*.swift
@@ -831,6 +836,9 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
+run LocalPortsTests    Tinycast/Features/Widgets/Model/LocalPorts.swift
+run SSHConfigTests     Tinycast/Features/Widgets/Model/SSHConfigParser.swift Tinycast/Features/Widgets/Service/SSHConfigReader.swift
+run ProjectCleanerTests Tinycast/Features/Widgets/Model/ProjectCleaner.swift Tinycast/Features/Widgets/Service/ProjectCleanerScanner.swift
 run WidgetScriptRunnerTests Tinycast/Features/Widgets/Model/WidgetBoard.swift \
                             Tinycast/Features/Widgets/Service/WidgetScriptRunner.swift
 run WidgetBoardLockTests Tinycast/Features/Widgets/Model/WidgetBoard.swift

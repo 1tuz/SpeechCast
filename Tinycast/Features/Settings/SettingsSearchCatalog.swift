@@ -107,7 +107,7 @@ enum SettingsSearchCatalog {
 
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
-        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
+        + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + fileShelf + windowManagement
         + navigation + notes + calendar + focus + widgets + emoji + voice + ai + quickActions + extensions
         + permissions + backup + about
 
@@ -396,6 +396,14 @@ enum SettingsSearchCatalog {
             keywords: ["exclude", "glob", "node_modules", "skip", "ignore folder"])
     ]
 
+    private static let fileShelf: [SettingsSearchEntry] = [
+        .init(pane: .fileShelf, keywords: ["files", "drag", "drop"]),
+        .init(.fileShelfOptions, "Enable File Shelf"),
+        .init(.fileShelfOptions, "Save shelf contents"),
+        .init(.fileShelfOptions, "Hide empty shelf"),
+        .init(.fileShelfOptions, "Show thumbnails")
+    ]
+
     private static let notes: [SettingsSearchEntry] = [
         .init(pane: .notes, keywords: ["markdown", "scratchpad", "floating"]),
         .init(
@@ -607,8 +615,8 @@ enum SettingsSearchCatalog {
             group: .widgetsBoard, "Widget cards",
             keywords: ["order", "reorder", "weather", "focus", "git", "size", "remove", "add"]),
         .init(
-            group: .widgetsCustom, "Custom JSON widgets",
-            keywords: ["json", "script", "status", "list", "configure", "file"])
+            group: .widgetsCustom, "Custom widgets",
+            keywords: ["json", "script", "status", "list", "configure", "file", "javascript"])
     ]
 
     private static let calendar: [SettingsSearchEntry] = [

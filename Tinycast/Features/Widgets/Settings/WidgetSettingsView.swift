@@ -1,12 +1,15 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct WidgetSettingsView: View {
-    @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @State private var selected: String?
     @State private var showEditor = false
     @State private var dragging: String?
+    @State private var removalCandidate: String?
+    @State private var deletionCandidate: WidgetCustomFile?
+    @State private var fileError: String?
 
     var body: some View {
         Form {
@@ -39,39 +42,8 @@ struct WidgetSettingsView: View {
 
             Section {
                 ForEach(widgets.board.slots) { slot in
-                    HStack {
-                        Image(systemName: WidgetID.builtin(slot.source)?.symbol ?? "square.grid.2x2")
-                            .frame(width: 20)
-                        Text(label(slot.id)).lineLimit(1)
-                        Spacer()
-                        Picker("Size", selection: span(slot)) {
-                            ForEach(WidgetSpan.allCases, id: \.self) { size in
-                                Text(size == .compact ? "1×" : "2×").tag(size)
-                            }
-                        }
-                        .labelsHidden()
-                        .frame(width: 110)
-                        Button { widgets.duplicate(slot.id) } label: {
-                            Image(systemName: "plus.square.on.square")
-                        }
-                        .buttonStyle(.plain)
-                        .help("Duplicate")
-                        Button { widgets.remove(slot.id) } label: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .buttonStyle(.plain)
-                        .help("Remove")
-                    }
-                    .contentShape(Rectangle())
-                    .onTapGesture { selected = slot.id }
-                    .onDrag {
-                        dragging = slot.id
-                        return NSItemProvider(object: slot.id as NSString)
-                    }
-                    .onDrop(of: [.text], delegate: WidgetReorderDelegate(
-                        target: slot.id, dragging: $dragging, widgets: widgets))
+                    cardRow(slot)
                 }
-                slotSettings
                 addMenu
             } header: {
                 SettingsSectionHeader(.widgetsBoard)
@@ -79,16 +51,31 @@ struct WidgetSettingsView: View {
                 Text("Drag rows to reorder. Typing in search hides the strip until you clear the field.")
             }
 
+            if let id = selected ?? widgets.board.slots.first?.id {
+                Section {
+                    WidgetSlotEditor(slotID: id)
+                } header: {
+                    Text(widgets.title(forSlot: id))
+                }
+            }
+
             Section {
-                Button("Save JSON widget") { showEditor = true }
-                ForEach(widgets.customWidgetFileNames(), id: \.self) { name in
+                Button("New Widget…") { showEditor = true }
+                ForEach(widgets.customWidgetFiles()) { file in
                     HStack {
-                        Text(name)
+                        Text(file.name)
+                        Text(file.script ? "JavaScript" : "JSON")
+                            .foregroundStyle(.secondary)
                         Spacer()
-                        Button("Add") { widgets.add("json:\(name)") }
-                            .disabled(widgets.board.slots.contains { $0.id == "json:\(name)" })
-                        Button("Delete", role: .destructive) { widgets.deleteCustomWidget(name: name, script: false) }
+                        Button("Add") { widgets.add(file.slotID) }
+                            .disabled(widgets.board.slots.contains { $0.id == file.slotID })
+                        Button("Delete", role: .destructive) { deletionCandidate = file }
                     }
+                }
+                if let fileError {
+                    Text(fileError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
                 }
             } header: {
                 SettingsSectionHeader(.widgetsCustom)
@@ -98,8 +85,37 @@ struct WidgetSettingsView: View {
         }
         .formStyle(.grouped)
         .settingsScrollTarget(.widgets)
+        .confirmationDialog(
+            removalCandidate.map { String(localized: "Remove “\(widgets.title(forSlot: $0))”?") } ?? "",
+            isPresented: Binding(get: { removalCandidate != nil }, set: { if !$0 { removalCandidate = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) {
+                if let id = removalCandidate { widgets.remove(id) }
+                if selected == removalCandidate { selected = nil }
+                removalCandidate = nil
+            }
+            Button("Cancel", role: .cancel) { removalCandidate = nil }
+        } message: {
+            Text("Its settings will be lost.")
+        }
+        .confirmationDialog(
+            deletionCandidate.map { String(localized: "Delete “\($0.name)”?") } ?? "",
+            isPresented: Binding(get: { deletionCandidate != nil }, set: { if !$0 { deletionCandidate = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                if let file = deletionCandidate {
+                    fileError = widgets.deleteCustomWidget(name: file.name, script: file.script)
+                }
+                deletionCandidate = nil
+            }
+            Button("Cancel", role: .cancel) { deletionCandidate = nil }
+        } message: {
+            Text("The widget file moves to the Trash.")
+        }
         .onAppear { widgets.reload() }
-        .sheet(isPresented: $showEditor) { WidgetJSONEditor() }
+        .sheet(isPresented: $showEditor) { WidgetFileEditor() }
     }
 
     private var enabled: Binding<Bool> {
@@ -114,137 +130,94 @@ struct WidgetSettingsView: View {
         Binding(get: { slot.span }, set: { widgets.setSpan(slot.id, span: $0) })
     }
 
-    @ViewBuilder
-    private var slotSettings: some View {
-        if let id = selected ?? widgets.board.slots.first?.id {
-            let source = widgets.board.slot(id)?.source ?? id
-            TextField("Profile name", text: settingsText(id, get: { $0.profileName ?? "" }) { text, settings in
-                settings.profileName = text.isEmpty ? nil : text
-            })
-            if let profiles = widgets.cache.documents[source]?.profiles, !profiles.isEmpty {
-                Picker("Profile name", selection: Binding(
-                    get: { widgets.board.slot(id)?.settings.jsonProfile ?? "" },
-                    set: { value in widgets.updateSettings(id) { $0.jsonProfile = value.isEmpty ? nil : value } })) {
-                    Text("Default").tag("")
-                    ForEach(profiles.keys.sorted(), id: \.self) { name in Text(name).tag(name) }
-                }
-            } else if source == WidgetKind.git.rawValue {
-                TextField(
-                    "Repositories, one path per line",
-                    text: settingsText(id, get: { $0.gitPaths.joined(separator: "\n") }) { text, settings in
-                        // Preserve the trailing empty line while the next path is being entered.
-                        // The probe ignores empty lines when it reads the saved paths.
-                        settings.gitPaths = text.components(separatedBy: "\n")
-                    },
-                    axis: .vertical)
-                    .lineLimit(2...4)
-            } else if source == WidgetKind.cicd.rawValue {
-                WidgetCISettings(slotID: id).id(id)
-            } else if source == WidgetKind.ssh.rawValue {
-                WidgetSSHSettings(slotID: id)
-            } else if source == WidgetKind.docker.rawValue {
-                TextField("Docker context", text: settingsText(id, get: { $0.dockerContext ?? "" }) { text, settings in
-                    settings.dockerContext = text.isEmpty ? nil : text
-                })
-            } else if source == WidgetKind.kubernetes.rawValue {
-                WidgetKubernetesSettings(slotID: id)
-            } else if source == WidgetKind.endpoints.rawValue {
-                TextField("Endpoint URL", text: settingsText(id, get: { $0.endpointURL ?? "" }) { text, settings in
-                    settings.endpointURL = text.isEmpty ? nil : text
-                })
-            } else if source == WidgetKind.weather.rawValue {
-                TextField(
-                    "City",
-                    text: settingsText(id, get: { $0.weatherPlace }) { text, settings in
-                        settings.weatherPlace = text
-                    })
-            } else if source == WidgetKind.focus.rawValue {
-                Toggle("Pomodoro", isOn: Binding(
-                    get: { widgets.board.slot(id)?.settings.focusPomodoro ?? false },
-                    set: { value in widgets.updateSettings(id) { $0.focusPomodoro = value } }))
-                Stepper(
-                    "\(widgets.board.slot(id)?.settings.clampedFocusMinutes ?? 25) minutes",
-                    value: focusMinutes(id), in: 5...240, step: 5)
-                if widgets.board.slot(id)?.settings.focusPomodoro ?? false {
-                    Stepper(value: Binding(
-                        get: { widgets.board.slot(id)?.settings.clampedBreakMinutes ?? 5 },
-                        set: { value in widgets.updateSettings(id) { $0.focusBreakMinutes = value } }), in: 1...60) {
-                        HStack {
-                            Text("Break")
-                            Text("\(widgets.board.slot(id)?.settings.clampedBreakMinutes ?? 5)")
-                            Text("min")
-                        }
-                    }
+    /// Tapping a row picks the card whose settings show below, so the choice has to be visible.
+    private func cardRow(_ slot: WidgetSlot) -> some View {
+        let isSelected = (selected ?? widgets.board.slots.first?.id) == slot.id
+        return HStack {
+            Image(systemName: isSelected ? "checkmark.circle.fill" : (WidgetID.builtin(slot.source)?.symbol ?? "square.grid.2x2"))
+                .foregroundStyle(isSelected ? Color.accentColor : Theme.Colors.textSecondary)
+                .frame(width: 20)
+            Text(widgets.title(forSlot: slot.id))
+                .fontWeight(isSelected ? .semibold : .regular)
+                .lineLimit(1)
+            Spacer()
+            Picker("Size", selection: span(slot)) {
+                ForEach(WidgetSpan.allCases, id: \.self) { size in
+                    Text(size == .compact ? "1×" : "2×").tag(size)
                 }
             }
+            .labelsHidden()
+            .frame(width: 110)
+            Button { selected = widgets.duplicate(slot.id) } label: {
+                Image(systemName: "plus.square.on.square")
+            }
+            .buttonStyle(.plain)
+            .help("Duplicate")
+            Button { requestRemoval(slot.id) } label: {
+                Image(systemName: "minus.circle")
+            }
+            .buttonStyle(.plain)
+            .help("Remove")
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { selected = slot.id }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .onDrag {
+            dragging = slot.id
+            return NSItemProvider(object: slot.id as NSString)
+        }
+        .onDrop(of: [.text], delegate: WidgetReorderDelegate(
+            target: slot.id, dragging: $dragging, widgets: widgets))
+    }
+
+    /// A configured card asks first; an untouched one simply leaves.
+    private func requestRemoval(_ id: String) {
+        if widgets.board.slot(id)?.hasUserSettings == true {
+            removalCandidate = id
+        } else {
+            widgets.remove(id)
+            if selected == id { selected = nil }
         }
     }
 
     private var addMenu: some View {
         Menu("Add built-in widget") {
             ForEach(WidgetKind.allCases) { kind in
-                Button(kind.title) { widgets.add(kind.rawValue) }
+                Button(kind.title) { widgets.add(kind.rawValue); selected = kind.rawValue }
                     .disabled(widgets.board.slots.contains { $0.id == kind.rawValue })
             }
-            if !extensionRows.isEmpty {
-                Divider()
-                ForEach(extensionRows, id: \.id) { row in
-                    Button("\(row.title) — unsupported") { widgets.add(row.id) }
-                        .disabled(widgets.board.slots.contains { $0.id == row.id })
-                }
-            }
         }
-    }
-
-    private var extensionRows: [(id: String, title: String)] {
-        core.extensions.installed.flatMap { installed in
-            installed.manifest.widgets.map { widget in
-                (id: "ext:\(installed.manifest.name)/\(widget.name)", title: widget.title)
-            }
-        }
-    }
-
-    private func label(_ id: String) -> String {
-        let source = widgets.board.slot(id)?.source ?? id
-        if let name = widgets.board.slot(id)?.settings.profileName, !name.isEmpty { return name }
-        if let kind = WidgetID.builtin(source) { return kind.title }
-        if let widget = WidgetID.extensionWidget(source) { return widget.widget }
-        return WidgetID.jsonName(source) ?? WidgetID.scriptName(source) ?? source
-    }
-
-    private func settingsText(
-        _ id: String,
-        get: @escaping (WidgetSlotSettings) -> String,
-        set: @escaping (String, inout WidgetSlotSettings) -> Void
-    ) -> Binding<String> {
-        Binding(
-            get: { widgets.board.slot(id).map { get($0.settings) } ?? "" },
-            set: { text in widgets.updateSettings(id) { set(text, &$0) } })
-    }
-
-    private func focusMinutes(_ id: String) -> Binding<Int> {
-        Binding(
-            get: { widgets.board.slot(id)?.settings.clampedFocusMinutes ?? 25 },
-            set: { minutes in widgets.updateSettings(id) { $0.focusMinutes = minutes } })
     }
 
 }
 
-private struct WidgetJSONEditor: View {
+private struct WidgetFileEditor: View {
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.dismiss) private var dismiss
     @State private var name = "my-widget"
     @State private var bodyText = Self.sampleJSON
+    @State private var isScript = false
+    @State private var preview: JSONWidgetDocument?
     @State private var error: String?
     @State private var importing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TextField("File name", text: $name)
+            HStack(spacing: Theme.Spacing.md) {
+                Picker(selection: $isScript) {
+                    Text("JSON").tag(false)
+                    Text("JavaScript").tag(true)
+                } label: {
+                    EmptyView()
+                }
+                .pickerStyle(.segmented)
+                .fixedSize()
+                TextField("File name", text: $name)
+            }
             TextEditor(text: $bodyText)
                 .font(.system(.caption, design: .monospaced))
                 .frame(minHeight: 180)
-            if let document = try? JSONDecoder().decode(JSONWidgetDocument.self, from: Data(bodyText.utf8)) {
+            if let document = preview {
                 Text("Preview").font(.caption).foregroundStyle(.secondary)
                 WidgetCardChrome(title: document.title, symbol: document.symbol ?? "square.dashed") {
                     JSONWidgetContent(document: document).allowsHitTesting(false)
@@ -254,29 +227,48 @@ private struct WidgetJSONEditor: View {
             if let error { Text(error).font(.caption).foregroundStyle(.red) }
             HStack {
                 Button("Import…") { importing = true }
-                Button("Reset sample") { bodyText = Self.sampleJSON; error = nil }
+                Button("Reset sample") {
+                    bodyText = isScript ? Self.sampleScript : Self.sampleJSON
+                    error = nil
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }
-                Button("Save JSON widget") {
-                    error = widgets.saveCustomWidget(name: name, contents: bodyText, script: false)
+                Button("Save Widget") {
+                    error = widgets.saveCustomWidget(name: name, contents: bodyText, script: isScript)
                     if error == nil { dismiss() }
                 }
             }
         }
         .padding(20)
         .frame(width: 480)
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+        .task(id: "\(isScript)\n\(bodyText)") {
+            guard isScript else {
+                preview = Self.decode(bodyText)
+                return
+            }
+            // The script limit is a quarter second, too long to sit under every keystroke.
+            try? await Task.sleep(for: .milliseconds(400))
+            let source = bodyText
+            let evaluated = Task.detached { WidgetScriptRunner.evaluate(source: source) }
+                preview = try? await evaluated.value.get()
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .javaScript]) { result in
             do {
                 let url = try result.get()
                 let access = url.startAccessingSecurityScopedResource()
                 defer { if access { url.stopAccessingSecurityScopedResource() } }
                 bodyText = try String(contentsOf: url, encoding: .utf8)
                 name = url.deletingPathExtension().lastPathComponent
+                isScript = url.pathExtension.lowercased() == "js"
                 error = nil
             } catch {
                 self.error = error.localizedDescription
             }
         }
+    }
+
+    private static func decode(_ text: String) -> JSONWidgetDocument? {
+        try? JSONDecoder().decode(JSONWidgetDocument.self, from: Data(text.utf8))
     }
 
     private static let sampleJSON = """
@@ -285,6 +277,15 @@ private struct WidgetJSONEditor: View {
           "template": "status",
           "title": "Status",
           "subtitle": "Edit this file, then save."
+        }
+        """
+
+    private static let sampleScript = """
+        return {
+          schemaVersion: 1,
+          template: "status",
+          title: "Status",
+          subtitle: "Returned by the script."
         }
         """
 }
@@ -306,6 +307,91 @@ private struct WidgetReorderDelegate: DropDelegate {
         guard dragging != nil else { return false }
         dragging = nil
         return true
+    }
+}
+
+/// One card's own fields, drawn by the Settings pane and the palette's widget catalog alike.
+struct WidgetSlotEditor: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    var slotID: String
+
+    var body: some View {
+        let source = widgets.board.slot(slotID)?.source ?? slotID
+        TextField("Profile name", text: settingsText(slotID, get: { $0.profileName ?? "" }) { text, settings in
+            settings.profileName = text.isEmpty ? nil : text
+        })
+        if let profiles = widgets.cache.documents[source]?.profiles, !profiles.isEmpty {
+            Picker("Profile name", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.jsonProfile ?? "" },
+                set: { value in widgets.updateSettings(slotID) { $0.jsonProfile = value.isEmpty ? nil : value } })) {
+                Text("Default").tag("")
+                ForEach(profiles.keys.sorted(), id: \.self) { name in Text(name).tag(name) }
+            }
+        } else if source == WidgetKind.git.rawValue {
+            TextField(
+                "Repositories, one path per line",
+                text: settingsText(slotID, get: { $0.gitPaths.joined(separator: "\n") }) { text, settings in
+                    // Preserve the trailing empty line while the next path is being entered.
+                    // The probe ignores empty lines when it reads the saved paths.
+                    settings.gitPaths = text.components(separatedBy: "\n")
+                },
+                axis: .vertical)
+                .lineLimit(2...4)
+        } else if source == WidgetKind.cicd.rawValue {
+            WidgetCISettings(slotID: slotID).id(slotID)
+        } else if source == WidgetKind.ssh.rawValue {
+            WidgetSSHSettings(slotID: slotID)
+        } else if source == WidgetKind.docker.rawValue {
+            TextField("Docker context", text: settingsText(slotID, get: { $0.dockerContext ?? "" }) { text, settings in
+                settings.dockerContext = text.isEmpty ? nil : text
+            })
+        } else if source == WidgetKind.kubernetes.rawValue {
+            WidgetKubernetesSettings(slotID: slotID)
+        } else if source == WidgetKind.endpoints.rawValue {
+            TextField("Endpoint URL", text: settingsText(slotID, get: { $0.endpointURL ?? "" }) { text, settings in
+                settings.endpointURL = text.isEmpty ? nil : text
+            })
+        } else if source == WidgetKind.weather.rawValue {
+            TextField(
+                "City",
+                text: settingsText(slotID, get: { $0.weatherPlace }) { text, settings in
+                    settings.weatherPlace = text
+                })
+        } else if source == WidgetKind.focus.rawValue {
+            Toggle("Pomodoro", isOn: Binding(
+                get: { widgets.board.slot(slotID)?.settings.focusPomodoro ?? false },
+                set: { value in widgets.updateSettings(slotID) { $0.focusPomodoro = value } }))
+            Stepper(
+                "\(widgets.board.slot(slotID)?.settings.clampedFocusMinutes ?? 25) minutes",
+                value: focusMinutes(slotID), in: 5...240, step: 5)
+            if widgets.board.slot(slotID)?.settings.focusPomodoro ?? false {
+                Stepper(value: Binding(
+                    get: { widgets.board.slot(slotID)?.settings.clampedBreakMinutes ?? 5 },
+                    set: { value in widgets.updateSettings(slotID) { $0.focusBreakMinutes = value } }), in: 1...60) {
+                    HStack {
+                        Text("Break")
+                        Text("\(widgets.board.slot(slotID)?.settings.clampedBreakMinutes ?? 5)")
+                        Text("min")
+                    }
+                }
+            }
+        }
+    }
+
+    private func settingsText(
+        _ id: String,
+        get: @escaping (WidgetSlotSettings) -> String,
+        set: @escaping (String, inout WidgetSlotSettings) -> Void
+    ) -> Binding<String> {
+        Binding(
+            get: { widgets.board.slot(id).map { get($0.settings) } ?? "" },
+            set: { text in widgets.updateSettings(id) { set(text, &$0) } })
+    }
+
+    private func focusMinutes(_ id: String) -> Binding<Int> {
+        Binding(
+            get: { widgets.board.slot(id)?.settings.clampedFocusMinutes ?? 25 },
+            set: { minutes in widgets.updateSettings(id) { $0.focusMinutes = minutes } })
     }
 }
 
@@ -369,6 +455,15 @@ struct WidgetSSHSettings: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
             TextField("Host or SSH alias", text: field(\.sshHost))
             TextField("User", text: field(\.sshUser))
+            Picker("Terminal", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.sshTerminalBundleID ?? "" },
+                set: { value in widgets.updateSettings(slotID) { $0.sshTerminalBundleID = value.isEmpty ? nil : value } }
+            )) {
+                Text("Default").tag("")
+                ForEach(handlers, id: \.id) { handler in
+                    Text(handler.name).tag(handler.id)
+                }
+            }
             Stepper(value: Binding(
                 get: { widgets.board.slot(slotID)?.settings.sshPort ?? 22 },
                 set: { value in widgets.updateSettings(slotID) { $0.sshPort = value } }), in: 1...65535) {
@@ -382,6 +477,14 @@ struct WidgetSSHSettings: View {
                 Button("Use SSH configuration") { widgets.updateSettings(slotID) { $0.sshPort = nil } }
             }
         }
+    }
+
+    private var handlers: [(id: String, name: String)] {
+        guard let url = URL(string: "ssh://localhost") else { return [] }
+        return NSWorkspace.shared.urlsForApplications(toOpen: url).compactMap { application in
+            guard let id = Bundle(url: application)?.bundleIdentifier else { return nil }
+            return (id, FileManager.default.displayName(atPath: application.path))
+        }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     private func field(_ key: WritableKeyPath<WidgetSlotSettings, String?>) -> Binding<String> {

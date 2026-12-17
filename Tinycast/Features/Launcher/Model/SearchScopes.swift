@@ -116,8 +116,10 @@ enum SearchScopes {
     }
 
     private static func withEmbedded(_ app: URL, ancestors: Set<String> = []) -> [URL] {
+        // The callee guards this too, but a `stat` is cheaper than the URL most apps never have.
         [app]
-            + embeddedAppFolders.flatMap {
+            + embeddedAppFolders.filter { FileManager.default.fileExists(atPath: app.path + "/" + $0) }
+            .flatMap {
                 appBundles(under: app.appendingPathComponent($0), subfolderDepth: 0, ancestors: ancestors)
             }
     }

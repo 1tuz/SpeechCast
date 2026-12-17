@@ -33,6 +33,25 @@ struct FileSearchScreen: PaletteScreen {
 
     func hasActions(at selection: Int) -> Bool { result(at: selection) != nil }
 
+    func tab(at selection: Int, backwards: Bool) -> Bool {
+        if backwards {
+            let query = vm.query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard query.hasPrefix("/") || query.hasPrefix("~/") else { return false }
+            let expanded = query.hasPrefix("~/")
+                ? FileManager.default.homeDirectoryForCurrentUser.path + query.dropFirst() : query
+            let current = URL(fileURLWithPath: expanded).standardizedFileURL
+            let parent = current.deletingLastPathComponent().path
+            guard parent != current.path else { return false }
+            vm.query = parent == "/" ? "/" : parent + "/"
+            vm.selection = 0
+            return true
+        }
+        guard let result = result(at: selection), result.isDirectory else { return false }
+        vm.query = result.url.path == "/" ? "/" : result.url.path + "/"
+        vm.selection = 0
+        return true
+    }
+
     func actions(at selection: Int) -> PopoverMenuContent? {
         guard let result = result(at: selection) else { return nil }
         return FileSearchActionsMenu.content(result: result, core: core, target: vm.pasteTarget)
@@ -170,7 +189,11 @@ enum FileSearchActionsMenu {
                 PopoverMenuItem(
                     title: String(localized: "Show in Finder"), systemImage: "folder", shortcut: "⌘↵"
                 ) { coordinator.showInFinder(result) }
-            ] + quickLook + [
+            ] + quickLook + (core.settings.fileShelfEnabled ? [
+                PopoverMenuItem(title: String(localized: "Add to File Shelf"), systemImage: "tray.and.arrow.down") {
+                    core.fileShelfCoordinator.add([result.url])
+                }
+            ] : []) + [
                 PopoverMenuItem(title: String(localized: "Share…"), systemImage: "square.and.arrow.up") {
                     coordinator.share(result)
                 }

@@ -403,6 +403,7 @@ Measured at the end of the 2026 refactor, on `main`. Useful as orders of magnitu
 | Release binary                            | 3,655,736 B (from 3,471,592 B at the start of the refactor)                                                                                                          |
 | Resident memory                           | 40–80 MB in normal use; the hard ceiling is 100 MB                                                                                                                   |
 | `SettingsPaneScanner` warm scan           | 0.014 ms (16.5 ms cold), 52 panes                                                                                                                                    |
+| `AppIndex.refresh()` warm re-scan         | 16 ms CPU per launcher open, 213 apps, off-main at utility priority                                                                                                  |
 | Largest view / owner                      | `RootPaletteView` 662 lines, `AppCore` 284 lines                                                                                                                     |
 | Comment density                           | 1,653 of 27,289 source lines (6.1%)                                                                                                                                  |
 | The harness suite                         | ~15 s wall clock, 11-way parallel (~98 s serial, ~140 s before either)                                                                                               |
@@ -489,8 +490,9 @@ caches, TCC grants and login item, so this cannot disturb an installed copy.
 - The bottom-left app menu also searches from its bottom band; every header menu (including Emoji
   categories, File Search filters and extension dropdowns) searches from its top band
 - The app menu opens at the ⌘K Actions menu's height with Check for Updates and Changelog, a
-  separator, About, Support, then Settings partially visible; Settings and, after a separator, Quit
-  scroll fully into view with the pointer or arrow keys. Filtering to fewer rows shrinks the menu
+  separator, About, Support, then Settings partially visible; Settings, Widget Catalog and, after a
+  separator, Quit scroll fully into view with the pointer or arrow keys. Filtering to fewer
+  rows shrinks the menu
 - A long menu opens with unchanged row insets; while scrolling, rows can reach the panel edges
 - A click in the palette but outside its menu closes only the menu; a click outside the palette
   closes both, regardless of the menu query; the next summon accepts typing immediately

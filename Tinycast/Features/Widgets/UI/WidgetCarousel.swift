@@ -12,6 +12,7 @@ enum WidgetStripGeometry {
 
 struct WidgetCarousel: View {
     var isCollapsed: Bool
+    var catalogRequest = 0
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
@@ -30,68 +31,99 @@ struct WidgetCarousel: View {
     private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: gap) {
-                    ForEach(widgets.board.slots) { slot in
-                        WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
-                            toggleExpansion(slot)
+        Group {
+            if widgets.board.slots.isEmpty {
+                emptyState
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: gap) {
+                        ForEach(widgets.board.slots) { slot in
+                            WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
+                                toggleExpansion(slot)
+                            }
+                                .frame(width: width(slot), height: height)
+                                .id(slot.id)
                         }
-                            .frame(width: width(slot), height: height)
-                            .id(slot.id)
+                    }
+                    .scrollTargetLayout()
+                    .background {
+                        WidgetWheelBridge(
+                            widths: widths, gap: gap, inset: 0,
+                            vertical: (widgets.board.scrollDirection ?? .horizontal) == .vertical,
+                            restore: widgets.board.scrollOffset, navigationRevision: navigationRevision,
+                            navigationTarget: navigationTarget
+                        ) { offset, viewport, content, persist in
+                            widgets.noteStrip(offset: offset, viewport: viewport, content: content, persist: persist)
+                        }
                     }
                 }
-                .scrollTargetLayout()
-                .background {
-                    WidgetWheelBridge(
-                        widths: widths, gap: gap, inset: 0,
-                        vertical: (widgets.board.scrollDirection ?? .horizontal) == .vertical,
-                        restore: widgets.board.scrollOffset, navigationRevision: navigationRevision,
-                        navigationTarget: navigationTarget
-                    ) { offset, viewport, content, persist in
-                        widgets.noteStrip(offset: offset, viewport: viewport, content: content, persist: persist)
+                .animation(.easeInOut(duration: 0.22), value: widgets.expandedID)
+                .scrollTargetBehavior(.viewAligned)
+                .frame(height: height)
+                .padding(.horizontal, horizontalInset)
+                .padding(.vertical, WidgetStripGeometry.inset(metrics))
+                .overlay {
+                    if canScroll {
+                        HStack {
+                            navigationButton(forward: false)
+                            Spacer(minLength: 0)
+                            navigationButton(forward: true)
+                        }
                     }
                 }
-            }
-            .animation(.easeInOut(duration: 0.22), value: widgets.expandedID)
-            .scrollTargetBehavior(.viewAligned)
-            .frame(height: height)
-            .padding(.horizontal, horizontalInset)
-            .padding(.vertical, WidgetStripGeometry.inset(metrics))
-            .overlay {
-                if canScroll {
-                    HStack {
-                        navigationButton(forward: false)
-                        Spacer(minLength: 0)
-                        navigationButton(forward: true)
-                    }
-                }
-            }
-            .background {
-                let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
-                if isCollapsed {
-                    Color.clear
-                        .glassEffect(.clear, in: shape)
-                        .overlay { shape.fill(Theme.Colors.panelScrim) }
-                        .clipShape(shape)
-                } else {
-                    shape.fill(Theme.Colors.cardFill)
-                }
-            }
-        .padding(.top, WidgetStripGeometry.topGap(metrics))
-        .contextMenu {
-            Button(String(localized: "Widget Catalog")) { showCatalog = true }
-            Button(
-                widgets.board.enabled
-                    ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
-            ) {
-                widgets.setEnabled(!widgets.board.enabled)
+                .background { stripBackground }
             }
         }
+        .padding(.top, WidgetStripGeometry.topGap(metrics))
+        .overlay(alignment: .top) {
+            Color.clear
+                .frame(height: WidgetStripGeometry.topGap(metrics))
+                .contentShape(Rectangle())
+                .contextMenu {
+                    Button(String(localized: "Widget Catalog")) { showCatalog = true }
+                    Button(
+                        widgets.board.enabled
+                            ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
+                    ) {
+                        widgets.setEnabled(!widgets.board.enabled)
+                    }
+                }
+        }
         .popover(isPresented: $showCatalog, arrowEdge: .bottom) {
-            WidgetCatalogView()
+            WidgetCatalogView(onDismiss: { showCatalog = false })
                 .frame(width: metrics.scaled(420), height: metrics.scaled(480))
         }
         .onAppear { widgets.noteScroll(widgets.board.scrollOffset) }
+        .onChange(of: catalogRequest) { showCatalog = true }
+    }
+
+    @ViewBuilder private var stripBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
+        if isCollapsed {
+            Color.clear
+                .glassEffect(.clear, in: shape)
+                .overlay { shape.fill(Theme.Colors.panelScrim) }
+                .clipShape(shape)
+        } else {
+            shape.fill(Theme.Colors.cardFill)
+        }
+    }
+
+    /// The strip keeps its height with no cards, so the launcher does not jump when one arrives.
+    private var emptyState: some View {
+        WidgetCardChrome(title: String(localized: "Widgets"), symbol: "square.grid.2x2") {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text("No widgets yet.")
+                    .font(metrics.typography.keyCap)
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                Button("Add Widget") { showCatalog = true }
+                    .buttonStyle(WidgetActionStyle())
+            }
+        }
+        .frame(height: height)
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, WidgetStripGeometry.inset(metrics))
+        .background { stripBackground }
     }
 
     private func navigationButton(forward: Bool) -> some View {

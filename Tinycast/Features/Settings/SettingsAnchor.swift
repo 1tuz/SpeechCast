@@ -77,6 +77,7 @@ extension SettingsAnchor {
     static let fileSearchCommands = Self(tab: .fileSearch, title: "Commands")
     static let fileSearchSearchScopes = Self(tab: .fileSearch, title: "Search Scopes")
     static let fileSearchIgnorePatterns = Self(tab: .fileSearch, title: "Ignore Patterns")
+    static let fileShelfOptions = Self(tab: .fileShelf, title: "File Shelf")
 
     static let notesNotes = Self(tab: .notes, title: "Notes")
     static let notesOptions = Self(tab: .notes, title: "Options")
@@ -116,7 +117,7 @@ extension SettingsAnchor {
 
     static let widgetsCarousel = Self(tab: .widgets, title: "Launcher Carousel")
     static let widgetsBoard = Self(tab: .widgets, title: "Widget Cards")
-    static let widgetsCustom = Self(tab: .widgets, title: "Custom JSON Widgets")
+    static let widgetsCustom = Self(tab: .widgets, title: "Custom Widgets")
 
     static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")
     static let extensionsCompatibility = Self(tab: .extensions, title: "Compatibility")

@@ -57,17 +57,27 @@ struct WidgetFace: View {
             if visible { widgets.cardDidAppear(slot.id) } else { widgets.cardDidDisappear(slot.id) }
         }
         .onDisappear { if !isPreview { widgets.cardDidDisappear(slot.id) } }
-        .contextMenu {
+        .modifier(WidgetMenuModifier(headerOnly: hasRowContextMenu) {
             if !isPreview && (WidgetID.builtin(slot.source) != nil || widgets.cache.documents[slot.source] != nil) {
                 Button(isExpanded ? "Collapse" : "Show widget details") { onToggleExpansion?() }
             }
             Button("Widget Catalog") { showCatalog = true }
-            Button("Remove") { widgets.remove(slot.id) }
-        }
+            Button("Remove") { widgets.removeAskingFirst(slot.id, core: core) }
+        })
         .popover(isPresented: $showCatalog) {
-            WidgetCatalogView().frame(width: 420, height: 480)
+            WidgetCatalogView(onDismiss: { showCatalog = false }, initialSelection: slot.id)
+                .frame(width: 420, height: 480)
         }
     }
+
+    private var hasRowContextMenu: Bool {
+        switch WidgetID.builtin(slot.source) {
+        case .localPorts, .ssh, .notes, .translator: true
+        default: false
+        }
+    }
+
+    private func openCatalog() { showCatalog = true }
 
     @ViewBuilder
     private func builtin(_ kind: WidgetKind) -> some View {
@@ -80,13 +90,18 @@ struct WidgetFace: View {
         case .notes: NotesWidget(slot: slot)
         case .focus: FocusWidget(slot: slot, isExpanded: isExpanded)
         case .nowPlaying: NowPlayingWidget()
-        case .weather: WeatherWidget(slot: slot)
-        case .git: GitWidget(slot: slot, isExpanded: isExpanded)
-        case .endpoints: EndpointWidget(slot: slot, isExpanded: isExpanded)
-        case .kubernetes: KubernetesWidget(slot: slot, isExpanded: isExpanded)
-        case .docker: DockerWidget(slot: slot, isExpanded: isExpanded)
-        case .ssh: SSHWidget(slot: slot, isExpanded: isExpanded)
-        case .cicd: CIWidget(slot: slot, isExpanded: isExpanded)
+        case .weather: WeatherWidget(slot: slot, onConfigure: openCatalog)
+        case .git: GitWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .localPorts: LocalPortsWidget(isExpanded: isExpanded)
+        case .projectCleaner: ProjectCleanerWidget(isExpanded: isExpanded, onConfigure: openCatalog)
+        case .translator: TranslatorWidget(slot: slot, isExpanded: isExpanded)
+        case .ocrCapture: OCRCaptureWidget(isExpanded: isExpanded)
+        case .browserTabs: BrowserTabsWidget(isExpanded: isExpanded)
+        case .endpoints: EndpointWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .kubernetes: KubernetesWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .docker: DockerWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .ssh: SSHWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .cicd: CIWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
         case .quicklinks: QuicklinksWidget()
         case .snippets: SnippetsWidget()
         case .favorites: FavoritesWidget(wide: isExpanded || slot.span == .wide)
@@ -98,6 +113,49 @@ struct WidgetFace: View {
         return WidgetCardChrome(title: name, symbol: "puzzlepiece.extension") {
             WidgetState(message: String(localized: "Unknown widget"), symbol: "puzzlepiece.extension")
         }
+    }
+}
+
+private struct WidgetMenuModifier<MenuItems: View>: ViewModifier {
+    @Environment(\.metrics) private var metrics
+    var headerOnly: Bool
+    @ViewBuilder var menuItems: () -> MenuItems
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if headerOnly {
+            content.overlay(alignment: .topLeading) {
+                Color.clear
+                    .frame(height: metrics.scaled(28))
+                    .padding(.trailing, metrics.scaled(30))
+                    .contentShape(Rectangle())
+                    .contextMenu(menuItems: menuItems)
+            }
+        } else {
+            content.contextMenu(menuItems: menuItems)
+        }
+    }
+}
+
+/// A card with nothing to show yet offers the way to give it something.
+struct WidgetConfigureButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            WidgetState(message: String(localized: "Configure…"), symbol: "gear")
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A missing system grant can only be given in System Settings.
+struct WidgetPrivacyButton: View {
+    var action: () -> Void
+
+    var body: some View {
+        Button("Privacy Settings…", action: action)
+            .buttonStyle(WidgetActionStyle())
     }
 }
 
@@ -252,10 +310,17 @@ private struct CalendarWidget: View {
                     }
                 }
             } else if core.calendarStore.access != .granted {
-                WidgetState(message: String(localized: "Calendar access is off"), symbol: "lock")
+                accessLocked
             } else {
                 WidgetState(message: String(localized: "No upcoming meeting"))
             }
+        }
+    }
+
+    private var accessLocked: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+            WidgetState(message: String(localized: "Calendar access is off"), symbol: "lock")
+            WidgetPrivacyButton { Permissions.openCalendarSettings() }
         }
     }
 
@@ -297,7 +362,7 @@ private struct CalendarWidget: View {
                 Text(selectedDate.formatted(date: .abbreviated, time: .omitted))
                     .font(.caption.weight(.medium)).lineLimit(1)
                 if core.calendarStore.access != .granted {
-                    WidgetState(message: String(localized: "Calendar access is off"), symbol: "lock")
+                    accessLocked
                 } else if selectedEvents.isEmpty {
                     WidgetState(message: String(localized: "No events"))
                 } else {
@@ -584,14 +649,12 @@ private struct WeatherWidget: View {
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
+    var onConfigure: () -> Void = {}
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.weather.title, symbol: WidgetKind.weather.symbol) {
             if slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Text("Set a city in the widget catalog.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.Colors.textTertiary)
-                    .lineLimit(3)
+                WidgetConfigureButton(action: onConfigure)
             } else if let weather = widgets.cache.weatherBySlot?[slot.id] {
                 let layout = span == .wide
                     ? AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.xl))
@@ -619,11 +682,272 @@ private struct WeatherWidget: View {
     }
 }
 
+private struct OCRCaptureWidget: View {
+    @Environment(OCRCaptureCoordinator.self) private var capture
+    @Environment(AppSettings.self) private var settings
+    let isExpanded: Bool
+
+    var body: some View {
+        WidgetCardChrome(title: WidgetKind.ocrCapture.title, symbol: WidgetKind.ocrCapture.symbol) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                if capture.isCapturing {
+                    WidgetState(message: String(localized: "Reading text…"))
+                } else if !capture.text.isEmpty {
+                    Text(capture.text).font(.caption2).lineLimit(isExpanded ? 3 : 1)
+                }
+                HStack {
+                    Button(capture.isCapturing ? "Cancel" : "Capture") {
+                        if capture.isCapturing { capture.cancel() } else { capture.capture() }
+                    }.buttonStyle(WidgetActionStyle())
+                    if !capture.text.isEmpty {
+                        Button("Copy") { Paster.copyPlainText(capture.text) }.buttonStyle(WidgetActionStyle())
+                        if settings.aiEnabled {
+                            Button("Quick AI") { capture.openAI() }.buttonStyle(WidgetActionStyle())
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct TranslatorWidget: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(AppCore.self) private var core
+    let slot: WidgetSlot
+    let isExpanded: Bool
+
+    private var source: String { slot.settings.translationSource ?? "en" }
+    private var target: String { slot.settings.translationTarget ?? WidgetCoordinator.defaultTranslationTarget }
+
+    var body: some View {
+        WidgetCardChrome(title: WidgetKind.translator.title, symbol: WidgetKind.translator.symbol) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack(spacing: Theme.Spacing.xs) {
+                    languageMenu(source, source: true)
+                    Button {
+                        widgets.setTranslationPair(slot.id, source: target, target: source)
+                    } label: { SymbolImage(name: "arrow.left.arrow.right", size: 10) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Swap languages"))
+                    languageMenu(target, source: false)
+                }
+                if widgets.translating.contains(slot.id) {
+                    WidgetState(message: String(localized: "Translating…"))
+                } else if let error = widgets.translationErrors[slot.id] {
+                    WidgetState(message: error)
+                } else if let result = widgets.translations[slot.id] {
+                    Text(result).font(.caption2).lineLimit(isExpanded ? 3 : 1)
+                        .contextMenu { Button("Copy") { Paster.copyPlainText(result) } }
+                }
+                HStack {
+                    Button("Translate") { widgets.translateSelection(slot: slot, core: core) }
+                        .buttonStyle(WidgetActionStyle())
+                        .disabled(widgets.translating.contains(slot.id))
+                    if let result = widgets.translations[slot.id] {
+                        Button("Copy") { Paster.copyPlainText(result) }.buttonStyle(WidgetActionStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    private func languageMenu(_ selected: String, source: Bool) -> some View {
+        Menu {
+            ForEach(widgets.translationLanguages, id: \.self) { identifier in
+                Button(TextTranslator.displayName(of: Locale.Language(identifier: identifier))) {
+                    widgets.setTranslationPair(slot.id, source: source ? identifier : self.source,
+                                               target: source ? target : identifier)
+                }
+            }
+        } label: {
+            Text(TextTranslator.displayName(of: Locale.Language(identifier: selected)))
+                .font(.caption2).lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+}
+
+private struct BrowserTabsWidget: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @State private var query = ""
+    var isExpanded: Bool
+
+    private var matches: [BrowserTab] {
+        (widgets.browserTabs ?? []).filter {
+            query.isEmpty || $0.title.localizedCaseInsensitiveContains(query) ||
+                $0.url.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
+        WidgetCardChrome(title: WidgetKind.browserTabs.title, symbol: WidgetKind.browserTabs.symbol) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                HStack {
+                    Button("Load Tabs") { widgets.loadBrowserTabs() }
+                        .buttonStyle(WidgetActionStyle())
+                        .disabled(widgets.browserTabsLoading)
+                    if widgets.browserTabsLoading { ProgressView().controlSize(.small) }
+                    if widgets.browserTabFailures > 0 {
+                        Text("Check Automation permission")
+                            .font(.caption2).foregroundStyle(Theme.Colors.widgetSecondary)
+                        WidgetPrivacyButton { Permissions.openAutomationSettings() }
+                    }
+                }
+                if widgets.browserTabActivationFailed {
+                    Text("Tab changed or could not be activated. Reload tabs.")
+                        .font(.caption2).foregroundStyle(Theme.Colors.widgetSecondary)
+                }
+                if isExpanded {
+                    TextField("Search tabs", text: $query).textFieldStyle(.plain).font(.caption)
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                            ForEach(matches) { tab in
+                                Button { widgets.activateBrowserTab(tab) } label: {
+                                    HStack(spacing: Theme.Spacing.xs) {
+                                        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: tab.browser) {
+                                            Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+                                                .resizable().frame(width: 16, height: 16)
+                                        }
+                                        if let origin = BrowserFavicons.origin(tab.url),
+                                           let data = widgets.browserFavicons[origin], let icon = NSImage(data: data) {
+                                            Image(nsImage: icon).resizable().frame(width: 14, height: 14)
+                                        }
+                                        Text(tab.title.isEmpty ? tab.url : tab.title).lineLimit(1)
+                                        Spacer(minLength: 0)
+                                    }
+                                    .font(.caption2).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .help(tab.url)
+                            }
+                        }
+                    }
+                } else if let tabs = widgets.browserTabs {
+                    Text("\(tabs.count) tabs").font(.caption2).foregroundStyle(Theme.Colors.widgetSecondary)
+                }
+            }
+        }
+    }
+}
+
+private struct ProjectCleanerWidget: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(AppCore.self) private var core
+    var isExpanded: Bool
+    var onConfigure: () -> Void = {}
+
+    var body: some View {
+        WidgetCardChrome(title: WidgetKind.projectCleaner.title, symbol: WidgetKind.projectCleaner.symbol) {
+            HStack(alignment: .top, spacing: Theme.Spacing.sm) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    if widgets.cleanerScanning {
+                        WidgetState(message: String(localized: "Scanning…"))
+                    } else if widgets.cleanerRoots.isEmpty {
+                        WidgetConfigureButton(action: onConfigure)
+                    } else if widgets.cleanerHasScanned {
+                        let bytes = widgets.cleanerCandidates.reduce(Int64(0)) { $0 + $1.bytes }
+                        let prefix = widgets.cleanerCandidates.contains { !$0.sizeIsComplete } ? "≥ " : ""
+                        Text(prefix + ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                            .font(.caption.weight(.medium))
+                        Text("\(widgets.cleanerCandidates.count) items")
+                            .font(.caption2).foregroundStyle(Theme.Colors.widgetSecondary)
+                    }
+                    Button("Scan") { widgets.scanProjects() }
+                        .buttonStyle(WidgetActionStyle())
+                        .disabled(widgets.cleanerRoots.isEmpty || widgets.cleanerScanning ||
+                                  widgets.cleanerTrashing || widgets.cleanerConfirming)
+                    if isExpanded && !widgets.cleanerSelection.isEmpty {
+                        Button("Move to Trash") { widgets.trashSelectedProjects(core: core) }
+                            .buttonStyle(WidgetActionStyle())
+                            .disabled(widgets.cleanerTrashing || widgets.cleanerConfirming)
+                    }
+                }
+                if isExpanded {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                            ForEach(widgets.cleanerCandidates) { item in
+                                Toggle(isOn: Binding(
+                                    get: { widgets.cleanerSelection.contains(item.id) },
+                                    set: { _ in widgets.toggleCleanerSelection(item.id) }
+                                )) {
+                                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                        Text(item.url.path).lineLimit(1).truncationMode(.middle)
+                                        Text((item.sizeIsComplete ? "" : "≥ ") +
+                                             ByteCountFormatter.string(fromByteCount: item.bytes, countStyle: .file))
+                                            .foregroundStyle(Theme.Colors.widgetSecondary)
+                                    }
+                                    .font(.caption2)
+                                }
+                                .toggleStyle(.checkbox)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        }
+    }
+}
+
+private struct LocalPortsWidget: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(AppCore.self) private var core
+    var isExpanded: Bool
+
+    var body: some View {
+        WidgetCardChrome(title: WidgetKind.localPorts.title, symbol: WidgetKind.localPorts.symbol) {
+            if let ports = widgets.localPorts {
+                if ports.isEmpty {
+                    WidgetState(message: String(localized: "No listening TCP ports"))
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                            ForEach(isExpanded ? ports : Array(ports.prefix(3))) { entry in
+                                portRow(entry)
+                            }
+                        }
+                    }
+                }
+            } else if widgets.localPortsUnavailable {
+                WidgetState(message: String(localized: "Unable to read local ports"))
+            } else {
+                WidgetState(message: String(localized: "Loading…"))
+            }
+        }
+    }
+
+    private func portRow(_ entry: LocalPortEntry) -> some View {
+        Button {
+            if let url = entry.port.browserURL { NSWorkspace.shared.open(url) }
+        } label: {
+            HStack {
+                Text("\(entry.port.port)").monospacedDigit()
+                Text(entry.port.processName).lineLimit(1)
+                Spacer(minLength: 0)
+                Text("\(entry.port.processID)").foregroundStyle(Theme.Colors.widgetSecondary)
+            }
+            .font(.caption2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(WidgetActionStyle())
+        .contextMenu {
+            Button("Copy Address") {
+                if let url = entry.port.browserURL { Paster.copyPlainText(url.absoluteString) }
+            }
+            Button("Terminate Process", role: .destructive) { widgets.terminatePort(entry, core: core) }
+                .disabled(entry.identity?.uid != geteuid() || entry.port.processID == getpid())
+        }
+    }
+}
+
 private struct GitWidget: View {
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
     @State private var draftPath = ""
 
     var body: some View {
@@ -632,7 +956,7 @@ private struct GitWidget: View {
             HStack(alignment: .top, spacing: Theme.Spacing.xl) {
                 Group {
                     if repos.isEmpty {
-                        WidgetState(message: String(localized: "Add repository paths in Settings."))
+                        WidgetConfigureButton(action: onConfigure)
                     } else if isExpanded {
                         ScrollView(.vertical, showsIndicators: false) {
                             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -700,6 +1024,7 @@ private struct CIWidget: View {
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
     @State private var draftURL = ""
     @FocusState private var addressFocused: Bool
 
@@ -713,7 +1038,7 @@ private struct CIWidget: View {
                     if let error = widgets.ciCredentialErrors[slot.id] {
                         WidgetState(message: error, symbol: "exclamationmark.triangle")
                     } else if WidgetCIAddress.parse(slot.settings.ciURL) == nil {
-                        WidgetState(message: String(localized: "Configure a CI API address"), symbol: "gear")
+                        WidgetConfigureButton(action: onConfigure)
                     } else if let snapshot = widgets.ci[slot.id] {
                         if let error = snapshot.error {
                             WidgetState(message: error, symbol: "exclamationmark.triangle")
@@ -782,9 +1107,11 @@ private struct CIWidget: View {
 
 private struct SSHWidget: View {
     @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(AppCore.self) private var core
     @Environment(\.metrics) private var metrics
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.ssh.title, symbol: WidgetKind.ssh.symbol) {
@@ -798,20 +1125,64 @@ private struct SSHWidget: View {
                                 Text(user).font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                             }
                         }
-                        Button("Connect") { NSWorkspace.shared.open(target) }.buttonStyle(WidgetActionStyle())
+                        Button("Connect") { connect(target) }.buttonStyle(WidgetActionStyle())
                     } else {
-                        WidgetState(message: String(localized: "Configure an SSH host"), symbol: "gear")
+                        if widgets.sshHosts.isEmpty {
+                            WidgetConfigureButton(action: onConfigure)
+                        }
+                    }
+                    if !isExpanded {
+                        ForEach(Array(orderedHosts.prefix(3)), id: \.self) { host in hostRow(host) }
+                    } else {
+                        quickField("Host", placeholder: "Host or SSH alias", key: \.sshHost)
+                        quickField("User", placeholder: "User", key: \.sshUser)
                     }
                 }
                 if isExpanded {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                        quickField("Host", placeholder: "Host or SSH alias", key: \.sshHost)
-                        quickField("User", placeholder: "User", key: \.sshUser)
+                        ScrollView(.vertical, showsIndicators: false) {
+                            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                                ForEach(orderedHosts, id: \.self) { host in hostRow(host) }
+                            }
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
+    }
+
+    private var orderedHosts: [String] {
+        let favorites = slot.settings.sshFavorites ?? []
+        return widgets.sshHosts.sorted {
+            let left = favorites.contains($0), right = favorites.contains($1)
+            return left == right ? $0.localizedStandardCompare($1) == .orderedAscending : left
+        }
+    }
+
+    private func hostRow(_ host: String) -> some View {
+        Button {
+            if let url = WidgetSSHAddress.url(host: host, user: nil, port: nil) { connect(url) }
+        } label: {
+            HStack {
+                Text(host).lineLimit(1)
+                Spacer(minLength: 0)
+                if (slot.settings.sshFavorites ?? []).contains(host) {
+                    SymbolImage(name: "star.fill", size: 10)
+                }
+            }
+            .font(.caption2)
+        }
+        .buttonStyle(WidgetActionStyle())
+        .contextMenu {
+            Button((slot.settings.sshFavorites ?? []).contains(host) ? "Remove from Favorites" : "Add to Favorites") {
+                widgets.toggleSSHFavorite(host, slotID: slot.id)
+            }
+        }
+    }
+
+    private func connect(_ url: URL) {
+        widgets.connectSSH(url, terminalID: slot.settings.sshTerminalBundleID, core: core)
     }
 
     private func quickField(
@@ -834,6 +1205,7 @@ private struct DockerWidget: View {
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.docker.title, symbol: WidgetKind.docker.symbol) {
@@ -853,7 +1225,7 @@ private struct DockerWidget: View {
                             WidgetState(message: String(localized: "Loading…"))
                         }
                     } else {
-                        WidgetState(message: String(localized: "Enter a Docker context"), symbol: "gear")
+                        WidgetConfigureButton(action: onConfigure)
                     }
                 }
                 if isExpanded {
@@ -889,6 +1261,7 @@ private struct KubernetesWidget: View {
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.kubernetes.title, symbol: WidgetKind.kubernetes.symbol) {
@@ -960,7 +1333,7 @@ private struct KubernetesWidget: View {
                     }
                 }
             } else {
-                WidgetState(message: String(localized: "Configure a Kubernetes profile in Settings"), symbol: "gear")
+                WidgetConfigureButton(action: onConfigure)
             }
         }
     }
@@ -999,6 +1372,7 @@ private struct EndpointWidget: View {
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
     var isExpanded = false
+    var onConfigure: () -> Void = {}
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.endpoints.title, symbol: WidgetKind.endpoints.symbol) {
@@ -1017,7 +1391,7 @@ private struct EndpointWidget: View {
                             WidgetState(message: String(localized: "Checking…"))
                         }
                     } else {
-                        WidgetState(message: String(localized: "Enter an HTTP or HTTPS address"))
+                        WidgetConfigureButton(action: onConfigure)
                     }
                 }
                 if isExpanded {
@@ -1160,7 +1534,14 @@ private struct JSONWidgetFace: View {
             }
         } else {
             WidgetCardChrome(title: slot.id, symbol: "square.dashed") {
-                WidgetState(message: String(localized: "Widget file is not in Application Support/widgets."))
+                VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                    WidgetState(
+                        message: String(localized: "Widget file is not in Application Support/widgets."))
+                    Button("Show in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([widgets.widgetsFolder])
+                    }
+                    .buttonStyle(WidgetActionStyle())
+                }
             }
         }
     }

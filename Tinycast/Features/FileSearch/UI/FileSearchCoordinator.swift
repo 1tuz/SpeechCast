@@ -29,6 +29,7 @@ final class FileSearchCoordinator {
         self.core = core
         indexer.onIndexChanged = { [weak session] in session?.refresh() }
         indexer.onRecentChanged = { [weak session] in session?.refreshRecent() }
+        indexer.onContentChanged = { [weak session] in session?.refreshContent() }
     }
 
     func applyEnabled() {

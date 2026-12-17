@@ -7,6 +7,46 @@ Git, weather and media probes run only for visible cards.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
 settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
 continue to use the original card id.
+For cards with row actions, right-click a row for its actions or the card title for widget actions.
+The strip's upper gap offers the catalog and the option to hide widgets. The catalog is also an
+item of the palette's app menu. With no cards the strip shows one card with an Add Widget button.
+A card that still needs a value shows a Configure… button that opens the catalog on that card; the
+catalog and Settings draw the same per-card editor. A missing Calendar or Automation grant shows a
+Privacy Settings… button that opens the matching pane of System Settings. Removing a card that has
+settings asks first. Deleting a widget file in Settings asks first and moves the file to the Trash.
+
+Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
+Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its
+process. Termination sends SIGTERM only after confirmation and verifies that the PID still refers to
+the same process owned by the current user.
+
+Project Cleaner scans only repositories configured in Git cards, and only after the person asks it to
+scan. It looks for common build artifacts and for Xcode DerivedData whose recorded workspace belongs
+to one of those repositories. It does not follow directory symlinks or cross volumes. Size estimates
+are marked as lower bounds if the walk was incomplete. Expand the card to choose individual results;
+moving them to the Trash requires confirmation and rechecks the directory identity and scope.
+
+The SSH card reads concrete `Host` aliases from `~/.ssh/config` and included files when visible.
+Wildcard and negated patterns are omitted, and favorites are saved per card. Connections use the
+system SSH URL handler, or a handler selected in that card's settings. SSH itself resolves aliases
+and their configuration; the widget does not construct shell commands or read private keys.
+
+Translator uses Apple's installed Translation languages. It reads a selected passage on request when
+Accessibility is already granted, otherwise uses copied text; language pairs and their direction are
+set on the card. Hiding the card cancels an in-flight translation.
+
+OCR Capture uses the system's interactive region selector and the existing out-of-process Vision
+extractor. Its temporary image is removed after recognition; the resulting text is copied only if the
+clipboard has not changed during capture. The card can copy it again or place it in a Quick AI draft.
+
+Browser Tabs reads the open Safari and supported Chromium browser windows only after Load Tabs is
+pressed. macOS may ask for Automation permission for each browser. Expanding the card reveals search
+and switching; it verifies the saved window, tab position and URL before activating a tab. Browser
+icons come from the installed applications. To show site icons, the card requests `/favicon.ico` from
+up to 100 distinct HTTP(S) origins using an ephemeral session without cookies or a disk cache; these
+requests contact those origins and are cancelled when the card is hidden. Browsers without a scripting
+dictionary are not listed.
+
 
 ## JSON widgets
 
@@ -34,7 +74,8 @@ document. Existing schema 1 files without profiles continue to work unchanged.
 
 JavaScript widget files run in a separate JavaScriptCore context with a short execution limit.
 Scripts that exceed the limit fail; if macOS cannot enforce the limit, scripts do not run.
-`WidgetScriptRunnerTests` checks both a valid script and an interrupted infinite loop.
+`WidgetScriptRunnerTests` checks both a valid script and an interrupted infinite loop. The Settings
+editor saves either a JSON or a JavaScript widget and previews both before saving.
 
 ```json
 {

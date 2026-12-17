@@ -422,6 +422,7 @@ private struct SettingsEnvironment: ViewModifier {
             .environment(core.calendarStore)
             .environment(core.focus)
             .environment(core.widgets)
+            .environment(core.ocrCapture)
             .environment(core.meetingClock)
             .environment(core.dictation)
             .environment(core.aiSettings)

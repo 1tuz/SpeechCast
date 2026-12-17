@@ -326,6 +326,19 @@ final class AppSettings {
         didSet { defaults.set(fileSearchEnabled, forKey: Key.fileSearchEnabled.rawValue) }
     }
 
+    var fileShelfEnabled: Bool {
+        didSet { defaults.set(fileShelfEnabled, forKey: Key.fileShelfEnabled.rawValue) }
+    }
+    var fileShelfSavesContents: Bool {
+        didSet { defaults.set(fileShelfSavesContents, forKey: Key.fileShelfSavesContents.rawValue) }
+    }
+    var fileShelfHidesWhenEmpty: Bool {
+        didSet { defaults.set(fileShelfHidesWhenEmpty, forKey: Key.fileShelfHidesWhenEmpty.rawValue) }
+    }
+    var fileShelfShowsThumbnails: Bool {
+        didSet { defaults.set(fileShelfShowsThumbnails, forKey: Key.fileShelfShowsThumbnails.rawValue) }
+    }
+
     /// Tilde-abbreviated, so a backup taken on one machine still points somewhere on another.
     var fileSearchScopes: [String] {
         didSet { defaults.set(fileSearchScopes, forKey: Key.fileSearchScopes.rawValue) }
@@ -758,6 +771,10 @@ final class AppSettings {
         case .palettePosition: adopt(\.palettePositions, from: stored)
         case .paletteExpandedCenterDisplays: adopt(\.paletteExpandedCenterDisplays, from: stored)
         case .fileSearchEnabled: adopt(\.fileSearchEnabled, from: stored)
+        case .fileShelfEnabled: adopt(\.fileShelfEnabled, from: stored)
+        case .fileShelfSavesContents: adopt(\.fileShelfSavesContents, from: stored)
+        case .fileShelfHidesWhenEmpty: adopt(\.fileShelfHidesWhenEmpty, from: stored)
+        case .fileShelfShowsThumbnails: adopt(\.fileShelfShowsThumbnails, from: stored)
         case .fileSearchScopes: adopt(\.fileSearchScopes, from: stored)
         case .fileSearchIgnorePatterns: adopt(\.fileSearchIgnorePatterns, from: stored)
         case .fileSearchRemovedDefaultPatterns: adopt(\.fileSearchRemovedDefaultPatterns, from: stored)
@@ -952,6 +969,10 @@ final class AppSettings {
         paletteExpandedCenterDisplays =
             Set(defaults.stringArray(forKey: Key.paletteExpandedCenterDisplays.rawValue) ?? [])
         fileSearchEnabled = defaults.bool(forKey: Key.fileSearchEnabled.rawValue)
+        fileShelfEnabled = defaults.bool(forKey: Key.fileShelfEnabled.rawValue)
+        fileShelfSavesContents = defaults.object(forKey: Key.fileShelfSavesContents.rawValue) as? Bool ?? true
+        fileShelfHidesWhenEmpty = defaults.object(forKey: Key.fileShelfHidesWhenEmpty.rawValue) as? Bool ?? true
+        fileShelfShowsThumbnails = defaults.object(forKey: Key.fileShelfShowsThumbnails.rawValue) as? Bool ?? true
         // Unset seeds home; a stored empty array is a cleared list that searches nothing.
         fileSearchScopes =
             defaults.stringArray(forKey: Key.fileSearchScopes.rawValue)

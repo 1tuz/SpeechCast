@@ -56,7 +56,8 @@ final class AppCore {
     let runningApps = RunningAppsMonitor()
     let palette = PaletteState()
     let fileIndexer = FileIndexer()
-    @ObservationIgnored private(set) lazy var fileSearch = FileSearchSession(index: fileIndexer.index)
+    @ObservationIgnored private(set) lazy var fileSearch = FileSearchSession(
+        index: fileIndexer.index, contentURL: fileIndexer.contentURL)
     let dictionary = DictionarySession()
     let menuSearch = MenuSearchSession()
     let windowSwitch = WindowSwitchSession()
@@ -243,6 +244,9 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var focus = FocusSessionCoordinator(core: self)
     /// Launcher cards under the search field. Dictation and Focus keep their own services.
     @ObservationIgnored private(set) lazy var widgets = WidgetCoordinator()
+    @ObservationIgnored private(set) lazy var ocrCapture = OCRCaptureCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var fileShelfCoordinator = FileShelfCoordinator(
+        settings: settings, palette: paletteCoordinator, window: windowController, core: self)
     /// Its own window and lifecycle; the catalog and disambiguation UI share one surface.
     @ObservationIgnored private(set) lazy var voiceCommandCatalogWindow =
         SpeechVoiceCommandCatalogWindow(core: self)
@@ -312,6 +316,7 @@ final class AppCore {
             extensions.start(appIndex: appIndex, coordinator: extensionCoordinator)
             extensionCoordinator.applyEnabled()
             fileSearchCoordinator.applyEnabled()
+            fileShelfCoordinator.applySettings()
             windowSwitchCoordinator.applyEnabled()
             menuSearchCoordinator.applyEnabled()
             fileSearchCoordinator.applyPolicy()
@@ -631,8 +636,11 @@ final class AppCore {
         }
     }
 
-    func flushNotesForTermination() async {
+    func prepareForTerminationAsync() async {
+        fileIndexer.prepareForTermination()
+        ocrCapture.cancel()
         await notesCoordinator.prepareForTermination()
+        await fileIndexer.waitForTermination()
     }
 
     /// Idempotent: both switches are tracked, and either one flipping re-runs the whole decision.
@@ -680,6 +688,8 @@ final class AppCore {
         focus.prepareForTermination()
         settingsFile?.flush()
         clipboardTextIndexer?.stop()
+        fileIndexer.prepareForTermination()
+        ocrCapture.cancel()
         // Caps Lock first: its remap is the one teardown that outlives the process.
         hyperKey.prepareForTermination()
         windowLayoutCoordinator.prepareForTermination()
@@ -799,6 +809,11 @@ final class AppCore {
         track(
             { _ = $0.clipboardTextSearchEnabled }, reproject: { $0.applyClipboardTextSearch() })
         track({ _ = $0.fileSearchEnabled }, reproject: { $0.fileSearchCoordinator.applyEnabled() })
+        track(
+            { _ = $0.fileShelfEnabled; _ = $0.fileShelfSavesContents },
+            reproject: {
+                if ProcessRole.current == .main { $0.fileShelfCoordinator.applySettings() }
+            })
         track(
             { _ = $0.fileSearchShowInLauncher },
             reproject: { $0.fileSearchCoordinator.applyLauncherFiles() })

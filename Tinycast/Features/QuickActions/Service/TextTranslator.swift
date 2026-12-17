@@ -45,11 +45,15 @@ enum TextTranslator {
     /// Installed pairs only: a missing language is downloaded in System Settings, never from here.
     static func translate(_ text: String, to target: Locale.Language) async throws -> String {
         guard let source = sourceLanguage(of: text) else { throw Failure.undetectableSource }
+        return try await translate(text, from: source, to: target)
+    }
+
+    static func translate(_ text: String, from source: Locale.Language, to target: Locale.Language) async throws -> String {
         guard !isSameLanguage(source, target) else { return text }
         let availability = LanguageAvailability()
         switch await availability.status(from: source, to: target) {
         case .installed:
-            return try await translate(text, from: source, to: target)
+            return try await translateInstalled(text, from: source, to: target)
         case .supported:
             break
         case .unsupported:
@@ -61,7 +65,7 @@ enum TextTranslator {
         let sources = variants(of: source, among: supported)
         let targets = variants(of: target, among: supported)
         if let pair = await installedPair(sources, targets, availability) {
-            return try await translate(text, from: pair.source, to: pair.target)
+            return try await translateInstalled(text, from: pair.source, to: pair.target)
         }
         // Every source spelling already failed, so only a third language can prove the target.
         let partners = supported.filter {
@@ -71,7 +75,7 @@ enum TextTranslator {
         throw Failure.notInstalled(language: displayName(of: targetIsInstalled ? source : target))
     }
 
-    private static func translate(
+    private static func translateInstalled(
         _ text: String, from source: Locale.Language, to target: Locale.Language
     ) async throws -> String {
         do {

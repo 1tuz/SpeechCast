@@ -4,6 +4,7 @@ struct RootPaletteView: View {
     @AppStorage("speechVoice.enabled") private var speechVoiceEnabled = false
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
+    @Environment(FileShelfCoordinator.self) private var shelf
     @Environment(PaletteState.self) private var vm
     @Environment(AppIndex.self) private var appIndex
     @Environment(ClipboardStore.self) private var store
@@ -45,6 +46,7 @@ struct RootPaletteView: View {
     /// The pending scroll request; modes are exclusive, so one piece of state serves all.
     @State private var scroll = ScrollIntent(kind: .top)
     @State private var compactSelection = CompactBarSelection()
+    @State private var widgetCatalogRequest = 0
 
     /// Compact vs. full; the source of truth is on `AppCore`, so the two can't disagree.
     private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
@@ -52,6 +54,10 @@ struct RootPaletteView: View {
     private var showsWidgets: Bool {
         guard vm.mode == .launcher, widgets.board.enabled else { return false }
         return vm.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var acceptsShelfFiles: Bool {
+        settings.fileShelfEnabled && (vm.mode == .launcher || vm.mode == .fileSearch)
     }
 
     private func refreshWidgetStrip() {
@@ -260,6 +266,11 @@ struct RootPaletteView: View {
                     core.settingsCoordinator.showSettings()
                 },
                 PopoverMenuItem(
+                    title: String(localized: "Widget Catalog"), systemImage: "square.grid.2x2"
+                ) {
+                    widgetCatalogRequest += 1
+                },
+                PopoverMenuItem(
                     title: String(localized: "Quit \(appName)"),
                     systemImage: "rectangle.portrait.and.arrow.right",
                     startsSection: true, isDestructive: true
@@ -354,7 +365,20 @@ struct RootPaletteView: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         header
-                        if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed) }
+                        if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed, catalogRequest: widgetCatalogRequest) }
+                        if acceptsShelfFiles && shelf.isVisible { FileShelfView(isCompact: isCollapsed) }
+                    }
+                    .onDrop(of: [.fileURL], isTargeted: Binding(
+                        get: { shelf.isDropTargeted }, set: { shelf.isDropTargeted = $0 && acceptsShelfFiles }
+                    )) { providers in
+                        guard acceptsShelfFiles else { return false }
+                        for provider in providers {
+                            _ = provider.loadObject(ofClass: NSURL.self) { url, _ in
+                                guard let url = url as? URL else { return }
+                                Task { @MainActor in shelf.add([url]) }
+                            }
+                        }
+                        return true
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -449,6 +473,8 @@ struct RootPaletteView: View {
                 guard vm.isVisible, vm.mode == .launcher else { return }
                 core.paletteCoordinator.syncPaletteSize()
             }
+            .onChange(of: shelf.isVisible) { core.paletteCoordinator.syncPaletteSize() }
+            .onChange(of: shelf.isCollapsed) { core.paletteCoordinator.syncPaletteSize() }
             .onChange(of: vm.isComposing) {
                 if vm.isComposing { resetCompactSelection() }
             }

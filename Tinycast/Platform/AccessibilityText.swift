@@ -36,6 +36,16 @@ enum AccessibilityText {
 
     static func read(in app: NSRunningApplication) -> Selection {
         guard let element = focusedElement(in: app) else { return .noFocusedElement }
+        return read(element)
+    }
+
+    static func nonsecureSelection(in app: NSRunningApplication) -> String? {
+        guard let element = focusedElement(in: app), !isSecure(element), case .text(let text) = read(element)
+        else { return nil }
+        return text
+    }
+
+    private static func read(_ element: AXUIElement) -> Selection {
         var value: CFTypeRef?
         let status = AXUIElementCopyAttributeValue(
             element,

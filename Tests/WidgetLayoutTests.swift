@@ -42,6 +42,13 @@ struct WidgetLayoutTest {
             """#.utf8)
         let oldSlot = try JSONDecoder().decode(WidgetSlot.self, from: oldSlotData)
         precondition(oldSlot.source == "git" && oldSlot.sourceID == nil)
+        precondition(oldSlot.settings.translationSource == nil && oldSlot.settings.translationTarget == nil)
+        var translator = WidgetSlot.builtin(.translator)
+        translator.settings.translationSource = "en"
+        translator.settings.translationTarget = "ru"
+        let restoredTranslator = try JSONDecoder().decode(WidgetSlot.self, from: JSONEncoder().encode(translator))
+        precondition(restoredTranslator.settings.translationSource == "en")
+        precondition(restoredTranslator.settings.translationTarget == "ru")
         var copy = WidgetSlot(id: "independent", span: .compact, settings: oldSlot.settings, sourceID: oldSlot.source)
         copy.settings.gitPaths = ["/example"]
         let restoredCopy = try JSONDecoder().decode(WidgetSlot.self, from: JSONEncoder().encode(copy))
@@ -177,6 +184,17 @@ struct WidgetLayoutTest {
         let invalid = JSONWidgetDocument(
             schemaVersion: 1, template: "unknown", title: "CPU", subtitle: nil, items: nil)
         precondition(invalid.unsupportedReason != nil)
+        let jsonFile = WidgetCustomFile(name: "deploy", script: false)
+        precondition(jsonFile.slotID == "json:deploy" && jsonFile.fileName == "deploy.widget.json")
+        precondition(jsonFile.id == "json:deploy" && WidgetID.jsonName(jsonFile.slotID) == "deploy")
+        let scriptFile = WidgetCustomFile(name: "deploy", script: true)
+        precondition(scriptFile.slotID == "script:deploy" && scriptFile.fileName == "deploy.widget.js")
+        precondition(scriptFile.id == "script:deploy" && WidgetID.scriptName(scriptFile.slotID) == "deploy")
+        var weatherSlot = WidgetSlot(id: "weather", span: .compact, settings: .empty)
+        precondition(!weatherSlot.hasUserSettings)
+        weatherSlot.settings.profileName = "Home"
+        precondition(weatherSlot.hasUserSettings)
+        precondition(!WidgetSlot.builtin(.git).duplicate().hasUserSettings)
         print("widget layout: passed")
     }
 }

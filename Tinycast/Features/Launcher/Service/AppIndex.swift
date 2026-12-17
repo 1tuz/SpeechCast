@@ -650,13 +650,15 @@ final class AppIndex {
                 // Finder's rule: LaunchServices ignores a display name the file name contradicts.
                 let names = cache.names(
                     for: url, base: fileName, developmentRegion: bundle?.developmentLocalization)
+                // Every read bridges the whole plist again, so an app costs one bridge, not three.
+                let info = bundle?.infoDictionary ?? [:]
                 // Raw: a localized strings file can swap this array for a plain name.
-                let alternates = bundle?.infoDictionary?["CFBundleAlternateNames"] as? [String] ?? []
-                let declared = (bundle?.infoDictionary).flatMap(AppDisplayName.inInfo)
+                let alternates = info["CFBundleAlternateNames"] as? [String] ?? []
+                let declared = AppDisplayName.inInfo(info)
                 var entry = AppEntry(
                     id: path, name: names.first ?? fileName, url: url, bundleID: bundleID,
                     kind: .application,
-                    subtitle: AppDisplayName.named(bundle?.infoDictionary?["CFBundleShortVersionString"]),
+                    subtitle: AppDisplayName.named(info["CFBundleShortVersionString"]),
                     alternateTitles: Array(names.dropFirst()) + alternates,
                     keywords: declared.map { [$0] } ?? [], iconStamp: FileIconStamp.value(for: url),
                     installedAt: try? url.resourceValues(forKeys: [.addedToDirectoryDateKey])

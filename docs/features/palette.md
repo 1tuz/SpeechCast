@@ -521,8 +521,8 @@ row sits as far from it as from the search field's hairline. That height joins t
 sizing, but the separator takes no selection index, so navigation still walks only rows. A menu
 taller than its default cap ends its viewport mid-row, so the fold never lands on a separator or section
 title, and both hairlines are one device pixel.
-The app menu groups Check for Updates and Changelog, About, Support and Settings, then Quit, under
-the version header. It shares the default cap, and its one separator above the fold sits where an
+The app menu groups Check for Updates and Changelog, About, Support, Settings and Widget Catalog,
+then Quit, under the version header. It shares the default cap, and its one separator above the fold
 app's Actions menu has its own, so both open at one height with Settings partially visible;
 scrolling or keyboard navigation reveals the rest.
 Built-in action menus mark boundaries between opening or copying, managing the item, settings, and
