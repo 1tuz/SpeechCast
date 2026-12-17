@@ -32,6 +32,8 @@ struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     var playing: Bool
     var hasItem: Bool
     var appName: String = ""
+    var accessibilityRequired: Bool? = nil
+    var metadataUnavailable: Bool? = nil
 }
 
 enum VolumeProbe {

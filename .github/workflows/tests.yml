@@ -41,6 +41,7 @@ jobs:
             SWIFT_COMPILATION_MODE=singlefile build \
             > "$RUNNER_TEMP/build.log" 2>&1; then
             grep -nE "error:|fatal|LLVM|signal" "$RUNNER_TEMP/build.log" | head -150
+            python3 -c 'import sys; s=open(sys.argv[1], errors="replace").readlines(); hits=[i for i, line in enumerate(s) if "Stack dump without" in line]; [print("".join(line[:1000] for line in s[max(0, i-30):i+25])) for i in hits]' "$RUNNER_TEMP/build.log"
             tail -80 "$RUNNER_TEMP/build.log"
             exit 1
           fi

@@ -31,19 +31,29 @@ enum MediaRemoteNowPlaying {
     static var isAvailable: Bool { Handles.getInfo != nil && Handles.sendCommand != nil }
 
   nonisolated static func capture() -> NowPlayingSnapshot {
-        guard let getInfo = Handles.getInfo else {
-            return NowPlayingSnapshot(
-                title: "", artist: "", playing: false, hasItem: false,
-                appName: String(localized: "Now playing unavailable on this Mac"))
-        }
-        let info = fetchInfo(getInfo)
+        let info = Handles.getInfo.map { fetchInfo($0) } ?? [:]
         let title = string(info, keys: ["kMRMediaRemoteNowPlayingTitle", "title"])
         let artist = string(info, keys: ["kMRMediaRemoteNowPlayingArtist", "artist"])
         let rate = number(info, keys: ["kMRMediaRemoteNowPlayingPlaybackRate", "playbackRate"]) ?? 0
         let appName = resolveAppName(info: info)
         let hasItem = !title.isEmpty || !artist.isEmpty
+        if !hasItem {
+            switch VibeNowPlaying.capture() {
+            case .track(let fields, let playing):
+                return NowPlayingSnapshot(title: fields.title, artist: fields.artist, playing: playing,
+                                          hasItem: true, appName: "Vibe")
+            case .needsAccessibility:
+                return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
+                                          appName: "Vibe", accessibilityRequired: true)
+            case .metadataUnavailable:
+                return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
+                                          metadataUnavailable: true)
+            case .unavailable: break
+            }
+        }
         return NowPlayingSnapshot(
-            title: title, artist: artist, playing: rate > 0, hasItem: hasItem, appName: appName)
+            title: title, artist: artist, playing: rate > 0, hasItem: hasItem, appName: appName,
+            metadataUnavailable: Handles.getInfo == nil ? true : nil)
     }
 
   nonisolated static func togglePlayPause() -> Bool { send(.togglePlayPause) }

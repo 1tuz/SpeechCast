@@ -15,6 +15,11 @@ catalog and Settings draw the same per-card editor. A missing Calendar or Automa
 Privacy Settings… button that opens the matching pane of System Settings. Removing a card that has
 settings asks first. Deleting a widget file in Settings asks first and moves the file to the Trash.
 
+Now Playing uses the system media service when it supplies metadata. On macOS versions that restrict
+that service, the card can also read Vibe's visible track information when Accessibility is already
+allowed, and uses Core Audio for its output state. The card does not request Accessibility itself; if
+metadata cannot be read, it reports that rather than claiming that playback has stopped.
+
 Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
 Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its
 process. Termination sends SIGTERM only after confirmation and verifies that the PID still refers to

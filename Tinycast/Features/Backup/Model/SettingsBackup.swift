@@ -49,6 +49,10 @@ struct SettingsBackup: Codable {
         var paletteDraggable: Bool?
         var animationsEnabled: Bool?
         var iconStyle: String?
+        var fileShelfEnabled: Bool?
+        var fileShelfSavesContents: Bool?
+        var fileShelfHidesWhenEmpty: Bool?
+        var fileShelfShowsThumbnails: Bool?
         var fileSearchEnabled: Bool?
         var fileSearchScopes: [String]?
         var fileSearchIgnorePatterns: [String]?
