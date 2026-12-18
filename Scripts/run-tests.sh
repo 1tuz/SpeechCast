@@ -857,6 +857,7 @@ run ACPEventTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}"
 run AgentWorkspaceTests Tinycast/Platform/AppPaths.swift "$agents/Service/AgentWorkspace.swift"
 run ACPTransportTests "${agentSupport[@]}" "$agents/Service/ACPTransport.swift"
 run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "${sessionModel[@]}" \
+                      "$model/AgentHarnessReport.swift" \
                       "$agents/Service/AgentWorkspace.swift" "$agents/Service/ACPTransport.swift" \
                       "$agents/Service/AgentSession.swift" "$agents/Service/AgentSessionStore.swift" \
                       Tests/AgentFixtures.swift
@@ -865,6 +866,8 @@ run AgentSessionStoreTests Tinycast/Features/AI/Model/JSONValue.swift Tinycast/P
                            "$model/ACPPlans.swift" "$model/ACPSessionOptions.swift" \
                            "$model/AgentMCPServer.swift" \
                            "$model/AgentSessionRecord.swift" "$model/ACPTranscriptSnapshot.swift" \
+                           "$model/AgentHarnessReport.swift" "$model/ACPCapabilities.swift" \
+                           "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
                            "$agents/Service/AgentSessionStore.swift"
 run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "$model/ACPCapabilities.swift" \
                            "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
@@ -879,6 +882,9 @@ run AgentHarnessTests  Tinycast/Features/AI/Model/JSONValue.swift "$model/ACPCon
                        "$model/AgentSessionState.swift" "$model/AgentActivity.swift" "$model/AgentHarness.swift" \
                        "$model/AgentHarnessCatalog.swift" "$model/AgentHarnessConfiguration.swift" \
                        "$model/AgentMCPServer.swift" "$model/AgentSessionRecord.swift" \
+                       "$model/AgentHarnessReport.swift" "$model/ACPConfigOption.swift" \
+                       "$model/ACPSessionOptions.swift" "$model/ACPCapabilities.swift" \
+                       "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
                        "$model/ComputerUseBackend.swift" "$model/ComputerUsePolicy.swift"
 run AgentSettingsTests Tinycast/Features/Settings/AppSettingsKey.swift \
                        "$model/AgentHarness.swift" "$model/AgentHarnessCatalog.swift" \

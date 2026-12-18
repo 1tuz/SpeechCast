@@ -8,6 +8,7 @@ struct AgentSessionStoreTests {
         try await legacyAndFailures()
         try await removal()
         try await recencyBound()
+        try await reportCache()
         print("Agent session store: passed")
     }
 
@@ -158,10 +159,36 @@ struct AgentSessionStoreTests {
         try expect(untrimmed.records == Array(under))
     }
 
-    static func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #filePath,
-                       line: UInt = #line) throws {
+    @MainActor
+    static func reportCache() async throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/review/store-reports-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(in: root)
+        try expect(store.loadReports().isEmpty)
+        let fresh = AgentHarnessReport(
+            harnessID: "codex", executable: "/usr/local/bin/codex-acp", checkedAt: Date(),
+            agent: nil, capabilities: ACPCapabilities(), auth: nil, options: nil, failure: nil)
+        let retired = AgentHarnessReport(
+            harnessID: "custom/gone", executable: "/usr/local/bin/gone-acp", checkedAt: Date(),
+            agent: nil, capabilities: nil, auth: nil, options: nil, failure: nil)
+        await store.saveReports(["codex": fresh, "custom/gone": retired], keeping: ["codex"])
+        let loaded = store.loadReports()
+        try expect(loaded.count == 1 && loaded["codex"] == fresh,
+                   "reports outside the known adapters are dropped")
+        // An empty bounded set clears the file instead of leaving stale answers behind.
+        await store.saveReports([:], keeping: [])
+        try expect(store.loadReports().isEmpty)
+        try Data("not json".utf8).write(
+            to: root.appending(path: "Agents").appending(path: "harness-reports.json"))
+        try expect(store.loadReports().isEmpty)
+    }
+
+    static func expect(_ condition: @autoclosure () -> Bool, _ note: @autoclosure () -> String = "",
+                       file: StaticString = #filePath, line: UInt = #line) throws {
         guard condition() else {
-            fputs("expect failed at \(file):\(line)\n", stderr)
+            fputs("expect failed at \(file):\(line) \(note())\n", stderr)
             throw TestFailure.assertion
         }
     }

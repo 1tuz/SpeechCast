@@ -62,6 +62,28 @@ final class AgentSessionStore {
         try await Self.remove(url)
     }
 
+    // MARK: Probe reports
+
+    /// The preflight handshake cache, keyed by harness id; missing or corrupt reads as empty.
+    func loadReports() -> [String: AgentHarnessReport] {
+        guard let data = try? Data(contentsOf: reportsURL) else { return [:] }
+        guard let reports = try? JSONDecoder().decode([String: AgentHarnessReport].self, from: data)
+        else { return [:] }
+        return reports
+    }
+
+    /// Bounded to the adapters that exist: ids outside `keeping` are dropped from the file.
+    func saveReports(_ reports: [String: AgentHarnessReport], keeping harnessIDs: Set<String>) async {
+        let bounded = reports.filter { harnessIDs.contains($0.key) }
+        guard !bounded.isEmpty || FileManager.default.fileExists(atPath: reportsURL.path) else { return }
+        // A diagnostics cache; losing one write is not something to report.
+        try? await Self.write(bounded, to: reportsURL)
+    }
+
+    private var reportsURL: URL {
+        directory.appending(path: "harness-reports.json")
+    }
+
     /// Only for termination, where an async write cannot be awaited.
     func saveNow(_ records: [AgentSessionRecord]) {
         guard let data = try? JSONEncoder().encode(Self.bounded(records)) else { return }

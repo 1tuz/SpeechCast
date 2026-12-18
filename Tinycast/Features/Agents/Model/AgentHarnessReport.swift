@@ -15,4 +15,17 @@ struct AgentHarnessReport: Codable, Equatable, Sendable {
     var isReachable: Bool {
         failure == nil && capabilities != nil
     }
+
+    /// A cached answer is trusted this long, counted per harness id and executable path.
+    static let freshFor: TimeInterval = 24 * 60 * 60
+
+    /// A report answers for one harness at one path; a failure never counts as fresh.
+    static func isFresh(
+        _ report: AgentHarnessReport?, for harnessID: String, executable: String, now: Date
+    ) -> Bool {
+        guard let report, report.harnessID == harnessID, report.executable == executable,
+            report.failure == nil
+        else { return false }
+        return now.timeIntervalSince(report.checkedAt) < freshFor
+    }
 }

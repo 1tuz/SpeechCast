@@ -254,6 +254,31 @@ struct AgentHarnessTests {
         precondition(server == AgentMCPServer(id: server.id, name: "example", command: "/bin/example",
                                               arguments: ["--safe"]))
         try roundTrip(server)
+
+        // A report answers for one harness at one executable path, for a day, unless it failed.
+        let now = Date()
+        let report = AgentHarnessReport(
+            harnessID: "codex", executable: "/usr/local/bin/codex-acp", checkedAt: now,
+            agent: nil, capabilities: ACPCapabilities(), auth: nil, options: nil, failure: nil)
+        precondition(AgentHarnessReport.isFresh(report, for: "codex",
+                                                executable: "/usr/local/bin/codex-acp", now: now))
+        precondition(AgentHarnessReport.isFresh(report, for: "codex",
+                                                executable: "/usr/local/bin/codex-acp",
+                                                now: now.addingTimeInterval(24 * 60 * 60 - 1)))
+        precondition(!AgentHarnessReport.isFresh(report, for: "codex",
+                                                 executable: "/usr/local/bin/codex-acp",
+                                                 now: now.addingTimeInterval(24 * 60 * 60)))
+        precondition(!AgentHarnessReport.isFresh(report, for: "codex", executable: "/opt/bin/codex-acp", now: now))
+        precondition(!AgentHarnessReport.isFresh(report, for: "claude",
+                                                 executable: "/usr/local/bin/codex-acp", now: now))
+        precondition(!AgentHarnessReport.isFresh(nil, for: "codex",
+                                                 executable: "/usr/local/bin/codex-acp", now: now))
+        let failed = AgentHarnessReport(
+            harnessID: "codex", executable: "/usr/local/bin/codex-acp", checkedAt: now,
+            agent: nil, capabilities: nil, auth: nil, options: nil, failure: "boom")
+        precondition(!AgentHarnessReport.isFresh(failed, for: "codex",
+                                                 executable: "/usr/local/bin/codex-acp", now: now))
+        try roundTrip(report)
         print("Agent harnesses: passed")
     }
 
