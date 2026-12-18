@@ -393,7 +393,8 @@ final class WidgetCoordinator {
                 }
                 kubernetesNamespaces.removeValue(forKey: id)
             }
-            kubernetesAttempts[id] = Date().addingTimeInterval(-28)
+            let interval = max(5, board.slots[index].settings.kubernetes?.refreshInterval ?? 30)
+            kubernetesAttempts[id] = Date().addingTimeInterval(-Double(interval) + 2)
             kubernetes.removeValue(forKey: id)
         }
         if board.slots[index].settings.endpointURL != previous.endpointURL {
@@ -1230,9 +1231,11 @@ final class WidgetCoordinator {
     }
 
     private func refreshKubernetesIfStale(_ slot: WidgetSlot) {
-        guard kubernetesTasks[slot.id] == nil,
-              kubernetesAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
-              let profile = slot.settings.kubernetes else { return }
+        guard let profile = slot.settings.kubernetes,
+              kubernetesTasks[slot.id] == nil,
+              kubernetesAttempts[slot.id].map({
+                  Date().timeIntervalSince($0) >= Double(max(5, profile.refreshInterval ?? 30))
+              }) ?? true else { return }
         let resource = slot.settings.kubernetesResource ?? .pods
         guard resource.query.arguments(profile: profile) != nil else { return }
         kubernetesAttempts[slot.id] = Date()

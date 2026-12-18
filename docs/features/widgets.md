@@ -151,6 +151,10 @@ visible, with a 30-second refresh interval and a short timeout. It does not pers
 or headers. URLs containing embedded credentials are rejected. Each duplicated card keeps its own
 address and result.
 
+Each profile refreshes while visible every 15, 30 (default), 60 or 300 seconds. The scale counts
+non-terminating pods by Ready, Pending and Error. Hover for counts. A rollout remains pending
+until the controller observes the generation and all old replicas have been replaced.
+
 The Kubernetes card requires an explicit kubeconfig, context and namespace for each profile.
 Contexts and namespaces are loaded on request; `kubectl` is never asked to switch the global context.
 Resource lists and metrics refresh only while the card is visible. Selecting a pod reads at most 50

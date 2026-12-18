@@ -225,6 +225,7 @@ struct WidgetKubernetesProfile: Codable, Equatable, Sendable {
     var context: String
     var namespace: String
     var workload: String?
+    var refreshInterval: Int?
 }
 
 enum WidgetKubernetesResource: String, Codable, CaseIterable, Sendable {

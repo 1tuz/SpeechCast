@@ -160,7 +160,23 @@ struct KubernetesRunnerTests {
             }
         }
         precondition(scoped.rows.map(\.id) == ["included"] && scoped.workloads == ["api"])
+        precondition(scoped.podCounts.pending == 1 && scoped.podCounts.error == 0)
         precondition(scoped.health == String(localized: "Pending") && scoped.rollout == "1/2 · 2/2")
+        let completeDeployment = Data(String(decoding: deployments, as: UTF8.self)
+            .replacingOccurrences(of: "\"readyReplicas\": 1,", with: "\"replicas\": 2, \"availableReplicas\": 2, \"readyReplicas\": 2,").utf8)
+        func health(_ deployment: Data) -> String? {
+            KubernetesWidgetSnapshot.fetch(profile: profile, resource: .pods) { query in
+                switch query {
+                case .deployments: .success(deployment)
+                case .pods: .success(workloadPods)
+                default: .failed
+                }
+            }.health
+        }
+        precondition(health(completeDeployment) == String(localized: "Ready"))
+        let oldReplicas = Data(String(decoding: completeDeployment, as: UTF8.self)
+            .replacingOccurrences(of: "\"replicas\": 2, \"availableReplicas\"", with: "\"replicas\": 3, \"availableReplicas\"").utf8)
+        precondition(health(oldReplicas) == String(localized: "Pending"))
         let failedPods = Data(#"""
             {
               "items": [
@@ -195,6 +211,7 @@ struct KubernetesRunnerTests {
             default: .failed
             }
         }
+        precondition(failed.podCounts.error == 1)
         precondition(failed.health == String(localized: "Error"))
         let unscoped = WidgetKubernetesProfile(kubeconfig: "/tmp/config", context: "test", namespace: "default")
         let independent = KubernetesWidgetSnapshot.fetch(profile: unscoped, resource: .pods) { query in

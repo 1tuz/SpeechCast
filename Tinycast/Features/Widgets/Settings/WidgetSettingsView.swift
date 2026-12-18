@@ -434,6 +434,20 @@ struct WidgetKubernetesSettings: View {
                 TextField("Namespace", text: field(\.namespace))
                 choiceMenu(namespaces: true)
             }
+            Picker("Refresh interval", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.kubernetes?.refreshInterval ?? 30 },
+                set: { value in
+                    widgets.updateSettings(slotID) { settings in
+                        var profile = settings.kubernetes ?? WidgetKubernetesProfile(kubeconfig: "", context: "", namespace: "")
+                        profile.refreshInterval = value
+                        settings.kubernetes = profile
+                    }
+                })) {
+                    ForEach([15, 30, 60, 300], id: \.self) { seconds in
+                        Text(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide)))
+                            .tag(seconds)
+                    }
+                }
             if let error = widgets.kubernetesContexts[slotID]?.error ?? widgets.kubernetesNamespaces[slotID]?.error {
                 Text(error).font(.caption).foregroundStyle(Theme.Colors.textSecondary)
             }
