@@ -16,7 +16,7 @@ enum KubernetesCommandRunner {
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
-    static func run(executable: String, arguments: [String]) -> KubernetesCommandResult {
+    static func run(executable: String, arguments: [String], limit: off_t = 256 * 1024) -> KubernetesCommandResult {
         guard !Task<Never, Never>.isCancelled else { return .cancelled }
         guard FileManager.default.isExecutableFile(atPath: executable) else { return .unavailable }
         var template = Array((NSTemporaryDirectory() + "speechcast-kubectl-XXXXXX").utf8CString)
@@ -42,7 +42,9 @@ enum KubernetesCommandRunner {
         let allocated = ([executable] + arguments).map { strdup($0) }
         defer { allocated.forEach { free($0) } }
         guard allocated.allSatisfy({ $0 != nil }) else { return .failed }
-        let environment = ProcessInfo.processInfo.environment.map { strdup("\($0.key)=\($0.value)") }
+        // Finder's PATH may omit kubectl itself and its OIDC credential plugin.
+        let environment = ExecutableLocator.environment(running: URL(fileURLWithPath: executable))
+            .map { strdup("\($0.key)=\($0.value)") }
         defer { environment.forEach { free($0) } }
         guard environment.allSatisfy({ $0 != nil }) else { return .failed }
         var argv = allocated + [nil]
@@ -57,7 +59,6 @@ enum KubernetesCommandRunner {
         }
         guard code == 0 else { return .failed }
         let deadline = ProcessInfo.processInfo.systemUptime + 10
-        let limit: off_t = 256 * 1024
         var status: Int32 = 0
         while true {
             let result = waitpid(pid, &status, WNOHANG)
@@ -106,7 +107,8 @@ struct KubernetesWidgetSnapshot: Sendable {
     static func fetch(executable: String, profile: WidgetKubernetesProfile, resource: WidgetKubernetesResource) -> Self {
         fetch(profile: profile, resource: resource) { query in
             guard let arguments = query.arguments(profile: profile) else { return .failed }
-            return KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            let limit: off_t = query == .pods ? 24 * 1024 * 1024 : 256 * 1024
+            return KubernetesCommandRunner.run(executable: executable, arguments: arguments, limit: limit)
         }
     }
 

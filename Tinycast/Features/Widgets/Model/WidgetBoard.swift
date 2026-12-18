@@ -221,11 +221,46 @@ struct WidgetBoard: Codable, Equatable, Sendable {
 
 /// Connection selection belongs to a widget instance and never alters kubectl's current context.
 struct WidgetKubernetesProfile: Codable, Equatable, Sendable {
+    struct Context: Codable, Equatable, Hashable, Sendable {
+        let kubeconfig: String
+        let name: String
+        let namespace: String
+        let workload: String?
+    }
+
     var kubeconfig: String
     var context: String
     var namespace: String
     var workload: String?
     var refreshInterval: Int?
+    var savedContexts: [Context]?
+
+    var current: Context {
+        Context(kubeconfig: kubeconfig, name: context, namespace: namespace, workload: workload)
+    }
+
+    mutating func saveContext() {
+        guard WidgetKubernetesQuery.pods.arguments(profile: self) != nil else { return }
+        var saved = savedContexts ?? []
+        if let index = saved.firstIndex(where: { $0.kubeconfig == kubeconfig && $0.name == context }) {
+            saved[index] = current
+        } else {
+            saved.append(current)
+        }
+        savedContexts = saved
+    }
+
+    mutating func select(_ target: Context) {
+        guard savedContexts?.contains(target) == true else { return }
+        if savedContexts?.contains(where: { $0.name == context && $0.kubeconfig == kubeconfig }) == true {
+            if target.name == context && target.kubeconfig == kubeconfig { return }
+            saveContext()
+        }
+        kubeconfig = target.kubeconfig
+        context = target.name
+        namespace = target.namespace
+        workload = target.workload
+    }
 }
 
 enum WidgetKubernetesResource: String, Codable, CaseIterable, Sendable {

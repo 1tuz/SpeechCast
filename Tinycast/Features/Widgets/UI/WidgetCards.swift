@@ -756,6 +756,10 @@ private struct WeatherWidget: View {
                         }
                     }
                 }
+            } else if widgets.weatherFailures[slot.id] != nil {
+                WidgetState(message: String(localized: "Unavailable"))
+                Button("Retry") { widgets.retryWeather(slot.id) }
+                    .buttonStyle(WidgetActionStyle())
             } else {
                 Text("Loading \(slot.settings.weatherPlace)…")
                     .font(.caption)
@@ -1516,6 +1520,14 @@ private struct KubernetesWidget: View {
     private func choiceMenu(_ title: String, namespaces: Bool) -> some View {
         let choices = namespaces ? widgets.kubernetesNamespaces[slot.id] : widgets.kubernetesContexts[slot.id]
         return Menu {
+            if !namespaces, let saved = slot.settings.kubernetes?.savedContexts, !saved.isEmpty {
+                ForEach(saved, id: \.self) { target in
+                    Button(target.name + " · " + target.namespace) {
+                        widgets.selectKubernetesContext(target, for: slot.id)
+                    }
+                }
+                Divider()
+            }
             Button(namespaces ? "Load namespaces" : "Load contexts") {
                 widgets.loadKubernetesChoices(slot.id, namespaces: namespaces)
             }
