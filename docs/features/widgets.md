@@ -7,6 +7,8 @@ independent shortcut. It opens a blank launcher with the strip for that presenta
 strip is normally hidden. The shortcut is mirrored as `widgets.launcherShortcut` in settings.json. The board and each card's settings remain in `widgets-board.json` under the app's
 Application Support directory. Widget sampling stops when the launcher is hidden; system, storage,
 Git, weather and media probes run only for visible cards.
+Cyrillic city names use Russian geocoding. A failed weather request keeps the last snapshot or
+shows Retry when empty. Automatic retries wait a minute.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
 settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
 continue to use the original card id.
@@ -165,6 +167,9 @@ non-terminating pods by Ready, Pending and Error. Hover for counts. A rollout re
 until the controller observes the generation and all old replicas have been replaced.
 
 The Kubernetes card requires an explicit kubeconfig, context and namespace for each profile.
+Use Save in the Context menu in Settings to remember a file and context. In the expanded card,
+choose a saved context to restore its kubeconfig, namespace and workload in one step. Only paths
+and selection metadata are stored. Pod replies are capped at 24 MiB for large namespaces.
 Contexts and namespaces are loaded on request; `kubectl` is never asked to switch the global context.
 Resource lists and metrics refresh only while the card is visible. Selecting a pod reads at most 50
 lines and 16 KiB of logs; log text stays in memory and is discarded on collapse or hide. Commands run

@@ -164,13 +164,21 @@ enum WeatherProbe {
         var longitude: Double
     }
 
-    private static func geocode(_ place: String) async -> Point? {
+    static func geocodingURL(_ place: String) -> URL? {
         var parts = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")
         parts?.queryItems = [
             URLQueryItem(name: "name", value: place),
             URLQueryItem(name: "count", value: "1"),
         ]
-        guard let url = parts?.url, let json = await get(url),
+        // Open-Meteo indexes translated place names under their search language.
+        if place.range(of: #"\p{Cyrillic}"#, options: .regularExpression) != nil {
+            parts?.queryItems?.append(URLQueryItem(name: "language", value: "ru"))
+        }
+        return parts?.url
+    }
+
+    private static func geocode(_ place: String) async -> Point? {
+        guard let url = geocodingURL(place), let json = await get(url),
             let results = json["results"] as? [[String: Any]], let first = results.first,
             let latitude = first["latitude"] as? Double, let longitude = first["longitude"] as? Double
         else { return nil }
