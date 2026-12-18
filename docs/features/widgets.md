@@ -1,9 +1,14 @@
 # Widgets
 
 The launcher displays one horizontal row of cards while its search field is empty. The card width is
-one or two units. The board and each card's settings remain in `widgets-board.json` under the app's
+one or two units. Use the disclosure button or the card menu to expand a compact profile to two or
+three units, or a wide one to three. Settings → Widgets → Show Launcher with Widgets assigns an
+independent shortcut. It opens a blank launcher with the strip for that presentation, even if the
+strip is normally hidden. The shortcut is mirrored as `widgets.launcherShortcut` in settings.json. The board and each card's settings remain in `widgets-board.json` under the app's
 Application Support directory. Widget sampling stops when the launcher is hidden; system, storage,
 Git, weather and media probes run only for visible cards.
+Cyrillic city names use Russian geocoding. A failed weather request keeps the last snapshot or
+shows Retry when empty. Automatic retries wait a minute.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
 settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
 continue to use the original card id.
@@ -19,6 +24,26 @@ Now Playing uses the system media service when it supplies metadata. On macOS ve
 that service, the card can also read Vibe's visible track information when Accessibility is already
 allowed, and uses Core Audio for its output state. The card does not request Accessibility itself; if
 metadata cannot be read, it reports that rather than claiming that playback has stopped.
+
+When system metadata is missing, a single QuickTime Player window can supply its title, play state,
+duration and position via ScriptingBridge. Click the QuickTime lock in the card to request Automation
+access. Polling never asks or launches the player. Play, Pause and seek target the same process and
+window. Previous and Next are disabled for this source.
+
+The wide player shows elapsed and total time when the player supplies both, with a scrubber when the
+system interface is available. The card rechecks track identity before seeking. System shows CPU and
+memory use plus receive/send rates for en interfaces. A first sample establishes the network baseline.
+
+Git accepts multiple folders in the native chooser. Use a row menu to copy or remove its path.
+Docker, SSH, HTTP and CI cards have a manual refresh action. Each HTTP, Docker or CI request stays
+with its profile. SSH aliases are shared, with favorites and the terminal selected per profile.
+
+The Kubernetes card uses read-only kubectl invocations with an explicit kubeconfig, context and
+namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. Expand the card to
+choose a Deployment, inspect ready and updated replica counts against the desired size, list pods
+matching its selector or read their recent logs. Events are scoped to that Deployment and those
+pods. Pod lists prioritize problems. Metrics require access to the cluster metrics API. Selecting
+all workloads restores namespace-wide results. No action switches the global context.
 
 Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
 Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its
@@ -133,7 +158,14 @@ visible, with a 30-second refresh interval and a short timeout. It does not pers
 or headers. URLs containing embedded credentials are rejected. Each duplicated card keeps its own
 address and result.
 
+Each profile refreshes while visible every 15, 30 (default), 60 or 300 seconds. The scale counts
+non-terminating pods by Ready, Pending and Error. Hover for counts. A rollout remains pending
+until the controller observes the generation and all old replicas have been replaced.
+
 The Kubernetes card requires an explicit kubeconfig, context and namespace for each profile.
+Use Save in the Context menu in Settings to remember a file and context. In the expanded card,
+choose a saved context to restore its kubeconfig, namespace and workload in one step. Only paths
+and selection metadata are stored. Pod replies are capped at 24 MiB for large namespaces.
 Contexts and namespaces are loaded on request; `kubectl` is never asked to switch the global context.
 Resource lists and metrics refresh only while the card is visible. Selecting a pod reads at most 50
 lines and 16 KiB of logs; log text stays in memory and is discarded on collapse or hide. Commands run

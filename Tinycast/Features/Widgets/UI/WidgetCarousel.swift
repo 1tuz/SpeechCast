@@ -16,6 +16,7 @@ struct WidgetCarousel: View {
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showCatalog = false
     @State private var navigationRevision = 0
     @State private var navigationTarget: CGFloat = 0
@@ -57,7 +58,7 @@ struct WidgetCarousel: View {
                         }
                     }
                 }
-                .animation(.easeInOut(duration: 0.22), value: widgets.expandedID)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: widgets.expandedID)
                 .scrollTargetBehavior(.viewAligned)
                 .frame(height: height)
                 .padding(.horizontal, horizontalInset)
@@ -82,10 +83,12 @@ struct WidgetCarousel: View {
                 .contextMenu {
                     Button(String(localized: "Widget Catalog")) { showCatalog = true }
                     Button(
-                        widgets.board.enabled
+                        (widgets.board.enabled || core.palette.showWidgetsForSession)
                             ? String(localized: "Hide Widgets") : String(localized: "Show Widgets")
                     ) {
-                        widgets.setEnabled(!widgets.board.enabled)
+                        let enabled = !(widgets.board.enabled || core.palette.showWidgetsForSession)
+                        core.palette.showWidgetsForSession = false
+                        widgets.setEnabled(enabled)
                     }
                 }
         }
@@ -150,21 +153,18 @@ struct WidgetCarousel: View {
     }
 
     private func width(_ slot: WidgetSlot) -> CGFloat {
-        let base = WidgetLayout.cardWidth(span: slot.span, unit: unit, gap: gap)
-        return widgets.expandedID == slot.id ? base + unit + gap : base
+        WidgetLayout.width(of: slot, expanded: widgets.expandedID == slot.id, unit: unit, gap: gap)
     }
 
     private func toggleExpansion(_ slot: WidgetSlot) {
-        withAnimation(.easeInOut(duration: 0.22)) {
-            widgets.expandedID = widgets.expandedID == slot.id ? nil : slot.id
-        }
+        widgets.expandedID = widgets.expandedID == slot.id ? nil : slot.id
         guard widgets.expandedID == slot.id,
               let index = widgets.board.slots.firstIndex(where: { $0.id == slot.id }) else { return }
         let start = widths.prefix(index).reduce(0, +) + gap * CGFloat(index)
         let end = start + widths[index]
-        let target = max(start, end - widgets.stripViewport)
+        let target = start < widgets.stripOffset ? start : max(0, end - widgets.stripViewport)
         if start < widgets.stripOffset || end > widgets.stripOffset + widgets.stripViewport {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.24) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.24)) {
                 guard widgets.expandedID == slot.id else { return }
                 navigationTarget = target
                 navigationRevision += 1

@@ -25,6 +25,9 @@ struct WidgetCache: Codable, Equatable, Sendable {
 final class WidgetCoordinator {
     private(set) var board: WidgetBoard
     private(set) var cache: WidgetCache
+    private(set) var networkDown: Double?
+    private(set) var networkUp: Double?
+    private(set) var networkHistory: [Double] = []
     private(set) var isLive = false
     private(set) var visible: Set<String> = []
     var expandedID: String? {
@@ -63,7 +66,10 @@ final class WidgetCoordinator {
     private(set) var stripViewport: CGFloat = 1
     private(set) var stripContent: CGFloat = 1
 
+    @ObservationIgnored private var nowPlayingGeneration = 0
+    @ObservationIgnored private var nowPlayingControl: Task<Void, Never>?
     @ObservationIgnored private var previousTicks: CPUTicks?
+    @ObservationIgnored private var previousNetwork: NetworkCounters?
     @ObservationIgnored private var poll: Task<Void, Never>?
     @ObservationIgnored private var ticking = false
     @ObservationIgnored private var dockerTasks: [String: Task<Void, Never>] = [:]
@@ -79,6 +85,7 @@ final class WidgetCoordinator {
     @ObservationIgnored private var endpointAttempts: [String: Date] = [:]
     @ObservationIgnored private var removalConfirmations: Set<String> = []
     @ObservationIgnored private var weatherTasks: [String: Task<Void, Never>] = [:]
+    private(set) var weatherFailures: [String: Date] = [:]
     @ObservationIgnored private var gitTasks: [String: Task<[GitRepoSnapshot], Never>] = [:]
     @ObservationIgnored private var portsTask: Task<Void, Never>?
     @ObservationIgnored private var lastPorts = Date.distantPast
@@ -130,6 +137,12 @@ final class WidgetCoordinator {
         isLive = live
         poll?.cancel()
         if !live {
+            cancelNowPlaying()
+            previousTicks = nil
+            previousNetwork = nil
+            networkDown = nil
+            networkUp = nil
+            networkHistory.removeAll()
             languageTask?.cancel()
             languageTask = nil
             translationTasks.values.forEach { $0.cancel() }
@@ -188,7 +201,7 @@ final class WidgetCoordinator {
     }
 
     func cardDidAppear(_ id: String) {
-        visible.insert(id)
+        guard visible.insert(id).inserted else { return }
         if board.slot(id)?.source == WidgetKind.git.rawValue, cache.gitBySlot?[id] == nil {
             lastGit = .distantPast
         }
@@ -196,7 +209,17 @@ final class WidgetCoordinator {
     }
 
     func cardDidDisappear(_ id: String) {
-        visible.remove(id)
+        guard visible.remove(id) != nil else { return }
+        if !board.slots.contains(where: { visible.contains($0.id) && $0.source == WidgetKind.nowPlaying.rawValue }) {
+            cancelNowPlaying()
+        }
+        if !board.slots.contains(where: { visible.contains($0.id) && $0.source == WidgetKind.system.rawValue }) {
+            previousTicks = nil
+            previousNetwork = nil
+            networkDown = nil
+            networkUp = nil
+            networkHistory.removeAll()
+        }
         translationTasks.removeValue(forKey: id)?.cancel()
         translating.remove(id)
         if !hasVisibleTranslator { languageTask?.cancel(); languageTask = nil }
@@ -314,6 +337,7 @@ final class WidgetCoordinator {
         endpointAttempts.removeValue(forKey: id)
         endpoints.removeValue(forKey: id)
         cache.gitBySlot?.removeValue(forKey: id)
+        weatherFailures.removeValue(forKey: id)
         cache.weatherBySlot?.removeValue(forKey: id)
         if expandedID == id { expandedID = nil }
     }
@@ -341,6 +365,7 @@ final class WidgetCoordinator {
             lastGit = .distantPast
         }
         if board.slots[index].settings.weatherPlace != previous.weatherPlace {
+            weatherFailures.removeValue(forKey: id)
             weatherTasks.removeValue(forKey: id)?.cancel()
             cache.weatherBySlot?.removeValue(forKey: id)
         }
@@ -371,7 +396,8 @@ final class WidgetCoordinator {
                 }
                 kubernetesNamespaces.removeValue(forKey: id)
             }
-            kubernetesAttempts[id] = Date().addingTimeInterval(-28)
+            let interval = max(5, board.slots[index].settings.kubernetes?.refreshInterval ?? 30)
+            kubernetesAttempts[id] = Date().addingTimeInterval(-Double(interval) + 2)
             kubernetes.removeValue(forKey: id)
         }
         if board.slots[index].settings.endpointURL != previous.endpointURL {
@@ -455,6 +481,7 @@ final class WidgetCoordinator {
             endpointAttempts.removeValue(forKey: id)
             endpoints.removeValue(forKey: id)
             weatherTasks.removeValue(forKey: id)?.cancel()
+            weatherFailures.removeValue(forKey: id)
             gitTasks.removeValue(forKey: id)?.cancel()
             cache.weatherBySlot?.removeValue(forKey: id)
             cache.gitBySlot?.removeValue(forKey: id)
@@ -780,8 +807,24 @@ final class WidgetCoordinator {
         translationErrors[slotID] = error
     }
 
-    func refreshSSHHosts() {
-        guard isLive, hasVisibleSSH, !sshLoaded, sshTask == nil else { return }
+    func chooseRepositories(_ slotID: String) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.showsHiddenFiles = true
+        guard panel.runModal() == .OK else { return }
+        updateSettings(slotID) { settings in
+            var seen = Set(settings.gitPaths.map { ($0 as NSString).expandingTildeInPath })
+            settings.gitPaths.removeAll(where: \.isEmpty)
+            for url in panel.urls where seen.insert(url.path).inserted {
+                settings.gitPaths.append(url.path)
+            }
+        }
+    }
+
+    func refreshSSHHosts(force: Bool = false) {
+        guard isLive, hasVisibleSSH, force || !sshLoaded, sshTask == nil else { return }
         sshTask = Task.detached { [weak self] in
             let home = FileManager.default.homeDirectoryForCurrentUser
             let hosts = SSHConfigReader.hosts(config: home.appendingPathComponent(".ssh/config"), home: home)
@@ -936,8 +979,8 @@ final class WidgetCoordinator {
 
     private func refreshSystem() async {
         let previous = previousTicks
-        let sample = await Task.detached { () -> (CPUTicks?, (used: Double, total: Double)) in
-            (SystemSampler.cpuTicks(), SystemSampler.memory())
+        let sample = await Task.detached { () -> (CPUTicks?, (used: Double, total: Double), NetworkCounters?) in
+            (SystemSampler.cpuTicks(), SystemSampler.memory(), SystemSampler.network())
         }.value
         guard isLive, board.slots.contains(where: {
             visible.contains($0.id) && $0.source == WidgetKind.system.rawValue
@@ -950,6 +993,22 @@ final class WidgetCoordinator {
                 if cache.cpuHistory.count > 24 { cache.cpuHistory.removeFirst(cache.cpuHistory.count - 24) }
             }
             previousTicks = ticks
+        }
+        if let network = sample.2 {
+            if let previousNetwork, let rates = network.rates(since: previousNetwork) {
+                networkDown = rates.down
+                networkUp = rates.up
+                networkHistory.append(max(rates.down, rates.up))
+                networkHistory = Array(networkHistory.suffix(24))
+            } else {
+                networkDown = nil
+                networkUp = nil
+            }
+            previousNetwork = network
+        } else {
+            previousNetwork = nil
+            networkDown = nil
+            networkUp = nil
         }
         cache.memoryUsed = sample.1.used
         cache.memoryTotal = sample.1.total
@@ -986,18 +1045,63 @@ final class WidgetCoordinator {
         }
     }
 
+    private func cancelNowPlaying() {
+        nowPlayingGeneration += 1
+        nowPlayingControl?.cancel()
+        nowPlayingControl = nil
+    }
+
+    func controlNowPlaying(_ action: @escaping @Sendable () -> Void) {
+        cancelNowPlaying()
+        let generation = nowPlayingGeneration
+        nowPlayingControl = Task {
+            let operation = Task.detached { if !Task.isCancelled { action() } }
+            await withTaskCancellationHandler {
+                await operation.value
+            } onCancel: {
+                operation.cancel()
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, isLive, generation == nowPlayingGeneration else { return }
+            nowPlayingControl = nil
+            await refreshNowPlaying()
+        }
+    }
+
+    func seekNowPlaying(_ position: Double, track: NowPlayingSnapshot) {
+        controlNowPlaying {
+            if track.quickTimeWindow != nil {
+                QuickTimeNowPlaying.control(track, seek: position)
+                return
+            }
+            let current = NowPlayingProbe.snapshot()
+            guard !Task.isCancelled, current.canSeek == true, current.sameTrack(as: track) else { return }
+            NowPlayingProbe.seek(position)
+        }
+    }
+
     private func refreshNowPlaying() async {
+        guard nowPlayingControl == nil else { return }
+        nowPlayingGeneration += 1
+        let generation = nowPlayingGeneration
         let snapshot = await Task.detached { NowPlayingProbe.snapshot() }.value
-        guard isLive, board.slots.contains(where: {
+        guard !Task.isCancelled, generation == nowPlayingGeneration, isLive, board.slots.contains(where: {
             visible.contains($0.id) && $0.source == WidgetKind.nowPlaying.rawValue
         }) else { return }
         cache.nowPlaying = snapshot
+    }
+
+    func retryWeather(_ id: String) {
+        guard isLive, visible.contains(id), let slot = board.slot(id) else { return }
+        weatherFailures.removeValue(forKey: id)
+        refreshWeatherIfStale(slot)
     }
 
     private func refreshWeatherIfStale(_ slot: WidgetSlot) {
         let trimmed = slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines)
         let cached = cache.weatherBySlot?[slot.id]
         guard !trimmed.isEmpty, weatherTasks[slot.id] == nil,
+              weatherFailures[slot.id].map({ Date().timeIntervalSince($0) >= 60 }) ?? true,
               cached.map({ Date().timeIntervalSince($0.fetchedAt) > 15 * 60 }) ?? true else { return }
         weatherTasks[slot.id] = Task { [weak self] in
             let snapshot = await WeatherProbe.fetch(place: trimmed)
@@ -1006,10 +1110,22 @@ final class WidgetCoordinator {
             guard self.isLive, self.visible.contains(slot.id),
                   self.board.slot(slot.id)?.settings.weatherPlace == slot.settings.weatherPlace else { return }
             if let snapshot {
+                self.weatherFailures.removeValue(forKey: slot.id)
                 if self.cache.weatherBySlot == nil { self.cache.weatherBySlot = [:] }
                 self.cache.weatherBySlot?[slot.id] = snapshot
+                self.persistCache()
+            } else {
+                self.weatherFailures[slot.id] = Date()
             }
-            self.persistCache()
+        }
+    }
+
+    func selectKubernetesContext(_ target: WidgetKubernetesProfile.Context, for id: String) {
+        updateSettings(id) { settings in
+            settings.kubernetes?.select(target)
+            if settings.kubernetes?.workload != nil, settings.kubernetesResource == .services {
+                settings.kubernetesResource = .pods
+            }
         }
     }
 
@@ -1092,6 +1208,27 @@ final class WidgetCoordinator {
         kubernetesLogs.removeValue(forKey: id)
     }
 
+    func refreshDocker(_ slot: WidgetSlot) {
+        guard isLive, visible.contains(slot.id), board.slot(slot.id) == slot,
+              dockerTasks[slot.id] == nil else { return }
+        dockerAttempts.removeValue(forKey: slot.id)
+        refreshDockerIfStale(slot)
+    }
+
+    func refreshCI(_ slot: WidgetSlot) {
+        guard isLive, visible.contains(slot.id), board.slot(slot.id) == slot,
+              ciTasks[slot.id] == nil else { return }
+        ciAttempts.removeValue(forKey: slot.id)
+        refreshCIIfStale(slot)
+    }
+
+    func refreshEndpoint(_ slot: WidgetSlot) {
+        guard isLive, visible.contains(slot.id), board.slot(slot.id) == slot,
+              endpointTasks[slot.id] == nil else { return }
+        endpointAttempts.removeValue(forKey: slot.id)
+        refreshEndpointIfStale(slot)
+    }
+
     private func refreshDockerIfStale(_ slot: WidgetSlot) {
         guard dockerTasks[slot.id] == nil,
               dockerAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
@@ -1121,20 +1258,21 @@ final class WidgetCoordinator {
     }
 
     private func refreshKubernetesIfStale(_ slot: WidgetSlot) {
-        guard kubernetesTasks[slot.id] == nil,
-              kubernetesAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
-              let profile = slot.settings.kubernetes else { return }
+        guard let profile = slot.settings.kubernetes,
+              kubernetesTasks[slot.id] == nil,
+              kubernetesAttempts[slot.id].map({
+                  Date().timeIntervalSince($0) >= Double(max(5, profile.refreshInterval ?? 30))
+              }) ?? true else { return }
         let resource = slot.settings.kubernetesResource ?? .pods
-        guard let arguments = resource.query.arguments(profile: profile) else { return }
+        guard resource.query.arguments(profile: profile) != nil else { return }
         kubernetesAttempts[slot.id] = Date()
         guard let executable = KubernetesCommandRunner.findExecutable() else {
             kubernetes[slot.id] = KubernetesWidgetSnapshot.parse(.unavailable, resource: resource)
             return
         }
         kubernetesTasks[slot.id] = Task.detached { [weak self] in
-            let result = KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+            let snapshot = KubernetesWidgetSnapshot.fetch(executable: executable, profile: profile, resource: resource)
             guard !Task.isCancelled else { return }
-            let snapshot = KubernetesWidgetSnapshot.parse(result, resource: resource)
             await self?.receiveKubernetes(snapshot, for: slot)
         }
     }

@@ -7,6 +7,7 @@ enum MediaRemoteNowPlaying {
     private typealias GetInfo = @convention(c) (
         DispatchQueue, @escaping @convention(block) (CFDictionary?) -> Void
     ) -> Void
+    private typealias SetElapsedTime = @convention(c) (Double) -> Void
     private typealias SendCommand = @convention(c) (Int, NSDictionary?) -> Bool
     private typealias GetPID = @convention(c) (
         DispatchQueue, @escaping @convention(block) (Int32) -> Void
@@ -17,6 +18,7 @@ enum MediaRemoteNowPlaying {
             "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote", RTLD_LAZY)
         static let getInfo: GetInfo? = symbol("MRMediaRemoteGetNowPlayingInfo")
         static let sendCommand: SendCommand? = symbol("MRMediaRemoteSendCommand")
+        static let setElapsedTime: SetElapsedTime? = symbol("MRMediaRemoteSetElapsedTime")
         static let getPID: GetPID? = symbol("MRMediaRemoteGetNowPlayingApplicationPID")
     }
 
@@ -32,9 +34,17 @@ enum MediaRemoteNowPlaying {
 
   nonisolated static func capture() -> NowPlayingSnapshot {
         let info = Handles.getInfo.map { fetchInfo($0) } ?? [:]
-        let title = string(info, keys: ["kMRMediaRemoteNowPlayingTitle", "title"])
-        let artist = string(info, keys: ["kMRMediaRemoteNowPlayingArtist", "artist"])
-        let rate = number(info, keys: ["kMRMediaRemoteNowPlayingPlaybackRate", "playbackRate"]) ?? 0
+        let title = string(info, keys: ["kMRMediaRemoteNowPlayingInfoTitle", "kMRMediaRemoteNowPlayingTitle", "title"])
+        let artist = string(info, keys: ["kMRMediaRemoteNowPlayingInfoArtist", "kMRMediaRemoteNowPlayingArtist", "artist"])
+        let rawRate = number(info, keys: [
+            "kMRMediaRemoteNowPlayingInfoPlaybackRate", "kMRMediaRemoteNowPlayingPlaybackRate", "playbackRate"])
+        let rate = rawRate.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil } ?? 0
+        let rawDuration = number(info, keys: ["kMRMediaRemoteNowPlayingInfoDuration", "duration"])
+        let duration = rawDuration.flatMap { $0.isFinite && $0 > 0 && $0 < Double(Int.max) ? $0 : nil }
+        let elapsed = NowPlayingSnapshot.position(
+            elapsed: number(info, keys: ["kMRMediaRemoteNowPlayingInfoElapsedTime", "elapsedTime"]),
+            duration: duration, rate: rate,
+            timestamp: info["kMRMediaRemoteNowPlayingInfoTimestamp"] as? Date, now: Date())
         let appName = resolveAppName(info: info)
         let hasItem = !title.isEmpty || !artist.isEmpty
         if !hasItem {
@@ -46,14 +56,24 @@ enum MediaRemoteNowPlaying {
                 return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
                                           appName: "Vibe", accessibilityRequired: true)
             case .metadataUnavailable:
+                if let movie = QuickTimeNowPlaying.capture() { return movie }
                 return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
                                           metadataUnavailable: true)
-            case .unavailable: break
+            case .unavailable:
+                if let movie = QuickTimeNowPlaying.capture() { return movie }
             }
         }
         return NowPlayingSnapshot(
             title: title, artist: artist, playing: rate > 0, hasItem: hasItem, appName: appName,
-            metadataUnavailable: Handles.getInfo == nil ? true : nil)
+            metadataUnavailable: info.isEmpty ? true : nil,
+            elapsed: elapsed, duration: duration,
+            canSeek: Handles.setElapsedTime != nil && elapsed != nil && duration != nil,
+            trackID: string(info, keys: ["kMRMediaRemoteNowPlayingInfoUniqueIdentifier", "uniqueIdentifier"]))
+    }
+
+  nonisolated static func seek(_ seconds: Double) {
+        guard seconds.isFinite, seconds >= 0 else { return }
+        Handles.setElapsedTime?(seconds)
     }
 
   nonisolated static func togglePlayPause() -> Bool { send(.togglePlayPause) }
@@ -109,8 +129,9 @@ enum MediaRemoteNowPlaying {
 
   nonisolated private static func number(_ info: [String: Any], keys: [String]) -> Double? {
         for key in keys {
-            if let value = info[key] as? NSNumber { return value.doubleValue }
-            if let value = info[key] as? Double { return value }
+            if let value = info[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() {
+                return value.doubleValue
+            }
         }
         return nil
     }

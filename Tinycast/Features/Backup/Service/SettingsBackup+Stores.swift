@@ -88,6 +88,7 @@ extension SettingsBackup {
 
         let hk = core.hotKeys
         var hotkeys = HotkeyBackup()
+        hotkeys.showWidgetLauncher = hk.binding(for: .showWidgetLauncher)
         hotkeys.togglePalette = hk.binding(for: .togglePalette)
         hotkeys.commands = Dictionary(
             uniqueKeysWithValues: CommandID.allCases.compactMap { id in
@@ -520,6 +521,7 @@ extension SettingsBackup {
             hk.setBinding(binding, for: action)
             count += 1
         }
+        if let b = hotkeys.showWidgetLauncher { apply(b, .showWidgetLauncher) }
         if let b = hotkeys.togglePalette { apply(b, .togglePalette) }
         for (rawID, b) in hotkeys.commands ?? [:] {
             guard let action = CommandID(rawValue: rawID)?.hotKeyAction else { continue }

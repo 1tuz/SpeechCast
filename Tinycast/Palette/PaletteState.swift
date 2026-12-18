@@ -25,6 +25,7 @@ final class PaletteState {
     var emojiCategoryFilter: EmojiCategoryFilter = .all
     /// Nil means the configured default; zoom only overrides it for this picker session.
     var emojiGridColumnsOverride: EmojiGridColumns?
+    var showWidgetsForSession = false
     /// Ordering out leaves the SwiftUI tree mounted, so a media preview needs this to stop playing.
     private(set) var isVisible = false
     /// Changes every time the palette is shown so the search field can re-focus.
@@ -81,6 +82,7 @@ final class PaletteState {
     private(set) var menuPresentationToken = UUID()
 
     func noteVisible(_ visible: Bool) {
+        if !visible { showWidgetsForSession = false }
         isVisible = visible
     }
 

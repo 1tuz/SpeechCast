@@ -376,6 +376,10 @@ final class AppCore {
             hotKeys.modifierTapMonitor.healthTicker = healthTicker
             snippetListener.healthTicker = healthTicker
 
+            hotKeys.onShowWidgetLauncher = { [weak self] in
+                self?.palette.showWidgetsForSession = true
+                self?.paletteCoordinator.showPalette(mode: .launcher, seeding: "")
+            }
             hotKeys.onTogglePalette = { [weak self] in self?.paletteCoordinator.togglePalette() }
             hotKeys.onVoiceAskKeyDown = { [weak self] in self?.speechVoice.hotKeyDown() }
             hotKeys.onVoiceAskKeyUp = { [weak self] in self?.speechVoice.hotKeyUp() }
@@ -599,7 +603,7 @@ final class AppCore {
             return settings.quicklinksEnabled && quicklinks.quicklink(id: id)?.isEnabled == true
         case .appleShortcut: return settings.appleShortcutsEnabled
         case .extensionCommand: return settings.extensionsEnabled
-        case .togglePalette, .app, .settingsPane, .systemAction: return true
+        case .togglePalette, .showWidgetLauncher, .app, .settingsPane, .systemAction: return true
         }
     }
 
@@ -631,7 +635,7 @@ final class AppCore {
             return appIndex.apps.first { $0.kind == .extensionCommand && $0.id == entryID }?.name
         case .workflow(let id):
             return workflows.workflow(id: id)?.name
-        case .togglePalette, .voiceAsk, .dictation, .command, .systemAction, .windowCommand:
+        case .togglePalette, .showWidgetLauncher, .voiceAsk, .dictation, .command, .systemAction, .windowCommand:
             return nil
         }
     }

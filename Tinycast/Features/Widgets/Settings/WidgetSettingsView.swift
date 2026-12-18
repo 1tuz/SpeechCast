@@ -20,6 +20,9 @@ struct WidgetSettingsView: View {
                         "A horizontal card strip under the launcher search field when the field is empty."
                     )
                 }
+                SettingsRow(title: "Show Launcher with Widgets", anchor: .widgetsCarousel) {
+                    ShortcutRecorder(action: .showWidgetLauncher)
+                }
                 Picker("Scroll direction", selection: Binding(
                     get: { widgets.board.scrollDirection ?? .horizontal },
                     set: { widgets.setScrollDirection($0) })) {
@@ -320,6 +323,14 @@ struct WidgetSlotEditor: View {
         TextField("Profile name", text: settingsText(slotID, get: { $0.profileName ?? "" }) { text, settings in
             settings.profileName = text.isEmpty ? nil : text
         })
+        if widgets.board.slot(slotID)?.span == .compact {
+            Picker("Expanded size", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.expandedSlots ?? 2 },
+                set: { size in widgets.updateSettings(slotID) { $0.expandedSlots = size == 3 ? 3 : nil } })) {
+                Text(verbatim: "2×").tag(2)
+                Text(verbatim: "3×").tag(3)
+            }
+        }
         if let profiles = widgets.cache.documents[source]?.profiles, !profiles.isEmpty {
             Picker("Profile name", selection: Binding(
                 get: { widgets.board.slot(slotID)?.settings.jsonProfile ?? "" },
@@ -331,12 +342,12 @@ struct WidgetSlotEditor: View {
             TextField(
                 "Repositories, one path per line",
                 text: settingsText(slotID, get: { $0.gitPaths.joined(separator: "\n") }) { text, settings in
-                    // Preserve the trailing empty line while the next path is being entered.
-                    // The probe ignores empty lines when it reads the saved paths.
+                    // Keep the trailing empty line while the next path is being entered.
                     settings.gitPaths = text.components(separatedBy: "\n")
                 },
                 axis: .vertical)
                 .lineLimit(2...4)
+            Button("Choose Folders…") { widgets.chooseRepositories(slotID) }
         } else if source == WidgetKind.cicd.rawValue {
             WidgetCISettings(slotID: slotID).id(slotID)
         } else if source == WidgetKind.ssh.rawValue {
@@ -402,7 +413,19 @@ struct WidgetKubernetesSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            TextField("Kubeconfig path", text: field(\.kubeconfig))
+            HStack {
+                TextField("Kubeconfig path", text: field(\.kubeconfig))
+                Button("Choose…") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseFiles = true
+                    panel.canChooseDirectories = false
+                    panel.allowsMultipleSelection = false
+                    panel.showsHiddenFiles = true
+                    if panel.runModal() == .OK, let url = panel.url {
+                        field(\.kubeconfig).wrappedValue = url.path
+                    }
+                }
+            }
             HStack {
                 TextField("Context", text: field(\.context))
                 choiceMenu(namespaces: false)
@@ -411,6 +434,20 @@ struct WidgetKubernetesSettings: View {
                 TextField("Namespace", text: field(\.namespace))
                 choiceMenu(namespaces: true)
             }
+            Picker("Refresh interval", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.kubernetes?.refreshInterval ?? 30 },
+                set: { value in
+                    widgets.updateSettings(slotID) { settings in
+                        var profile = settings.kubernetes ?? WidgetKubernetesProfile(kubeconfig: "", context: "", namespace: "")
+                        profile.refreshInterval = value
+                        settings.kubernetes = profile
+                    }
+                })) {
+                    ForEach([15, 30, 60, 300], id: \.self) { seconds in
+                        Text(Duration.seconds(seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide)))
+                            .tag(seconds)
+                    }
+                }
             if let error = widgets.kubernetesContexts[slotID]?.error ?? widgets.kubernetesNamespaces[slotID]?.error {
                 Text(error).font(.caption).foregroundStyle(Theme.Colors.textSecondary)
             }
@@ -421,6 +458,19 @@ struct WidgetKubernetesSettings: View {
     private func choiceMenu(namespaces: Bool) -> some View {
         let values = namespaces ? widgets.kubernetesNamespaces[slotID]?.values : widgets.kubernetesContexts[slotID]?.values
         return Menu {
+            if !namespaces, let profile = widgets.board.slot(slotID)?.settings.kubernetes {
+                ForEach(profile.savedContexts ?? [], id: \.self) { target in
+                    Menu(target.name + " · " + target.namespace) {
+                        Button(target.kubeconfig) { widgets.selectKubernetesContext(target, for: slotID) }
+                        Button("Remove") {
+                            widgets.updateSettings(slotID) { $0.kubernetes?.savedContexts?.removeAll { $0 == target } }
+                        }
+                    }
+                }
+                Button("Save") { widgets.updateSettings(slotID) { $0.kubernetes?.saveContext() } }
+                    .disabled(WidgetKubernetesQuery.pods.arguments(profile: profile) == nil)
+                Divider()
+            }
             Button(namespaces ? "Load namespaces" : "Load contexts") {
                 widgets.loadKubernetesChoices(slotID, namespaces: namespaces)
             }
@@ -440,6 +490,11 @@ struct WidgetKubernetesSettings: View {
             set: { value in
                 widgets.updateSettings(slotID) { settings in
                     var profile = settings.kubernetes ?? WidgetKubernetesProfile(kubeconfig: "", context: "", namespace: "")
+                    if profile[keyPath: key] != value {
+                        if key == \.kubeconfig { profile.context = ""; profile.namespace = "" }
+                        if key == \.context { profile.namespace = "" }
+                        profile.workload = nil
+                    }
                     profile[keyPath: key] = value
                     settings.kubernetes = profile
                 }
