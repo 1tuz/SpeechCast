@@ -38,10 +38,13 @@ struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     var duration: Double?
     var canSeek: Bool?
     var trackID: String?
+    var quickTimeWindow: Int?
+    var quickTimeAccessRequired: Bool?
 
     func sameTrack(as other: Self) -> Bool {
         hasItem && other.hasItem && title == other.title && artist == other.artist
             && appName == other.appName && duration == other.duration && trackID == other.trackID
+            && quickTimeWindow == other.quickTimeWindow
     }
 
     static func position(elapsed: Double?, duration: Double?, rate: Double?, timestamp: Date?, now: Date) -> Double? {
@@ -200,7 +203,10 @@ enum WeatherProbe {
 enum NowPlayingProbe {
     static func snapshot() -> NowPlayingSnapshot { MediaRemoteNowPlaying.capture() }
 
-    static func toggle() { _ = MediaRemoteNowPlaying.togglePlayPause() }
+    static func toggle(_ track: NowPlayingSnapshot) {
+        if track.quickTimeWindow != nil { QuickTimeNowPlaying.control(track) }
+        else { _ = MediaRemoteNowPlaying.togglePlayPause() }
+    }
 
     static func next() { _ = MediaRemoteNowPlaying.nextTrack() }
 

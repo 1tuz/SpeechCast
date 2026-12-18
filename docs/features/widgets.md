@@ -23,6 +23,11 @@ that service, the card can also read Vibe's visible track information when Acces
 allowed, and uses Core Audio for its output state. The card does not request Accessibility itself; if
 metadata cannot be read, it reports that rather than claiming that playback has stopped.
 
+When system metadata is missing, a single QuickTime Player window can supply its title, play state,
+duration and position via ScriptingBridge. Click the QuickTime lock in the card to request Automation
+access. Polling never asks or launches the player. Play, Pause and seek target the same process and
+window. Previous and Next are disabled for this source.
+
 The wide player shows elapsed and total time when the player supplies both, with a scrubber when the
 system interface is available. The card rechecks track identity before seeking. System shows CPU and
 memory use plus receive/send rates for en interfaces. A first sample establishes the network baseline.

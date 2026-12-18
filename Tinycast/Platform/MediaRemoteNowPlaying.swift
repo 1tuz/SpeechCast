@@ -56,9 +56,11 @@ enum MediaRemoteNowPlaying {
                 return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
                                           appName: "Vibe", accessibilityRequired: true)
             case .metadataUnavailable:
+                if let movie = QuickTimeNowPlaying.capture() { return movie }
                 return NowPlayingSnapshot(title: "", artist: "", playing: false, hasItem: false,
                                           metadataUnavailable: true)
-            case .unavailable: break
+            case .unavailable:
+                if let movie = QuickTimeNowPlaying.capture() { return movie }
             }
         }
         return NowPlayingSnapshot(
