@@ -2,41 +2,48 @@
 
 ## Invariants
 
-- The main process owns sessions. Opening the window discovers executables and probes nothing,
-  signs in to nothing, downloads no runtime and starts no model. Closing the window leaves tasks
-  running in SpeechCast.
+- The main process owns sessions. Opening the window discovers executables. Showing the new-task
+  screen for a selected adapter runs one handshake (`initialize`, `auth/status`, `session/options`)
+  to learn what it can do. Nothing sends a prompt, signs in, downloads a runtime or starts a model.
+  Closing the window leaves tasks running in SpeechCast.
 - The selected harness or adapter runs as the current user, using its own authentication, tools and
   approval policy. A working directory or a Git worktree does not restrict filesystem access.
 - SpeechCast answers ACP permission requests only after an explicit selection. It advertises no
   filesystem or terminal capabilities. Other incoming requests receive a method-not-found error.
 - For resumable sessions the channel's Application Support directory keeps `agent-sessions.json`
   (local ID, harness, folder, agent session ID, titles, timestamps, and the granted MCP servers —
-  names, commands and arguments only) and one bounded transcript file per session: the last 400
-  transcript items with oversized tool output and media elided. No approval, stderr, server
-  environment or credential is saved by this feature. Agents can keep their own history.
+  names, commands and arguments only), one bounded transcript file per session: the last 400
+  transcript items with oversized tool output and media elided, and `harness-reports.json` for the
+  preflight probe cache. No approval, stderr, server environment or credential is saved by this
+  feature. Agents can keep their own history.
 - Sign-in state comes from `auth/status` when the harness advertises it, or from a `-32000` error.
   Signing in sends `authenticate` and then reopens the session; the harness process stays alive
   meanwhile. Cancel ends the current turn; Close ends the harness process.
 
 ## Using the manager
 
-Open **SpeechCast Agents** from the launcher or menu bar. Choose an installed agent and a working
-folder, enter a prompt, then press Command-Return. The optional Git worktree starts at detached HEAD
-under the channel’s Application Support directory in `Agent Worktrees/<session UUID>/<folder>`.
-Stop and Forget Session keep it. Remove Worktree asks for confirmation. SpeechCast refuses removal
-when it contains changes or ignored files, or its HEAD history includes another commit.
-Click the folder in the session header to open it. A worktree starts from committed files.
+Open **SpeechCast Agents** from the launcher or menu bar. The window is a split view: Active and
+Recent sessions in the sidebar, and the selected session's transcript, plan, approvals and composer
+on the right; with nothing selected, the right side is the new-task screen. Choose an installed
+agent and a project there (recent projects, or Choose Folder…), enter a task, and press Return.
+The optional Git worktree switch appears only when the chosen folder is inside a Git repository,
+and starts at detached HEAD under the channel’s Application Support directory in
+`Agent Worktrees/<session UUID>/<folder>`. Stop and Forget Session keep it. Remove Worktree asks
+for confirmation. SpeechCast refuses removal when it contains changes or ignored files, or its HEAD
+history includes another commit. Reveal in Finder opens the folder. A worktree starts from
+committed files.
 
-Select a session to see streaming text, titled tool calls and pending approvals, including available tool input and locations. Only requests made
-through ACP appear here. Stop cancels the current turn; Close Session tells the harness to free the
-session and ends its process. Resume is offered, with its button disabled while the session's
-adapter is disabled or uninstalled, for sessions with an agent session ID whose harness
-advertised `loadSession` or `sessionCapabilities.resume`: `session/load` replays the conversation
-into the restored transcript, `session/resume` continues from the stored one. When the agent no
-longer has a session (`-32002`), the session ID is dropped so Resume is not offered again. The most
-recent 100 records are remembered across launches, retained ones competing by their own recency, so
-the cap never prefers live sessions over retained ones. Forget Session removes the local
-reference and its transcript.
+Select a session to see streaming text, thoughts, titled tool calls and pending approvals,
+including available tool input and locations. Only requests made through ACP appear here. Cancel
+ends the current turn; Close Session tells the harness to free the session and ends its process.
+Resume is offered only when the session's adapter is enabled and installed — the sidebar row and
+the header say why when it is not ("Adapter off", "Adapter not installed") — for sessions with an
+agent session ID whose harness advertised `loadSession` or `sessionCapabilities.resume`:
+`session/load` replays the conversation into the restored transcript, `session/resume` continues
+from the stored one. When the agent no longer has a session (`-32002`), the session ID is dropped
+so Resume is not offered again. The most recent 100 records are remembered across launches,
+retained ones competing by their own recency, so the cap never prefers live sessions over retained
+ones. Forget Session removes the local reference and its transcript.
 
 ## Installed adapters
 
@@ -55,7 +62,11 @@ The [ACP registry](https://github.com/agentclientprotocol/registry) describes di
 resolves local commands and uses the [stdio protocol](https://agentclientprotocol.com/protocol/v1/transports).
 An executable path establishes presence. A bounded handshake probe runs `initialize`, then
 `auth/status` and `session/options` when the harness advertises them; it never creates a session
-and never sends a prompt.
+and never sends a prompt. The window's preflight runs the same probe once per selected adapter —
+one at a time, never retried automatically after a failure until the adapter is picked again or
+Check is pressed — and caches the report in `harness-reports.json` in the Agents Application
+Support folder, fresh for 24 hours per harness ID and executable path, so what an adapter can do
+is known without starting a process on every window open.
 
 | Agent | Local invocation |
 | --- | --- |
@@ -98,9 +109,9 @@ SpeechCast keeps its own session transport and delegates model and tool executio
 Choose **Dictate Agent Task** in the launcher or set its shortcut in Settings › Agents › Shortcuts.
 Press once to record and again to finish. The microphone button uses the same flow. Enable AI and
 Voice Ask and configure Speech Runtime first. Recognition uses the existing capture owner and
-microphone permissions. The transcript goes to the new-session draft for review. It bypasses
-command matching, Quick AI auto-send and dictation insertion. Switching away cancels an unfinished
-recording.
+microphone permissions. The transcript goes to the new-task draft for review, or to the selected
+session's draft when one is selected. It bypasses command matching, Quick AI auto-send and
+dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
 
 With AI and MCP enabled, choose one Computer Use server in Settings › Agents › Computer Use. The
 default is Off, and the pane lists the permissions a backend needs (Screen Recording and
@@ -120,7 +131,7 @@ arguments take precedence over discovery. No additional server is saved or grant
   [Open-Skydive](https://github.com/Steelman-Labs/open-skydive) describe standalone voice and
   planning apps. No documented local MCP tool server was identified for either.
 
-The floating panel shows busy sessions with a selected backend, including waits for approval.
+The floating panel shows busy sessions, including waits for approval.
 Click a task to review the request or Stop to cancel the ACP turn.
 The indicator reflects session activity. It cannot verify whether a harness used a particular tool.
 External actions already performed or independently scheduled by tools may persist. A harness

@@ -194,7 +194,8 @@ AI Chat adds `aiChatWindow 960×660` (opening size), `aiChatWindowMinimum 680×4
 `aiChatComposerControl 28` for every control on its row and `aiChatComposerGlyph 16` for their glyph
 slot, `chatContextGauge 14` for the composer's context ring, and `chatContextCard 300` for the card it
 raises on hover. The row's glyphs are `Typography.composerSymbol`; Send's arrow is `composerSend` and
-Stop's square `composerStop`.
+Stop's square `composerStop`. The Agents window, on the same tokens, adds `transcriptGlyph 16`
+for its rows' glyph slot and `toolRowHeight 22` for one tool row.
 
 The AI Providers panel adds `aiProvidersPanel 840×520` (the height is its two columns', stated so
 that selecting a longer provider never resizes the panel), `aiProvidersList 262`, `aiUsageBar 110`
@@ -208,7 +209,7 @@ segment's label once a segmented control has settled.
 System text styles only: **no fixed point sizes in views**. Two named exceptions are explicit:
 `searchField` (20pt Regular) and the optical SF Symbol treatment `menuSymbol` (14pt Medium). Use
 `rowTitle` (`.body`), `sectionHeader` (`.subheadline.medium`),
-`rowTrailing`/`bar`/`menuRow`/`keyCap` etc. as named.
+`rowTrailing`/`bar`/`menuRow`/`keyCap`/`badge` etc. as named.
 
 `InterfaceMetrics.Typography` scales a style by rebuilding its `NSFont` **from that font's own
 descriptor** at the scaled point size. Never reconstruct one as `.system(size:weight:)` from a
@@ -357,7 +358,7 @@ title. Its hover buttons are hidden from accessibility so those actions are anno
 
 ## AI Chat window
 
-Source: `Features/AI/UI/AIChatSplitViewController.swift`, `AIChatDetailView.swift`.
+Source: `Features/AI/UI/AIChatDetailView.swift`, `Windows/SidebarSplitViewController.swift`.
 
 AI Chat is a titled window built the way Settings is, not a palette sibling like Notes: a real
 `NSSplitViewController` whose sidebar item takes the system sidebar material, a unified toolbar with
@@ -381,6 +382,19 @@ against the palette's bars) and caps the column at `aiChatReadingWidth`, centred
 outside that cap, as the composer's does, so a reply, its code blocks and the composer share both
 edges; a window reply takes no inset of its own, while the palette keeps `spacing.sm` to line up
 with its header's chevron.
+
+## Agents window
+
+The SpeechCast Agents window is AI Chat's sibling on the same shell: the shared
+`SidebarSplitViewController`, the system titlebar band via `AgentWindowChrome`, native sidebar
+`List` selection, and the same composer recipe and `aiChat*` size tokens. Its transcript is a
+`LazyVStack` of per-item equatable rows capped at `aiChatReadingWidth`, with tail-follow and the
+`chatJumpToLatest` disc and without `edgeDissolve`/`thinScrollbar`. Three tokens of its own: the
+glyph slot shared by its sidebar and transcript rows is `transcriptGlyph 16`, a tool row rests at
+`toolRowHeight 22`, and badge text — the tool row's "Mac control" badge and the plan's progress
+caption — is `Typography.badge` (`caption2` semibold). A session's plan is a `cardFill` card pinned
+above the transcript so it stays visible while the agent works, and a pending approval is a
+`cardFill` card at the transcript's bottom edge, Cancel rendered leading.
 
 ---
 
