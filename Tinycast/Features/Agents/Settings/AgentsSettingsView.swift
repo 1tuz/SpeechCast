@@ -113,7 +113,7 @@ struct AgentsSettingsView: View {
                 granted: Permissions.hasScreenRecording(),
                 subtitle: "Lets Computer Use read the screen.",
                 help: "Opens Privacy & Security › Screen Recording.",
-                symbol: "camera.metering.matrix", open: Permissions.openScreenRecordingSettings
+                symbol: "display", open: Permissions.openScreenRecordingSettings
             ) {
                 SettingsRowTitle(.agentsComputerUse, "Screen Recording")
             }
