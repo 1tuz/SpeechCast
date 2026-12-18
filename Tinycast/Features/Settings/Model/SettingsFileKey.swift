@@ -46,6 +46,7 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case quicklinkCommands = "quicklinks.commands"
     case appleShortcutsEnabled = "appleShortcuts.enabled"
     case aiEnabled = "ai.enabled"
+    case agentComputerUse = "ai.agentComputerUse"
     case aiWebSearch = "ai.webSearch"
     case aiChoices = "ai.choices"
     case aiExpandsReasoning = "ai.expandsReasoning"

@@ -77,6 +77,8 @@ permissions. The transcript goes to the new-session draft for review. It bypasse
 matching, Quick AI auto-send and dictation insertion. Switching away cancels an unfinished recording.
 
 With AI and MCP enabled, choose one Computer Use server for a new session. The default is Off.
+Only the preferred server name is remembered (ai.agentComputerUse in settings.json). Each new
+session requires a separate confirmation showing the harness, working directory and command.
 Discovery finds local executables without launching them. Review the displayed command before
 sending. If a matching stdio command already exists in MCP settings, its trust, enablement and
 arguments take precedence over discovery. No additional server is saved or granted on resume.

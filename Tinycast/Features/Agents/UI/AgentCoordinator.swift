@@ -16,7 +16,11 @@ final class AgentCoordinator {
     var worktree = false
     var selectedServers: Set<UUID> = []
     var draft = ""
-    var computerServerID: UUID?
+    private(set) var confirming = false
+    var computerServerID: UUID? {
+        get { computerServers.first { $0.name == core.settings.agentComputerUse }?.id }
+        set { core.settings.agentComputerUse = computerServers.first { $0.id == newValue }?.name ?? "" }
+    }
     private var detected: [AgentSession.Server] = []
     private let activity = AgentActivityPanel()
     private(set) var voiceUnavailable = false
@@ -52,7 +56,6 @@ final class AgentCoordinator {
     func closeSetup() {
         if recordingTask { core.speechVoice.cancel() }
         if core.hotKeys.recordingAction == .command(.agentVoiceTask) { core.hotKeys.recordingAction = nil }
-        computerServerID = nil
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
@@ -84,7 +87,7 @@ final class AgentCoordinator {
 
     func revokeServers(excluding withdrawn: UUID?) {
         let current = (servers + computerServers).filter { $0.id != withdrawn }
-        if !current.contains(where: { $0.id == computerServerID }) { computerServerID = nil }
+        if let withdrawn, computerServerID == withdrawn { computerServerID = nil }
         selectedServers.formIntersection(servers.filter { $0.id != withdrawn }.map(\.id))
         for session in sessions where !session.servers.allSatisfy(current.contains) { session.stop() }
     }
@@ -131,11 +134,24 @@ final class AgentCoordinator {
         if panel.runModal() == .OK { folder = panel.url }
     }
 
-    func run(_ prompt: String) {
-        guard ProcessRole.current == .main, let harness, let executable = executable(harness), let folder else { return }
+    func run(_ prompt: String) async {
+        guard ProcessRole.current == .main, !confirming, selection == nil, !recordingTask,
+              let harness, let executable = executable(harness), let folder else { return }
         var granted = servers.filter { selectedServers.contains($0.id) }
         if let computerServerID {
             guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
+            confirming = true
+            defer { confirming = false }
+            let command = ([server.command] + server.arguments).joined(separator: " ")
+            guard await core.confirm(
+                title: String(localized: "This session can see and control your Mac."),
+                message: [harness.title, folder.path, command].joined(separator: "\n"),
+                symbol: "desktopcomputer", confirmTitle: String(localized: "Allow once"),
+                tone: .neutral, confirmRole: .standard),
+                !Task.isCancelled, self.harness == harness, self.folder == folder, selection == nil,
+                self.executable(harness) == executable, self.computerServerID == computerServerID,
+                computerServers.contains(server), granted == servers.filter({ selectedServers.contains($0.id) }),
+                !recordingTask, draft.trimmingCharacters(in: .whitespacesAndNewlines) == prompt else { return }
             granted.append(server)
         }
         let session = AgentSession(harness: harness, folder: folder)
@@ -149,7 +165,7 @@ final class AgentCoordinator {
         sessions.insert(session, at: 0)
         selection = session.id
         session.start(executable: executable, servers: granted, worktree: worktree, prompt: prompt)
-        computerServerID = nil
+        draft = ""
         selectedServers.removeAll()
         worktree = false
     }

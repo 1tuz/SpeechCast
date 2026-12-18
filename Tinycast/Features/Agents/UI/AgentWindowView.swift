@@ -199,13 +199,17 @@ struct AgentWindowView: View {
                     Button("Stop") { session.stop() }
                 } else {
                     Button("Send") {
-                        if let session { session.send(prompt) } else { agents.run(prompt) }
-                        text.wrappedValue = ""
+                        if let session {
+                            session.send(prompt)
+                            text.wrappedValue = ""
+                        } else {
+                            Task { await agents.run(prompt) }
+                        }
                         composing = true
                     }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(!available || prompt.isEmpty || (session == nil && agents.recordingTask))
+                    .disabled(!available || prompt.isEmpty || (session == nil && (agents.recordingTask || agents.confirming)))
                 }
             }
             .padding(Theme.Spacing.xl)
