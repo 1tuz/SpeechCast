@@ -860,15 +860,15 @@ run KubernetesRunnerTests Tinycast/Features/Widgets/Service/KubernetesCommandRun
 run NowPlayingTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
                     Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                     Tinycast/Features/Widgets/Model/WidgetBoard.swift \
-                    Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
+                    Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/QuickTimeNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
 run WidgetCIProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
                        Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                        Tinycast/Features/Widgets/Model/WidgetBoard.swift \
-                       Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
+                       Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/QuickTimeNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
 run WidgetGitProbeTests Tinycast/Features/Widgets/Service/WidgetProbes.swift \
                         Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift \
                         Tinycast/Features/Widgets/Model/WidgetBoard.swift \
-                        Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
+                        Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/QuickTimeNowPlaying.swift Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift
 
 run VoiceCommandTests  Tinycast/Features/Launcher/Model/SearchRelevance.swift \
                        Tinycast/Features/Launcher/Model/ScriptRomanization.swift \

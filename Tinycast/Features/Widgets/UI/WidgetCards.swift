@@ -653,6 +653,17 @@ private struct NowPlayingWidget: View {
                         if let artist = playing?.artist, !artist.isEmpty {
                             Text(artist).font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                         }
+                    } else if playing?.quickTimeAccessRequired == true {
+                        Button {
+                            widgets.controlNowPlaying {
+                                if !QuickTimeNowPlaying.requestAccess() {
+                                    Task { @MainActor in Permissions.openAutomationSettings() }
+                                }
+                            }
+                        } label: {
+                            Label { Text(verbatim: "QuickTime Player") } icon: { Image(systemName: "lock") }
+                        }
+                        .buttonStyle(WidgetActionStyle())
                     } else if playing?.accessibilityRequired == true || playing?.metadataUnavailable == true {
                         WidgetState(message: String(localized: "Unavailable"))
                     } else if playing == nil {
@@ -693,7 +704,10 @@ private struct NowPlayingWidget: View {
                         Image(systemName: "backward.fill")
                     }
                     .accessibilityLabel("Previous track")
-                    Button { widgets.controlNowPlaying { NowPlayingProbe.toggle() } } label: {
+                    .disabled(playing?.quickTimeWindow != nil)
+                    Button {
+                        if let playing { widgets.controlNowPlaying { NowPlayingProbe.toggle(playing) } }
+                    } label: {
                         Image(systemName: playing?.playing == true ? "pause.fill" : "play.fill")
                     }
                     .accessibilityLabel(playing?.playing == true ? Text("Pause") : Text("Play"))
@@ -701,6 +715,7 @@ private struct NowPlayingWidget: View {
                         Image(systemName: "forward.fill")
                     }
                     .accessibilityLabel("Next track")
+                    .disabled(playing?.quickTimeWindow != nil)
                 }
                 .buttonStyle(WidgetActionStyle())
                 .font(.caption)
