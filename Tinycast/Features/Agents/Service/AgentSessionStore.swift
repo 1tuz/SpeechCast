@@ -14,6 +14,8 @@ final class AgentSessionStore {
         }
     }
 
+    static let maximumRecords = 100
+
     struct Snapshot {
         var records: [AgentSessionRecord] = []
         var transcripts: [UUID: ACPTranscriptSnapshot] = [:]
@@ -45,7 +47,7 @@ final class AgentSessionStore {
     }
 
     func save(_ records: [AgentSessionRecord]) async throws {
-        try await Self.write(Array(records.prefix(100)), to: indexURL)
+        try await Self.write(Self.bounded(records), to: indexURL)
     }
 
     func save(_ snapshot: ACPTranscriptSnapshot, for id: UUID) async throws {
@@ -62,7 +64,7 @@ final class AgentSessionStore {
 
     /// Only for termination, where an async write cannot be awaited.
     func saveNow(_ records: [AgentSessionRecord]) {
-        guard let data = try? JSONEncoder().encode(Array(records.prefix(100))) else { return }
+        guard let data = try? JSONEncoder().encode(Self.bounded(records)) else { return }
         try? FileManager.default.createDirectory(at: indexURL.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         try? data.write(to: indexURL, options: .atomic)
@@ -78,6 +80,18 @@ final class AgentSessionStore {
 
     private func transcriptURL(_ id: UUID) -> URL {
         directory.appending(path: id.uuidString + ".json")
+    }
+
+    /// The record bound is by recency, so the oldest records overall are dropped — never the
+    /// retained records that only ride the write because their adapter is gone.
+    private static func bounded(_ records: [AgentSessionRecord]) -> [AgentSessionRecord] {
+        guard records.count > maximumRecords else { return records }
+        let ranked = records.enumerated().sorted { lhs, rhs in
+            let lhsDate = lhs.element.updatedAt ?? lhs.element.createdAt ?? .distantPast
+            let rhsDate = rhs.element.updatedAt ?? rhs.element.createdAt ?? .distantPast
+            return lhsDate == rhsDate ? lhs.offset < rhs.offset : lhsDate > rhsDate
+        }
+        return ranked.prefix(maximumRecords).map(\.element)
     }
 
     @concurrent private static func read(_ url: URL) async throws -> Data {

@@ -7,6 +7,7 @@ struct AgentSessionStoreTests {
         try await roundTripAndTrimming()
         try await legacyAndFailures()
         try await removal()
+        try await recencyBound()
         print("Agent session store: passed")
     }
 
@@ -122,6 +123,39 @@ struct AgentSessionStoreTests {
         let without = try await store.load()
         try expect(without.transcripts.isEmpty && without.records == [record])
         try await store.removeTranscript(for: id)
+    }
+
+    @MainActor
+    static func recencyBound() async throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/review/store-recency-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = store(in: root)
+        // A retained record rides the write at the tail; the cap must still drop the oldest
+        // records overall, never the tail — its newest member is the newest record of all.
+        var records: [AgentSessionRecord] = []
+        for index in 0..<AgentSessionStore.maximumRecords {
+            var record = AgentSessionRecord(id: UUID(), harness: "codex", folder: root,
+                                            sessionID: "old-\(index)")
+            record.updatedAt = Date(timeIntervalSince1970: TimeInterval(index))
+            records.append(record)
+        }
+        var retained = AgentSessionRecord(id: UUID(), harness: "custom/gone", folder: root, sessionID: nil)
+        retained.updatedAt = Date(timeIntervalSince1970: 1_000)
+        records.append(retained)
+        try await store.save(records)
+        let loaded = try await store.load()
+        try expect(loaded.records.count == AgentSessionStore.maximumRecords)
+        try expect(loaded.records.first?.id == retained.id)
+        try expect(loaded.records.contains { $0.id == retained.id })
+        try expect(loaded.records.contains { $0.sessionID == "old-\(AgentSessionStore.maximumRecords - 1)" })
+        try expect(loaded.records.contains { $0.sessionID == "old-0" } == false)
+        // Under the cap nothing is reordered, so an ordinary write round-trips as given.
+        let under = records.dropLast()
+        try await store.save(Array(under))
+        let untrimmed = try await store.load()
+        try expect(untrimmed.records == Array(under))
     }
 
     static func expect(_ condition: @autoclosure () -> Bool, file: StaticString = #filePath,

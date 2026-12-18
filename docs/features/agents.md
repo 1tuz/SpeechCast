@@ -33,7 +33,8 @@ session and ends its process. Resume is offered for sessions with an agent sessi
 advertised `loadSession` or `sessionCapabilities.resume`: `session/load` replays the conversation
 into the restored transcript, `session/resume` continues from the stored one. When the agent no
 longer has a session (`-32002`), the session ID is dropped so Resume is not offered again. The most
-recent 100 supported sessions are remembered across launches. Forget Session removes the local
+recent 100 records are remembered across launches, retained ones competing by their own recency, so
+the cap never prefers live sessions over retained ones. Forget Session removes the local
 reference and its transcript.
 
 ## Installed adapters
