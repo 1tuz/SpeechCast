@@ -269,7 +269,7 @@ final class ACPTransport {
         if let process {
             // The detached handler keeps `hasExited` honest for a close this client initiated.
             process.terminationHandler = { [weak self] _ in
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.hasExited = true } }
+                Task { @MainActor in self?.hasExited = true }
             }
             Task.detached {
                 try? await Task.sleep(for: .seconds(1))
