@@ -85,6 +85,7 @@ final class WidgetCoordinator {
     @ObservationIgnored private var endpointAttempts: [String: Date] = [:]
     @ObservationIgnored private var removalConfirmations: Set<String> = []
     @ObservationIgnored private var weatherTasks: [String: Task<Void, Never>] = [:]
+    private(set) var weatherFailures: [String: Date] = [:]
     @ObservationIgnored private var gitTasks: [String: Task<[GitRepoSnapshot], Never>] = [:]
     @ObservationIgnored private var portsTask: Task<Void, Never>?
     @ObservationIgnored private var lastPorts = Date.distantPast
@@ -336,6 +337,7 @@ final class WidgetCoordinator {
         endpointAttempts.removeValue(forKey: id)
         endpoints.removeValue(forKey: id)
         cache.gitBySlot?.removeValue(forKey: id)
+        weatherFailures.removeValue(forKey: id)
         cache.weatherBySlot?.removeValue(forKey: id)
         if expandedID == id { expandedID = nil }
     }
@@ -363,6 +365,7 @@ final class WidgetCoordinator {
             lastGit = .distantPast
         }
         if board.slots[index].settings.weatherPlace != previous.weatherPlace {
+            weatherFailures.removeValue(forKey: id)
             weatherTasks.removeValue(forKey: id)?.cancel()
             cache.weatherBySlot?.removeValue(forKey: id)
         }
@@ -478,6 +481,7 @@ final class WidgetCoordinator {
             endpointAttempts.removeValue(forKey: id)
             endpoints.removeValue(forKey: id)
             weatherTasks.removeValue(forKey: id)?.cancel()
+            weatherFailures.removeValue(forKey: id)
             gitTasks.removeValue(forKey: id)?.cancel()
             cache.weatherBySlot?.removeValue(forKey: id)
             cache.gitBySlot?.removeValue(forKey: id)
@@ -1087,10 +1091,17 @@ final class WidgetCoordinator {
         cache.nowPlaying = snapshot
     }
 
+    func retryWeather(_ id: String) {
+        guard isLive, visible.contains(id), let slot = board.slot(id) else { return }
+        weatherFailures.removeValue(forKey: id)
+        refreshWeatherIfStale(slot)
+    }
+
     private func refreshWeatherIfStale(_ slot: WidgetSlot) {
         let trimmed = slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines)
         let cached = cache.weatherBySlot?[slot.id]
         guard !trimmed.isEmpty, weatherTasks[slot.id] == nil,
+              weatherFailures[slot.id].map({ Date().timeIntervalSince($0) >= 60 }) ?? true,
               cached.map({ Date().timeIntervalSince($0.fetchedAt) > 15 * 60 }) ?? true else { return }
         weatherTasks[slot.id] = Task { [weak self] in
             let snapshot = await WeatherProbe.fetch(place: trimmed)
@@ -1099,10 +1110,22 @@ final class WidgetCoordinator {
             guard self.isLive, self.visible.contains(slot.id),
                   self.board.slot(slot.id)?.settings.weatherPlace == slot.settings.weatherPlace else { return }
             if let snapshot {
+                self.weatherFailures.removeValue(forKey: slot.id)
                 if self.cache.weatherBySlot == nil { self.cache.weatherBySlot = [:] }
                 self.cache.weatherBySlot?[slot.id] = snapshot
+                self.persistCache()
+            } else {
+                self.weatherFailures[slot.id] = Date()
             }
-            self.persistCache()
+        }
+    }
+
+    func selectKubernetesContext(_ target: WidgetKubernetesProfile.Context, for id: String) {
+        updateSettings(id) { settings in
+            settings.kubernetes?.select(target)
+            if settings.kubernetes?.workload != nil, settings.kubernetesResource == .services {
+                settings.kubernetesResource = .pods
+            }
         }
     }
 

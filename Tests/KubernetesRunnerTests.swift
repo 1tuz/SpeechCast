@@ -3,6 +3,19 @@ import Foundation
 @main
 struct KubernetesRunnerTests {
     static func main() async {
+        var profileSwitch = WidgetKubernetesProfile(kubeconfig: "/one", context: "one", namespace: "a")
+        profileSwitch.saveContext()
+        profileSwitch.kubeconfig = "/two"
+        profileSwitch.context = "two"
+        profileSwitch.namespace = "b"
+        profileSwitch.saveContext()
+        let saved = profileSwitch.savedContexts ?? []
+        precondition(saved.count == 2)
+        profileSwitch.select(saved[0])
+        precondition(profileSwitch.current == saved[0])
+        profileSwitch.namespace = "custom"
+        profileSwitch.select(saved[1])
+        precondition(profileSwitch.current == saved[1] && profileSwitch.savedContexts?.first?.namespace == "custom")
         switch KubernetesCommandRunner.run(executable: "/bin/echo", arguments: ["safe", "arguments"]) {
         case .success(let data):
             precondition(String(data: data, encoding: .utf8) == "safe arguments\n")

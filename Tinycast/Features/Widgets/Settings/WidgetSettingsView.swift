@@ -459,6 +459,19 @@ struct WidgetKubernetesSettings: View {
     private func choiceMenu(namespaces: Bool) -> some View {
         let values = namespaces ? widgets.kubernetesNamespaces[slotID]?.values : widgets.kubernetesContexts[slotID]?.values
         return Menu {
+            if !namespaces, let profile = widgets.board.slot(slotID)?.settings.kubernetes {
+                ForEach(profile.savedContexts ?? [], id: \.self) { target in
+                    Menu(target.name + " · " + target.namespace) {
+                        Button(target.kubeconfig) { widgets.selectKubernetesContext(target, for: slotID) }
+                        Button("Remove") {
+                            widgets.updateSettings(slotID) { $0.kubernetes?.savedContexts?.removeAll { $0 == target } }
+                        }
+                    }
+                }
+                Button("Save") { widgets.updateSettings(slotID) { $0.kubernetes?.saveContext() } }
+                    .disabled(WidgetKubernetesQuery.pods.arguments(profile: profile) == nil)
+                Divider()
+            }
             Button(namespaces ? "Load namespaces" : "Load contexts") {
                 widgets.loadKubernetesChoices(slotID, namespaces: namespaces)
             }
