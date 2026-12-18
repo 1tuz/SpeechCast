@@ -243,6 +243,10 @@ enum Theme {
         static let chatJumpToLatest: CGFloat = 30
         /// The context card's width: a label column and a value one, with room for a model name.
         static let chatContextCard: CGFloat = 300
+        /// One glyph slot for the Agents sidebar and transcript rows' leading marks.
+        static let transcriptGlyph: CGFloat = 16
+        /// The resting height of one Agents tool row.
+        static let toolRowHeight: CGFloat = 22
         static let settingsControlHeight: CGFloat = 28
         static let emojiSkinToneGlyph: CGFloat = 13
         /// One density preview; five fit across the Emoji settings detail pane.
@@ -424,6 +428,8 @@ enum Theme {
         @MainActor static let chipNSFont = NSFont.preferredFont(forTextStyle: .callout)
         /// A dropdown control's trailing chevron, deliberately smaller than the label it follows.
         static let disclosure = Font.caption.weight(.semibold)
+        /// Badge text: the Agents tool row's Mac-control badge and the plan progress caption.
+        static let badge = Font.caption2.weight(.semibold)
         static let menuRow = Font.body
         static let menuShortcut = Font.callout
         static let menuIcon = Font.body

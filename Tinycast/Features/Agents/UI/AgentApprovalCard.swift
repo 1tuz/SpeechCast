@@ -1,0 +1,99 @@
+import SwiftUI
+
+/// A pending permission request, pinned at the transcript's bottom edge until it is answered.
+struct AgentApprovalCard: View {
+    let request: ACPPermission
+    let tool: ACPToolCall?
+    let onAnswer: (ACPPermission.Option?) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            HStack(spacing: Theme.Spacing.sm) {
+                SymbolImage(name: glyph, size: Theme.Size.transcriptGlyph)
+                    .foregroundStyle(Theme.Widget.statusPending)
+                Text(verbatim: request.title)
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            if let tool, !tool.locations.isEmpty {
+                Text(verbatim: tool.locations.map(Self.locationLabel).joined(separator: ", "))
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .lineLimit(2)
+            }
+            if let details = request.details {
+                ScrollView {
+                    Text(verbatim: details)
+                        .font(Theme.Typography.code)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .frame(maxHeight: Theme.Size.toolRowHeight * 6)
+            }
+            HStack(spacing: Theme.Spacing.sm) {
+                Button {
+                    onAnswer(nil)
+                } label: {
+                    Text("Cancel")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                ForEach(request.options) { option in
+                    Button {
+                        onAnswer(option)
+                    } label: {
+                        Text(verbatim: option.label)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(
+                        option.kind.hasPrefix("allow")
+                            ? Theme.Colors.primaryAction : Theme.Colors.destructive)
+                    .help(option.name)
+                }
+            }
+        }
+        .padding(Theme.Spacing.lg)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .fill(Theme.Colors.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                .strokeBorder(Theme.Colors.cardStroke, lineWidth: Theme.Size.hairline)
+        )
+    }
+
+    private static func locationLabel(_ location: ACPToolCall.Location) -> String {
+        location.line.map { "\(location.path):\($0)" } ?? location.path
+    }
+
+    private var glyph: String {
+        guard let kind = tool?.kind else { return "hand.raised" }
+        switch kind {
+        case .execute: return "terminal"
+        case .delete: return "trash"
+        case .edit: return "pencil"
+        case .move: return "arrow.right"
+        case .read: return "doc.text"
+        case .search: return "magnifyingglass"
+        case .fetch: return "globe"
+        case .think: return "brain"
+        case .switchMode: return "arrow.triangle.branch"
+        case .other: return "hand.raised"
+        }
+    }
+}
+
+private extension ACPPermission.Option {
+    /// The option's kind names the answer it gives, so the button never restates it.
+    var label: String {
+        switch kind {
+        case "allow_once": String(localized: "Allow once")
+        case "allow_always": String(localized: "Always allow")
+        case "reject_always": String(localized: "Always deny")
+        default: String(localized: "Deny once")
+        }
+    }
+}
