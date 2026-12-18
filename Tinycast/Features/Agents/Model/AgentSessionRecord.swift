@@ -21,4 +21,21 @@ struct AgentSessionRecord: Identifiable, Codable, Equatable, Sendable {
     var servers: [AgentMCPServer]?
     var computerUseServer: String?
     var isWorktree: Bool?
+
+    /// Adapter state never deletes history: records resolve against every adapter id that exists
+    /// today, enabled or not, and the rest are kept and written back until their adapter returns.
+    static func restorePlan(
+        records: [AgentSessionRecord], adapterIDs: Set<String>
+    ) -> (restorable: [AgentSessionRecord], retained: [AgentSessionRecord]) {
+        var restorable: [AgentSessionRecord] = []
+        var retained: [AgentSessionRecord] = []
+        for record in records {
+            if adapterIDs.contains(record.harness), record.folder.isFileURL {
+                restorable.append(record)
+            } else {
+                retained.append(record)
+            }
+        }
+        return (restorable, retained)
+    }
 }

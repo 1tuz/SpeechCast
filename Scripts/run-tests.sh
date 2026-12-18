@@ -878,8 +878,8 @@ run ACPContractTests   Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]
 run AgentHarnessTests  Tinycast/Features/AI/Model/JSONValue.swift "$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" \
                        "$model/AgentSessionState.swift" "$model/AgentActivity.swift" "$model/AgentHarness.swift" \
                        "$model/AgentHarnessCatalog.swift" "$model/AgentHarnessConfiguration.swift" \
-                       "$model/AgentMCPServer.swift" "$model/ComputerUseBackend.swift" \
-                       "$model/ComputerUsePolicy.swift"
+                       "$model/AgentMCPServer.swift" "$model/AgentSessionRecord.swift" \
+                       "$model/ComputerUseBackend.swift" "$model/ComputerUsePolicy.swift"
 run AgentSettingsTests Tinycast/Features/Settings/AppSettingsKey.swift \
                        "$model/AgentHarness.swift" "$model/AgentHarnessCatalog.swift" \
                        "$model/AgentHarnessConfiguration.swift" "$agents/Settings/AgentSettingsStore.swift"

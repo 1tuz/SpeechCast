@@ -38,13 +38,15 @@ reference and its transcript.
 
 ## Installed adapters
 
-Adapters are configured in **Settings › Agents**. The pane lists every enabled built-in harness and
-custom adapter with what discovery found, and an editor adds a custom adapter (title, command, one
-argument per line) so any ACP-compatible harness, GLM included, can be added without a code change.
-A disabled built-in is hidden from the manager; removing a custom adapter drops its sessions from
-the history the next time the manager loads. Diagnostics runs the bounded handshake probe below and
-reports the agent that answered, the account label when there is one, and the capabilities as short
-labels. Its footer states that a check starts the adapter once, creates no session and sends no
+Adapters are configured in **Settings › Agents**. The pane lists every built-in harness and custom
+adapter with what discovery found, an editor adds a custom adapter (title, command, one argument per
+line) so any ACP-compatible harness, GLM included, can be added without a code change, and a
+built-in's switch dims its row without removing it. Adapter state never deletes history: sessions of
+a disabled built-in keep loading, and a removed custom adapter's records are retained in the history
+and relink when an adapter under the same name is added again — only Forget Session deletes. A
+diagnostic check does not require the adapter to be enabled. Diagnostics runs the bounded handshake
+probe below and reports the agent that answered, the account label when there is one, and the
+capabilities as short labels. Its footer states that a check starts the adapter once and sends no
 prompt.
 
 The [ACP registry](https://github.com/agentclientprotocol/registry) describes distributions. SpeechCast

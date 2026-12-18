@@ -57,10 +57,61 @@ struct AgentHarnessTests {
         // Equality and hashing are on the id only.
         precondition(resolved.first { $0.id == "glm" } == AgentHarnessCatalog.builtIns[4]
             && Set(resolved).count == resolved.count)
+        // `all` keeps a disabled built-in, with its overrides applied: adapter state hides a row,
+        // never deletes the adapter or its sessions.
+        let every = configuration.all
+        precondition(every.map(\.id) == AgentHarnessCatalog.builtIns.map(\.id) + ["custom/1"])
+        precondition(every.first { $0.id == "cursor" }?.command == "cursor-agent"
+            && every.first { $0.id == "gemini" }?.command == "/opt/gemini")
+        precondition(configuration.resolved().contains { $0.id == "cursor" } == false)
         // A configuration survives a settings round trip with the same resolved harnesses.
         let data = try JSONEncoder().encode(configuration)
         let decoded = try JSONDecoder().decode(AgentHarnessConfiguration.self, from: data)
-        precondition(decoded == configuration && decoded.resolved() == resolved)
+        precondition(decoded == configuration && decoded.resolved() == resolved && decoded.all == every)
+
+        // Adapter ids are slugged from the title once, so punctuation-only titles still collide.
+        precondition(AgentHarnessConfiguration.Custom.id(for: "GLM via pipx") == "custom/glm-via-pipx")
+        precondition(AgentHarnessConfiguration.Custom.id(for: "  MiXeD CASE  ") == "custom/mixed-case")
+        precondition(AgentHarnessConfiguration.Custom.id(for: "A+B") == "custom/a-b"
+            && AgentHarnessConfiguration.Custom.id(for: "A B") == "custom/a-b")
+        precondition(AgentHarnessConfiguration.Custom.id(for: "multi--dash___x") == "custom/multi-dash-x")
+        precondition(AgentHarnessConfiguration.Custom.id(for: "中文标题") == "custom/中文标题")
+        precondition(AgentHarnessConfiguration.Custom.id(for: "!!!") == "custom/adapter")
+
+        // Adapter state never deletes history: records restore against every adapter that exists,
+        // enabled or not, and the rest ride every save until their adapter returns.
+        let codexRecord = AgentSessionRecord(
+            id: UUID(), harness: "codex", folder: URL(fileURLWithPath: "/tmp/work"), sessionID: "s1",
+            title: "Codex", createdAt: nil, updatedAt: nil, harnessTitle: nil, launchCommand: nil,
+            servers: nil, computerUseServer: nil, isWorktree: nil)
+        let cursorRecord = AgentSessionRecord(
+            id: UUID(), harness: "cursor", folder: URL(fileURLWithPath: "/tmp/cursor"), sessionID: "s2",
+            title: nil, createdAt: nil, updatedAt: nil, harnessTitle: nil, launchCommand: nil,
+            servers: nil, computerUseServer: nil, isWorktree: nil)
+        let goneRecord = AgentSessionRecord(
+            id: UUID(), harness: "custom/gone", folder: URL(fileURLWithPath: "/tmp/gone"), sessionID: nil,
+            title: nil, createdAt: nil, updatedAt: nil, harnessTitle: nil, launchCommand: nil,
+            servers: nil, computerUseServer: nil, isWorktree: nil)
+        let remoteRecord = AgentSessionRecord(
+            id: UUID(), harness: "codex", folder: URL(string: "https://example.invalid/folder")!, sessionID: nil,
+            title: nil, createdAt: nil, updatedAt: nil, harnessTitle: nil, launchCommand: nil,
+            servers: nil, computerUseServer: nil, isWorktree: nil)
+        let records = [codexRecord, cursorRecord, goneRecord, remoteRecord]
+        let plan = AgentSessionRecord.restorePlan(
+            records: records, adapterIDs: Set(configuration.all.map(\.id)))
+        precondition(plan.restorable.map(\.id) == [codexRecord.id, cursorRecord.id])
+        precondition(plan.retained.map(\.id) == [goneRecord.id, remoteRecord.id])
+        // Writing what loaded back — restorable plus retained — round-trips the file unchanged.
+        try roundTrip(plan.restorable + plan.retained)
+        precondition(plan.restorable + plan.retained == records)
+        // Re-adding the removed adapter under the same name relinks its record without a relaunch.
+        var later = configuration
+        later.custom.append(AgentHarnessConfiguration.Custom(
+            id: "custom/gone", title: "Gone Again", command: "gone-acp", arguments: []))
+        let relinked = AgentSessionRecord.restorePlan(
+            records: records, adapterIDs: Set(later.all.map(\.id)))
+        precondition(relinked.restorable.contains(goneRecord)
+            && relinked.retained.map(\.id) == [remoteRecord.id])
 
         // Computer Use backends: command matching on the last path component, lowercased.
         let peekaboo = ComputerUseBackend.peekaboo

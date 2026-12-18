@@ -33,6 +33,9 @@ final class AgentCoordinator {
     @ObservationIgnored private var scan: Task<Void, Never>?
     @ObservationIgnored private var history: Task<Void, Never>?
     @ObservationIgnored private var loaded = false
+    @ObservationIgnored private var pendingScan = false
+    @ObservationIgnored private var retainedRecords: [AgentSessionRecord] = []
+    @ObservationIgnored private var retainedTranscripts: [UUID: ACPTranscriptSnapshot] = [:]
 
     init(core: AppCore) {
         self.core = core
@@ -120,29 +123,60 @@ final class AgentCoordinator {
                 guard let self else { return }
                 observeHarnesses()
                 rescan()
+                relinkRetainedRecords()
             }
         }
     }
 
     func rescan() {
-        guard ProcessRole.current == .main, !scanning else { return }
+        guard ProcessRole.current == .main else { return }
+        guard !scanning else {
+            pendingScan = true
+            return
+        }
         scanning = true
+        pendingScan = false
         let harnesses = core.agentSettings.configuration.resolved()
         scan = Task { [weak self] in
             async let tools = AgentDiscovery.computerTools()
             let results = await AgentDiscovery.scan(harnesses)
             let paths = await tools
-            guard let self, !Task.isCancelled else { return }
-            detected = ComputerUseBackend.builtIns.compactMap { backend in
-                guard let url = paths[backend] else { return nil }
-                return detected.first { $0.command == url.path } ??
-                    .init(id: UUID(), name: backend.id, command: url.path, arguments: backend.arguments)
+            guard let self else { return }
+            let cancelled = Task.isCancelled
+            if !cancelled {
+                detected = ComputerUseBackend.builtIns.compactMap { backend in
+                    guard let url = paths[backend] else { return nil }
+                    return detected.first { $0.command == url.path } ??
+                        .init(id: UUID(), name: backend.id, command: url.path, arguments: backend.arguments)
+                }
+                revokeServers(excluding: nil)
+                installations = results
+                if executable(harness) == nil { harness = results.first { $0.executable != nil }?.harness }
             }
-            revokeServers(excluding: nil)
-            installations = results
-            if executable(harness) == nil { harness = results.first { $0.executable != nil }?.harness }
             scanning = false
             scan = nil
+            guard !cancelled else { return }
+            if pendingScan {
+                pendingScan = false
+                rescan()
+            }
+        }
+    }
+
+    /// A removed adapter's records wait in `retainedRecords`; re-adding it relinks them without a relaunch.
+    private func relinkRetainedRecords() {
+        guard loaded, !retainedRecords.isEmpty else { return }
+        let adapters = core.agentSettings.configuration.all
+        let plan = AgentSessionRecord.restorePlan(
+            records: retainedRecords, adapterIDs: Set(adapters.map(\.id)))
+        guard !plan.restorable.isEmpty else { return }
+        retainedRecords = plan.retained
+        for item in plan.restorable {
+            guard let harness = adapters.first(where: { $0.id == item.harness }) else { continue }
+            let session = AgentSession(id: item.id, harness: harness, folder: item.folder,
+                                       record: item, restored: retainedTranscripts[item.id])
+            observe(session)
+            sessions.append(session)
         }
     }
 
@@ -152,9 +186,9 @@ final class AgentCoordinator {
         probesInFlight.insert(harnessID)
         defer { probesInFlight.remove(harnessID) }
         if !installations.contains(where: { $0.harness.id == harnessID }) { rescan() }
-        await scan?.value
+        while let scan = scan { await scan.value }
         guard !Task.isCancelled,
-            let harness = core.agentSettings.configuration.resolved().first(where: { $0.id == harnessID })
+            let harness = core.agentSettings.configuration.all.first(where: { $0.id == harnessID })
         else { return }
         guard let executable = installations.first(where: { $0.harness.id == harnessID })?.executable else {
             harnessReports[harnessID] = Self.report(harnessID: harnessID, failure: String(localized: "Not installed"))
@@ -268,7 +302,9 @@ final class AgentCoordinator {
         scan?.cancel()
         history?.cancel()
         for session in sessions { session.stop() }
-        store.saveNow(sessions.compactMap(\.record))
+        // Nothing was read yet, so nothing here may overwrite the file the records still live in.
+        guard loaded else { return }
+        store.saveNow(historyRecords())
     }
 
     private func observe(_ session: AgentSession) {
@@ -288,22 +324,25 @@ final class AgentCoordinator {
 
     func loadHistory() {
         guard !loaded, history == nil else { return }
-        let harnesses = core.agentSettings.configuration.resolved()
+        let adapters = core.agentSettings.configuration.all
         history = Task { [weak self, store] in
             do {
                 let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
-                for item in snapshot.records where item.folder.isFileURL
-                    && !sessions.contains(where: { $0.id == item.id }) {
-                    guard let harness = harnesses.first(where: { $0.id == item.harness })
-                    else { continue }
+                let plan = AgentSessionRecord.restorePlan(
+                    records: snapshot.records, adapterIDs: Set(adapters.map(\.id)))
+                retainedRecords = plan.retained
+                retainedTranscripts = snapshot.transcripts.filter { id, _ in
+                    plan.retained.contains { $0.id == id }
+                }
+                for item in plan.restorable where !sessions.contains(where: { $0.id == item.id }) {
+                    guard let harness = adapters.first(where: { $0.id == item.harness }) else { continue }
                     let session = AgentSession(id: item.id, harness: harness, folder: item.folder,
                                                record: item, restored: snapshot.transcripts[item.id])
                     observe(session)
                     sessions.append(session)
                 }
                 loaded = true
-                if sessions.count > snapshot.records.count { saveHistory() }
             } catch {
                 self?.historyError = error.localizedDescription
             }
@@ -311,9 +350,14 @@ final class AgentCoordinator {
         }
     }
 
+    /// Retained records ride every write, so a removed adapter's sessions survive until it returns.
+    private func historyRecords() -> [AgentSessionRecord] {
+        sessions.compactMap(\.record) + retainedRecords
+    }
+
     private func saveHistory() {
         guard loaded else { return }
-        let records = sessions.compactMap(\.record)
+        let records = historyRecords()
         Task { [weak self] in
             do { try await self?.store.save(records) }
             catch { self?.historyError = error.localizedDescription }
