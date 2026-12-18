@@ -1,0 +1,233 @@
+import Foundation
+
+struct ACPTranscript: Equatable, Sendable, Codable {
+    enum Item: Identifiable, Equatable, Sendable, Codable {
+        case user(Message)
+        case message(Message)
+        case thought(Thought)
+        case tool(ACPToolCall)
+        case notice(ACPNotice)
+        case status(Status)
+
+        var id: String {
+            switch self {
+            case .user(let message): message.id
+            case .message(let message): message.id
+            case .thought(let thought): thought.id
+            case .tool(let call): call.id
+            case .notice(let notice): notice.id
+            case .status: UUID().uuidString
+            }
+        }
+    }
+
+    struct Message: Equatable, Sendable, Codable {
+        var id: String
+        var blocks: [ACPContentBlock]
+        var isStreaming: Bool
+
+        var text: String {
+            blocks.compactMap(\.text).joined()
+        }
+    }
+
+    struct Thought: Equatable, Sendable, Codable {
+        var id: String
+        var text: String
+        var isStreaming: Bool
+    }
+
+    enum Status: Equatable, Sendable, Codable {
+        case stopReason(String)
+        case failure(String)
+        case cancelled
+        case info(String)
+    }
+
+    private(set) var items: [Item] = []
+
+    mutating func apply(_ event: ACPEvent) {
+        switch event {
+        case .userMessage(let id, let block):
+            mergeMessage(block, id: id, kind: isUserItem, opens: { .user($0) })
+        case .agentMessage(let id, let block):
+            mergeMessage(block, id: id, kind: isAgentMessageItem, opens: { .message($0) })
+        case .agentThought(let id, let block):
+            guard let text = block.text else { return }
+            mergeThought(text, id: id)
+        case .toolCall(let call):
+            if let index = toolIndex(of: call.id) {
+                items[index] = .tool(call)
+            } else {
+                open(.tool(call))
+            }
+        case .toolCallUpdate(let id, let patch):
+            guard let index = toolIndex(of: id), case .tool(var call) = items[index] else { return }
+            call.apply(patch)
+            items[index] = .tool(call)
+        case .notice(let notice):
+            open(.notice(notice))
+        case .plan, .planUpdate, .planRemoved, .currentMode, .configOptions, .sessionInfo, .usage:
+            break
+        }
+    }
+
+    mutating func userDidSend(_ text: String) {
+        items.append(.user(Message(id: UUID().uuidString, blocks: [.text(text)], isStreaming: false)))
+    }
+
+    mutating func note(_ status: Status) {
+        open(.status(status))
+    }
+
+    mutating func endTurn() {
+        for index in items.indices where isStreaming(items[index]) {
+            closeStreaming(at: index)
+        }
+    }
+
+    var plainText: String {
+        var lines: [String] = []
+        for item in items {
+            switch item {
+            case .user(let message): lines.append("› " + message.text)
+            case .message(let message): lines.append(message.text)
+            case .thought, .tool, .notice, .status: continue
+            }
+        }
+        return lines.joined(separator: "\n\n")
+    }
+
+    var lastMessage: Message? {
+        for item in items.reversed() {
+            if case .message(let message) = item { return message }
+        }
+        return nil
+    }
+
+    var runningToolCalls: [ACPToolCall] {
+        items.compactMap {
+            if case .tool(let call) = $0, call.status != .completed, call.status != .failed { return call }
+            return nil
+        }
+    }
+
+    var changedPaths: [String] {
+        var paths: [String] = []
+        for item in items {
+            if case .tool(let call) = item {
+                for path in call.changedPaths where !paths.contains(path) { paths.append(path) }
+            }
+        }
+        return paths
+    }
+
+    /// Appends a chunk to the newest item with that id, or to the last item when it is a streaming
+    /// message of the same kind; opening a new item closes the streaming flag of the item before it.
+    private mutating func mergeMessage(_ block: ACPContentBlock, id: String?,
+                                       kind: (Item) -> Bool, opens make: (Message) -> Item) {
+        let index: Int?
+        if let id {
+            index = items.lastIndex { kind($0) && messageID($0) == id }
+        } else if let last = items.last, kind(last), isStreaming(last) {
+            index = items.count - 1
+        } else {
+            index = nil
+        }
+        if let index {
+            appendToMessage(block, at: index)
+        } else {
+            open(make(Message(id: id ?? UUID().uuidString, blocks: [block], isStreaming: true)))
+        }
+    }
+
+    private mutating func mergeThought(_ text: String, id: String?) {
+        var index: Int?
+        if let id {
+            index = items.lastIndex {
+                if case .thought(let thought) = $0 { return thought.id == id } else { return false }
+            }
+        } else if let last = items.last, isThoughtItem(last), isStreaming(last) {
+            index = items.count - 1
+        }
+        if let index {
+            appendToThought(text, at: index)
+        } else {
+            open(.thought(Thought(id: id ?? UUID().uuidString, text: text, isStreaming: true)))
+        }
+    }
+
+    private func isUserItem(_ item: Item) -> Bool {
+        if case .user = item { return true } else { return false }
+    }
+
+    private func isAgentMessageItem(_ item: Item) -> Bool {
+        if case .message = item { return true } else { return false }
+    }
+
+    private func isThoughtItem(_ item: Item) -> Bool {
+        if case .thought = item { return true } else { return false }
+    }
+
+    private func messageID(_ item: Item) -> String? {
+        switch item {
+        case .user(let message), .message(let message): message.id
+        case .thought, .tool, .notice, .status: nil
+        }
+    }
+
+    private func isStreaming(_ item: Item) -> Bool {
+        switch item {
+        case .user(let message): message.isStreaming
+        case .message(let message): message.isStreaming
+        case .thought(let thought): thought.isStreaming
+        case .tool, .notice, .status: false
+        }
+    }
+
+    private mutating func appendToMessage(_ block: ACPContentBlock, at index: Int) {
+        switch items[index] {
+        case .user(var message):
+            message.blocks.append(block)
+            items[index] = .user(message)
+        case .message(var message):
+            message.blocks.append(block)
+            items[index] = .message(message)
+        case .thought, .tool, .notice, .status:
+            break
+        }
+    }
+
+    private mutating func appendToThought(_ text: String, at index: Int) {
+        guard case .thought(var thought) = items[index] else { return }
+        thought.text += text
+        items[index] = .thought(thought)
+    }
+
+    private mutating func open(_ item: Item) {
+        if let last = items.indices.last, isStreaming(items[last]) {
+            closeStreaming(at: last)
+        }
+        items.append(item)
+    }
+
+    private mutating func closeStreaming(at index: Int) {
+        switch items[index] {
+        case .user(var message):
+            message.isStreaming = false
+            items[index] = .user(message)
+        case .message(var message):
+            message.isStreaming = false
+            items[index] = .message(message)
+        case .thought(var thought):
+            thought.isStreaming = false
+            items[index] = .thought(thought)
+        case .tool, .notice, .status:
+            break
+        }
+    }
+
+    private func toolIndex(of id: String) -> Int? {
+        items.lastIndex { if case .tool(let call) = $0 { return call.id == id } else { return false } }
+    }
+}

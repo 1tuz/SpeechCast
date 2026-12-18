@@ -838,14 +838,28 @@ run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
 agentSupport=(Tinycast/Features/AI/Model/JSONValue.swift Tinycast/Platform/ProcessExit.swift
               Tinycast/Platform/ExecutableLocator.swift)
 agents=Tinycast/Features/Agents
+model="$agents/Model"
+# Every Agents/Model file ACPEvent.swift pulls in; JSONValue.swift hosts the shared `nonempty` helper.
+acpModel=("$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" "$model/ACPPlan.swift" \
+          "$model/ACPConfigOption.swift" "$model/ACPUsage.swift" "$model/ACPNotice.swift" \
+          "$model/ACPPermission.swift" "$model/ACPEvent.swift")
 run AgentDiscoveryTests Tinycast/Platform/ProcessExit.swift Tinycast/Platform/ExecutableLocator.swift \
-                        "$agents/Model/AgentHarness.swift" "$agents/Service/AgentDiscovery.swift"
-run ACPEventTests Tinycast/Features/AI/Model/JSONValue.swift "$agents/Model/ACPEvent.swift"
+                        "$model/AgentHarness.swift" "$agents/Service/AgentDiscovery.swift"
+run ACPEventTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}"
 run AgentWorkspaceTests Tinycast/Platform/AppPaths.swift "$agents/Service/AgentWorkspace.swift"
 run ACPTransportTests "${agentSupport[@]}" "$agents/Service/ACPTransport.swift"
-run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "$agents/Model/AgentHarness.swift" "$agents/Model/ACPEvent.swift" \
+run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "$model/AgentHarness.swift" "${acpModel[@]}" \
                       "$agents/Service/AgentWorkspace.swift" "$agents/Service/ACPTransport.swift" \
                       "$agents/Service/AgentSession.swift"
+run ACPTranscriptTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPTranscript.swift"
+run ACPContractTests   Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPPlans.swift" \
+                       "$model/ACPSessionOptions.swift" "$model/ACPQuota.swift" "$model/ACPCapabilities.swift" \
+                       "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift"
+run AgentHarnessTests  Tinycast/Features/AI/Model/JSONValue.swift "$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" \
+                       "$model/AgentSessionState.swift" "$model/AgentActivity.swift" "$model/AgentHarnessDescriptor.swift" \
+                       "$model/AgentHarnessCatalog.swift" "$model/AgentHarnessConfiguration.swift" \
+                       "$model/AgentMCPServer.swift" "$model/ComputerUseBackendDescriptor.swift" \
+                       "$model/ComputerUsePolicy.swift"
 run SystemSamplerTests Tinycast/Features/Widgets/Service/SystemSampler.swift
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
 run VibeNowPlayingTests Tinycast/Platform/VibeNowPlayingText.swift

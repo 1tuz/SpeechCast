@@ -43,6 +43,7 @@ final class AgentSession: Identifiable {
     @ObservationIgnored private var connection: ACPTransport?
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var replaying = false
+    @ObservationIgnored private var seenToolCalls: Set<String> = []
 
     init(id: UUID = UUID(), harness: AgentHarness, folder: URL, bookmark: Bookmark? = nil) {
         self.id = id
@@ -67,6 +68,7 @@ final class AgentSession: Identifiable {
         self.servers = servers
         connection = transport
         failure = nil
+        seenToolCalls.removeAll()
         isBusy = true
         bind(transport)
         operation = Task {
@@ -161,11 +163,19 @@ final class AgentSession: Identifiable {
             guard let self, let transport, self.connection === transport, method == "session/update",
                   let key = self.remoteID, let event = ACPEvent.parse(params, sessionID: key) else { return }
             switch event {
-            case .text(let text): self.append(text)
-            case .user(let text): if self.replaying { self.append("\n\n› " + text + "\n\n") }
-            case .tool(let name): self.append("\n↳ " + name + "\n")
-            case .title(let title): self.title = String(title.prefix(160))
-            case .usage(let used, let size): self.usage = size > 0 ? (used, size) : nil
+            case .agentMessage(_, let block):
+                if let text = block.text { self.append(text) }
+            case .userMessage(_, let block):
+                if self.replaying, let text = block.text { self.append("\n\n› " + text + "\n\n") }
+            case .toolCall(let call):
+                guard !self.seenToolCalls.contains(call.id) else { return }
+                self.seenToolCalls.insert(call.id)
+                self.append("\n↳ " + call.title + "\n")
+            case .sessionInfo(let info):
+                if let title = info.title { self.title = String(title.prefix(160)) }
+            case .usage(let usage):
+                self.usage = usage.size > 0 ? (usage.used, usage.size) : nil
+            default: break
             }
         }
         transport.onRequest = { [weak self, weak transport] id, method, params in
@@ -233,6 +243,7 @@ final class AgentSession: Identifiable {
         connection?.close()
         connection = nil
         remoteID = nil
+        seenToolCalls.removeAll()
         servers.removeAll()
         permissions.removeAll()
         isBusy = false

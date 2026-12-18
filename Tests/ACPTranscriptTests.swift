@@ -1,0 +1,262 @@
+import Foundation
+
+@main
+struct ACPTranscriptTests {
+    static func main() throws {
+        // Builds an event the way the transport delivers one, so parse and reducer are exercised together.
+        func parse(_ update: [String: JSONValue], session: String = "s") -> ACPEvent {
+            guard let event = ACPEvent.parse(.object(["sessionId": .string(session), "update": .object(update)]),
+                                             sessionID: "s") else { preconditionFailure("unparsed") }
+            return event
+        }
+        func textChunk(_ kind: String, _ text: String, _ messageID: String? = nil) -> ACPEvent {
+            var update: [String: JSONValue] = ["sessionUpdate": .string(kind),
+                                               "content": .object(["type": .string("text"), "text": .string(text)])]
+            if let messageID { update["messageId"] = .string(messageID) }
+            return parse(update)
+        }
+        func toolCall(_ id: String, _ title: String, body: [String: JSONValue] = [:]) -> ACPEvent {
+            var update: [String: JSONValue] = ["sessionUpdate": .string("tool_call"),
+                                               "toolCallId": .string(id), "title": .string(title)]
+            for (key, value) in body { update[key] = value }
+            return parse(update)
+        }
+        func toolUpdate(_ id: String, body: [String: JSONValue]) -> ACPEvent {
+            var update: [String: JSONValue] = ["sessionUpdate": .string("tool_call_update"),
+                                               "toolCallId": .string(id)]
+            for (key, value) in body { update[key] = value }
+            return parse(update)
+        }
+        func message(_ item: ACPTranscript.Item?) -> ACPTranscript.Message? {
+            guard case .message(let message) = item else { preconditionFailure("not a message") }
+            return message
+        }
+        func user(_ item: ACPTranscript.Item?) -> ACPTranscript.Message? {
+            guard case .user(let message) = item else { preconditionFailure("not a user message") }
+            return message
+        }
+        func thought(_ item: ACPTranscript.Item?) -> ACPTranscript.Thought? {
+            guard case .thought(let thought) = item else { preconditionFailure("not a thought") }
+            return thought
+        }
+        func tool(_ item: ACPTranscript.Item?) -> ACPToolCall? {
+            guard case .tool(let call) = item else { preconditionFailure("not a tool call") }
+            return call
+        }
+        func item(_ transcript: ACPTranscript, _ index: Int) -> ACPTranscript.Item? {
+            transcript.items.indices.contains(index) ? transcript.items[index] : nil
+        }
+
+        // Rule 1: userDidSend appends a complete .user item with a generated id.
+        var transcript = ACPTranscript()
+        transcript.userDidSend("hello")
+        precondition(transcript.items.count == 1)
+        precondition(user(item(transcript, 0))?.text == "hello")
+        precondition(user(item(transcript, 0))?.isStreaming == false)
+        precondition(user(item(transcript, 0))?.id.isEmpty == false)
+
+        // Rule 2: a user chunk with an id joins the last .user item with that id, else opens one;
+        // an id-less chunk joins the last item while it is a streaming .user.
+        transcript = ACPTranscript()
+        transcript.apply(textChunk("user_message_chunk", "one ", "u1"))
+        transcript.apply(textChunk("user_message_chunk", "two", "u1"))
+        transcript.apply(textChunk("user_message_chunk", "next", "u2"))
+        precondition(transcript.items.count == 2)
+        precondition(user(item(transcript, 0))?.id == "u1" && user(item(transcript, 0))?.text == "one two")
+        precondition(user(item(transcript, 0))?.isStreaming == false)
+        precondition(user(item(transcript, 1))?.id == "u2" && user(item(transcript, 1))?.isStreaming == true)
+        transcript.apply(textChunk("user_message_chunk", "more"))
+        precondition(transcript.items.count == 2 && user(item(transcript, 1))?.text == "nextmore"
+            && user(item(transcript, 1))?.isStreaming == true)
+        transcript.apply(toolCall("t", "Read file"))
+        transcript.apply(textChunk("user_message_chunk", "new"))
+        precondition(transcript.items.count == 4 && user(item(transcript, 3))?.text == "new")
+        precondition(user(item(transcript, 1))?.isStreaming == false)
+        transcript.apply(textChunk("agent_message_chunk", "agent"))
+        precondition(transcript.items.count == 5 && message(item(transcript, 4))?.text == "agent")
+
+        // Rule 3: agent messages and thoughts follow the same rule; a new item closes the item before it;
+        // a tool call between two id-less chunks starts a new message.
+        transcript = ACPTranscript()
+        transcript.apply(textChunk("agent_message_chunk", "Hel"))
+        transcript.apply(textChunk("agent_message_chunk", "lo"))
+        precondition(transcript.items.count == 1 && message(item(transcript, 0))?.text == "Hello")
+        transcript.apply(textChunk("agent_thought_chunk", "Think", "r1"))
+        precondition(message(item(transcript, 0))?.isStreaming == false)
+        transcript.apply(textChunk("agent_thought_chunk", "ing", "r1"))
+        precondition(transcript.items.count == 2 && thought(item(transcript, 1))?.text == "Thinking")
+        precondition(message(item(transcript, 0))?.isStreaming == false)
+        transcript.apply(textChunk("agent_message_chunk", "Answer"))
+        transcript.apply(textChunk("agent_message_chunk", " part two"))
+        precondition(transcript.items.count == 3 && message(item(transcript, 2))?.text == "Answer part two")
+        // A non-text thought chunk is ignored.
+        transcript.apply(parse(["sessionUpdate": .string("agent_thought_chunk"),
+                                "content": .object(["type": .string("image"), "data": .string("x"),
+                                                    "mimeType": .string("image/png")])]))
+        precondition(transcript.items.count == 3)
+        // The tool call between two id-less chunks starts a new message.
+        transcript.apply(toolCall("t", "Read file"))
+        transcript.apply(textChunk("agent_message_chunk", "After"))
+        precondition(transcript.items.count == 5 && message(item(transcript, 4))?.text == "After")
+        precondition(message(item(transcript, 2))?.isStreaming == false)
+        // A chunk with a new id opens a new message even after a closed one.
+        transcript.apply(textChunk("agent_message_chunk", "Second", "m9"))
+        precondition(transcript.items.count == 6 && message(item(transcript, 5))?.id == "m9")
+
+        // Rule 4: a tool call replaces the item with the same id, else appends; updates apply in place
+        // and an unknown id is ignored.
+        transcript = ACPTranscript()
+        transcript.apply(textChunk("agent_message_chunk", "Working"))
+        transcript.apply(toolCall("t1", "Write file", body: ["kind": .string("edit"),
+                                                             "locations": .array([]), "rawInput": .object([:])]))
+        precondition(message(item(transcript, 0))?.isStreaming == false)
+        transcript.apply(toolUpdate("t1", body: ["status": .string("in_progress"),
+                                                 "locations": .array([.object(["path": .string("/tmp/hello.txt")])]),
+                                                 "rawInput": .object(["path": .string("/tmp/hello.txt")])]))
+        precondition(transcript.items.count == 2)
+        precondition(tool(item(transcript, 1))?.status == .inProgress)
+        precondition(tool(item(transcript, 1))?.locations == [ACPToolCall.Location(path: "/tmp/hello.txt", line: nil)])
+        transcript.apply(toolUpdate("t1", body: ["status": .string("completed"),
+                                                 "content": .array([.object(["type": .string("content"),
+                                                                             "content": .object(["type": .string("text"),
+                                                                                                 "text": .string("done")])])])]))
+        precondition(transcript.items.count == 2)
+        precondition(tool(item(transcript, 1))?.status == .completed)
+        precondition(tool(item(transcript, 1))?.content == [.content(.text("done"))])
+        transcript.apply(toolUpdate("unknown", body: ["status": .string("failed")]))
+        precondition(transcript.items.count == 2 && tool(item(transcript, 1))?.status == .completed)
+        // A repeated tool call replaces in place and does not close the streaming item twice.
+        transcript.apply(toolCall("t1", "Write file", body: ["status": .string("completed")]))
+        precondition(transcript.items.count == 2)
+
+        // Rule 5: a notice appends; plan, mode, config, session info and usage events leave it alone.
+        transcript = ACPTranscript()
+        transcript.apply(parse(["sessionUpdate": .string("notice"), "severity": .string("warning"),
+                                "title": .string("MCP server unavailable")]))
+        precondition(transcript.items.count == 1)
+        transcript.apply(parse(["sessionUpdate": .string("plan"), "entries": .array([])]))
+        transcript.apply(parse(["sessionUpdate": .string("plan_update"),
+                                "plan": .object(["type": .string("markdown"), "planId": .string("p"),
+                                                 "content": .string("# Plan")])]))
+        transcript.apply(parse(["sessionUpdate": .string("plan_removed"), "planId": .string("p")]))
+        transcript.apply(parse(["sessionUpdate": .string("current_mode_update"), "currentModeId": .string("agent")]))
+        transcript.apply(parse(["sessionUpdate": .string("config_option_update"), "configOptions": .array([])]))
+        transcript.apply(parse(["sessionUpdate": .string("session_info_update"), "title": .string("T")]))
+        transcript.apply(parse(["sessionUpdate": .string("usage_update"), "used": .number(1), "size": .number(2)]))
+        precondition(transcript.items.count == 1)
+
+        // Rule 6: endTurn clears every streaming flag; plainText joins user and agent text.
+        transcript = ACPTranscript()
+        transcript.userDidSend("create a file")
+        transcript.apply(textChunk("agent_message_chunk", "Doing it", "m1"))
+        transcript.apply(textChunk("agent_thought_chunk", "thinking", "r1"))
+        precondition(transcript.plainText == "› create a file\n\nDoing it")
+        transcript.endTurn()
+        precondition(message(item(transcript, 1))?.isStreaming == false)
+        precondition(thought(item(transcript, 2))?.isStreaming == false)
+        precondition(transcript.items[1].id == "m1")
+        // An empty transcript is empty text.
+        precondition(ACPTranscript().plainText == "")
+
+        // Rule 7: changedPaths unions the tool calls' paths in first-seen order.
+        transcript = ACPTranscript()
+        transcript.apply(toolCall("t1", "Write", body: ["kind": .string("edit"),
+                                                        "locations": .array([.object(["path": .string("/b")])])]))
+        transcript.apply(toolCall("t2", "Edit", body: ["content": .array([.object(["type": .string("diff"),
+                                                                                   "path": .string("/a"),
+                                                                                   "newText": .string("x")])])]))
+        transcript.apply(toolCall("t3", "Read", body: ["kind": .string("read"),
+                                                       "locations": .array([.object(["path": .string("/a")])])]))
+        transcript.apply(toolCall("t4", "Move", body: ["kind": .string("move"),
+                                                       "locations": .array([.object(["path": .string("/c")])])]))
+        precondition(transcript.changedPaths == ["/b", "/a", "/c"])
+
+        // The real live sequence from refs/acp/observed-shapes.md §5: message, tool call, update, new message id.
+        transcript = ACPTranscript()
+        transcript.apply(textChunk("agent_message_chunk", "I'll write hello.txt and read it back.", "m1"))
+        transcript.apply(toolCall("exec-090e", "printf '%s\\n' 'hello' > hello.txt && cat hello",
+                                  body: ["name": .string("exec_command"), "kind": .string("execute"),
+                                         "status": .string("pending"),
+                                         "content": .array([.object(["type": .string("terminal"),
+                                                                     "terminalId": .string("term-1")])])]))
+        transcript.apply(toolUpdate("exec-090e", body: ["status": .string("in_progress")]))
+        let exit: [String: JSONValue] = ["terminal_output_delta": .object(["data": .string("hello from speechcast\n")]),
+                                         "terminal_exit": .object(["exit_code": .number(0)])]
+        transcript.apply(toolUpdate("exec-090e", body: ["status": .string("completed"), "_meta": .object(exit)]))
+        transcript.apply(textChunk("agent_message_chunk", "hello.txt contains the line.", "m2"))
+        transcript.apply(parse(["sessionUpdate": .string("usage_update"), "used": .number(63_007), "size": .number(200_000)]))
+        precondition(transcript.items.count == 3)
+        precondition(message(item(transcript, 0))?.id == "m1" && message(item(transcript, 0))?.isStreaming == false)
+        precondition(tool(item(transcript, 1))?.status == .completed)
+        precondition(tool(item(transcript, 1))?.terminalOutput == "hello from speechcast\n")
+        precondition(tool(item(transcript, 1))?.terminalExitCode == 0)
+        precondition(tool(item(transcript, 1))?.content == [.terminal(id: "term-1")])
+        precondition(message(item(transcript, 2))?.id == "m2" && message(item(transcript, 2))?.isStreaming == true)
+        precondition(transcript.runningToolCalls.isEmpty)
+        transcript.endTurn()
+        precondition(message(item(transcript, 2))?.isStreaming == false)
+        precondition(transcript.runningToolCalls.isEmpty)
+
+        // The session/load replay sequence from §7: whole messages, completed calls, top-level text.
+        transcript = ACPTranscript()
+        transcript.apply(parse(["sessionUpdate": .string("user_message_chunk"), "messageId": .string("u1"),
+                                "text": .string("create a file named hello.txt")]))
+        transcript.apply(parse(["sessionUpdate": .string("agent_message_chunk"), "messageId": .string("m1"),
+                                "text": .string("I'll write `hello.txt` and read it back to verify the line.")]))
+        transcript.apply(toolCall("exec-92be", "context-mode: ctx_resume",
+                                  body: ["name": .null, "status": .string("completed"),
+                                         "rawInput": .object(["server": .string("context-mode"),
+                                                              "tool": .string("ctx_resume")])]))
+        transcript.apply(toolCall("exec-090e", "printf '%s\\n' 'hello' > hello.txt",
+                                  body: ["name": .string("exec_command"), "status": .string("completed")]))
+        let replayExit: [String: JSONValue] = ["terminal_output_delta": .object(["data": .string("hello\n")]),
+                                               "terminal_exit": .object(["exit_code": .number(0)])]
+        transcript.apply(toolUpdate("exec-090e", body: ["status": .null, "_meta": .object(replayExit)]))
+        transcript.apply(parse(["sessionUpdate": .string("agent_message_chunk"), "messageId": .string("m2"),
+                                "text": .string("`hello.txt` contains exactly `hello from speechcast`.")]))
+        transcript.apply(parse(["sessionUpdate": .string("session_info_update"), "title": .string("Create hello.txt")]))
+        precondition(transcript.items.count == 5)
+        precondition(user(item(transcript, 0))?.id == "u1")
+        precondition(tool(item(transcript, 2))?.name == nil && tool(item(transcript, 2))?.tool == "ctx_resume")
+        precondition(tool(item(transcript, 2))?.server == "context-mode")
+        precondition(tool(item(transcript, 2))?.status == .completed)
+        precondition(tool(item(transcript, 3))?.status == .completed)
+        precondition(tool(item(transcript, 3))?.terminalOutput == "hello\n")
+        precondition(message(item(transcript, 4))?.id == "m2" && message(item(transcript, 4))?.isStreaming == true)
+        precondition(transcript.lastMessage?.id == "m2")
+        transcript.endTurn()
+        precondition(transcript.items.allSatisfy { !$0.id.isEmpty })
+
+        // Running tool calls: pending, in-progress and unreported run; completed and failed do not.
+        transcript = ACPTranscript()
+        transcript.apply(toolCall("t1", "Pending", body: ["status": .string("pending")]))
+        transcript.apply(toolCall("t2", "Running", body: ["status": .string("in_progress")]))
+        transcript.apply(toolCall("t3", "Unreported"))
+        transcript.apply(toolCall("t4", "Done", body: ["status": .string("completed")]))
+        transcript.apply(toolCall("t5", "Failed", body: ["status": .string("failed")]))
+        precondition(transcript.runningToolCalls.map(\.id) == ["t1", "t2", "t3"])
+
+        // Status notes and streaming flags.
+        transcript = ACPTranscript()
+        transcript.note(.stopReason("end_turn"))
+        transcript.note(.cancelled)
+        transcript.note(.failure("crashed"))
+        transcript.note(.info("reconnected"))
+        precondition(transcript.items.count == 4)
+        precondition(transcript.items[0].id.isEmpty == false && transcript.items[1].id.isEmpty == false)
+        transcript.apply(textChunk("agent_message_chunk", "text"))
+        transcript.note(.info("note closes the streaming message"))
+        precondition(message(item(transcript, 4))?.isStreaming == false)
+
+        // The transcript and its items survive a Codable round trip unchanged.
+        transcript.userDidSend("sent")
+        let data = try JSONEncoder().encode(transcript)
+        let decoded = try JSONDecoder().decode(ACPTranscript.self, from: data)
+        precondition(decoded == transcript)
+        let sent = try JSONDecoder().decode(ACPTranscript.Item.self,
+                                            from: try JSONEncoder().encode(transcript.items[6]))
+        precondition(sent == transcript.items[6] && sent.id == transcript.items[6].id)
+
+        print("ACP transcript: passed")
+    }
+}

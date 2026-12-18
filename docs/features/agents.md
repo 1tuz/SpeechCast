@@ -41,7 +41,7 @@ An executable path establishes presence. The initial handshake checks the protoc
 | OpenCode | `opencode acp` |
 | GLM, third-party | `glm-acp-agent` |
 | Gemini CLI | `gemini --acp` |
-| GitHub Copilot CLI | `copilot --acp --stdio` |
+| GitHub Copilot CLI | `copilot --acp` |
 | Kimi Code | `kimi acp` |
 | MiniMax Code | `mcode acp` |
 

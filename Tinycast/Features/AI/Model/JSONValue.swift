@@ -1,7 +1,7 @@
 import Foundation
 
 /// A decoded JSON tree, for payloads whose shape is the sender's rather than ours.
-enum JSONValue: Equatable, Sendable {
+enum JSONValue: Equatable, Sendable, Codable {
     case null
     case bool(Bool)
     case number(Double)
@@ -74,4 +74,45 @@ enum JSONValue: Equatable, Sendable {
         guard case .number(let value) = self, value.isFinite else { return nil }
         return value
     }
+}
+
+extension JSONValue {
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case .null: try container.encodeNil()
+        case .bool(let value): try container.encode(value)
+        case .number(let value): try container.encode(value)
+        case .string(let value): try container.encode(value)
+        case .array(let value): try container.encode(value)
+        case .object(let value): try container.encode(value)
+        }
+    }
+
+    /// Bool before Double so a JSON `true` never decodes as a number.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .number(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([JSONValue].self) {
+            self = .array(value)
+        } else if let value = try? container.decode([String: JSONValue].self) {
+            self = .object(value)
+        } else {
+            throw DecodingError.dataCorruptedError(in: container,
+                                                   debugDescription: "Unsupported JSON value")
+        }
+    }
+}
+
+/// A string payload that is present and not blank; protocol identifiers and titles reject both.
+func nonempty(_ value: String?) -> String? {
+    guard let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return value
 }
