@@ -333,11 +333,12 @@ final class AgentCoordinator {
 
     func loadHistory() {
         guard !loaded, history == nil else { return }
-        let adapters = core.agentSettings.configuration.all
         history = Task { [weak self, store] in
             do {
                 let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
+                // Read after the await: a store edit during the load must not plan against a stale set.
+                let adapters = core.agentSettings.configuration.all
                 let plan = AgentSessionRecord.restorePlan(
                     records: snapshot.records, adapterIDs: Set(adapters.map(\.id)))
                 retainedRecords = plan.retained
