@@ -72,6 +72,7 @@ extension AppCore {
         aiSettings.reload()
         quickActionSettings.reload()
         mcpSettings.reload()
+        agentSettings.reload()
         aliases.reload()
         visibility.reload()
         favorites.reload()

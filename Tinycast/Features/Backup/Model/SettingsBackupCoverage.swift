@@ -183,6 +183,11 @@ enum SettingsBackupCoverage {
         AppSettingsKey.mcpServers.rawValue:
             "An MCP server is a source of executable code and a destination for chat context, and "
             + "it is meaningless without the machine-local Keychain secrets it describes.",
+        AppSettingsKey.agentHarnesses.rawValue:
+            "Names the commands this Mac launches for agent adapters; an import must never decide "
+            + "which program runs here.",
+        AppSettingsKey.agentComputerUse.rawValue:
+            "Names a Computer Use server allowed to drive this Mac; an import must not grant that.",
         AppSettingsKey.quickActionsEnabled.rawValue:
             "Grants keystroke delivery into other apps through the Accessibility permission, and a "
             + "flag that grants a capability is never carried by a backup.",

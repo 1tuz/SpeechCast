@@ -880,6 +880,9 @@ run AgentHarnessTests  Tinycast/Features/AI/Model/JSONValue.swift "$model/ACPCon
                        "$model/AgentHarnessCatalog.swift" "$model/AgentHarnessConfiguration.swift" \
                        "$model/AgentMCPServer.swift" "$model/ComputerUseBackend.swift" \
                        "$model/ComputerUsePolicy.swift"
+run AgentSettingsTests Tinycast/Features/Settings/AppSettingsKey.swift \
+                       "$model/AgentHarness.swift" "$model/AgentHarnessCatalog.swift" \
+                       "$model/AgentHarnessConfiguration.swift" "$agents/Settings/AgentSettingsStore.swift"
 run SystemSamplerTests Tinycast/Features/Widgets/Service/SystemSampler.swift
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift
 run VibeNowPlayingTests Tinycast/Platform/VibeNowPlayingText.swift

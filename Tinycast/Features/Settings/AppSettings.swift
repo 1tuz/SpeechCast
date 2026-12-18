@@ -849,13 +849,13 @@ final class AppSettings {
         case .supportReminders: adopt(\.supportRemindersEnabled, from: stored)
         case .settingsFileEnabled: adopt(\.settingsFileEnabled, from: stored)
         case .allowedDeepLinks: adopt(\.allowedDeepLinks, from: stored)
-        // Read by the AI, Quick Actions and MCP stores, which reload themselves.
+        // Read by the AI, Agents, Quick Actions and MCP stores, which reload themselves.
         case .aiInstalledProviders, .aiConnections, .aiDefaultModel, .aiWebSearch, .aiChoices,
             .aiExpandsReasoning, .aiUsageMenuBar, .aiUsageAlerts, .aiSystemPrompt,
             .aiSystemPromptEnabled, .aiRetention, .aiOpensTo, .aiNewChatAfter, .aiToolRounds,
             .aiShownModels, .aiDisabledRoutes, .aiInstalledOverrides,
-            .mcpServers, .quickActionModel, .quickActionModelOverrides, .quickActionPreviews,
-            .quickActionInstructions, .quickActionLanguage:
+            .mcpServers, .agentHarnesses, .quickActionModel, .quickActionModelOverrides,
+            .quickActionPreviews, .quickActionInstructions, .quickActionLanguage:
             break
         }
     }

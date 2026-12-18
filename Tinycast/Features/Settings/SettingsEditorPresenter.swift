@@ -428,6 +428,7 @@ private struct SettingsEnvironment: ViewModifier {
             .environment(core.dictation)
             .environment(core.aiSettings)
             .environment(core.mcpSettings)
+            .environment(core.agentSettings)
             .environment(core.quickActionSettings)
             .environment(core.customQuickActions)
             .environment(core.chatPresets)

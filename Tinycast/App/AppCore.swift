@@ -72,6 +72,7 @@ final class AppCore {
         environmentStore: .keychain,
         isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable })
     @ObservationIgnored private(set) lazy var agents = AgentCoordinator(core: self)
+    @ObservationIgnored private(set) lazy var agentSettings = AgentSettingsStore()
     let mcpSettings = MCPSettingsStore()
     @ObservationIgnored private(set) lazy var mcpOAuth = MCPOAuthManager()
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
