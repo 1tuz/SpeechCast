@@ -1066,6 +1066,10 @@ final class WidgetCoordinator {
 
     func seekNowPlaying(_ position: Double, track: NowPlayingSnapshot) {
         controlNowPlaying {
+            if track.quickTimeWindow != nil {
+                QuickTimeNowPlaying.control(track, seek: position)
+                return
+            }
             let current = NowPlayingProbe.snapshot()
             guard !Task.isCancelled, current.canSeek == true, current.sameTrack(as: track) else { return }
             NowPlayingProbe.seek(position)

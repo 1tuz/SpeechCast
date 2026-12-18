@@ -24,5 +24,11 @@ struct NowPlayingTests {
         changed = track
         changed.trackID = "other"
         precondition(!track.sameTrack(as: changed))
+        var movie = track
+        movie.quickTimeWindow = 42
+        changed = movie
+        changed.quickTimeWindow = 43
+        precondition(!movie.sameTrack(as: changed))
+        precondition(!movie.sameTrack(as: track))
     }
 }
