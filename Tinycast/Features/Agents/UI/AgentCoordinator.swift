@@ -100,6 +100,26 @@ final class AgentCoordinator {
         session.start(executable: executable, servers: [], worktree: false)
     }
 
+    func removeWorktree(_ session: AgentSession) {
+        guard !session.isBusy, !session.isConnected, !session.removingWorktree else { return }
+        session.removingWorktree = true
+        Task {
+            defer { session.removingWorktree = false }
+            guard await core.confirm(
+                title: String(localized: "Remove worktree?"),
+                message: String(
+                    localized: "Git will remove this worktree only if it has no changes, ignored files, or new commits."),
+                symbol: "folder.badge.minus", confirmTitle: String(localized: "Remove Worktree")) else { return }
+            guard !session.isBusy, !session.isConnected, sessions.contains(where: { $0 === session }) else { return }
+            do {
+                try await AgentWorkspace.remove(folder: session.folder, id: session.id)
+                forget(session)
+            } catch {
+                historyError = error.localizedDescription
+            }
+        }
+    }
+
     func forget(_ session: AgentSession) {
         session.stop()
         sessions.removeAll { $0.id == session.id }

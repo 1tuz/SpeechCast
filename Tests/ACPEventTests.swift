@@ -37,6 +37,7 @@ struct ACPEventTests {
                                                           "options": .array(options)]), sessionID: "s")
         }
         let request = permission(.number(1), [allow, deny])
+        precondition(request?.details?.contains("secret") == true)
         precondition(request?.title == "Write file" && request?.options.count == 2 && request?.id == "number:1")
         precondition(permission(.string("1"), [allow])?.id != request?.id)
         precondition(permission(.null, [allow]) != nil)

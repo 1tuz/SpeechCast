@@ -42,6 +42,7 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
 
     let requestID: JSONValue
     let title: String
+    let details: String?
     let options: [Option]
     let id: String
 
@@ -74,6 +75,15 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
         }
         self.requestID = requestID
         self.title = nonempty(tool["title"]?.stringValue) ?? toolID
+        let detailFields = tool.filter { ["rawInput", "locations", "content", "kind"].contains($0.key) }
+        if !detailFields.isEmpty,
+           let data = try? JSONSerialization.data(withJSONObject: detailFields.mapValues(\.jsonObject),
+                                                  options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]),
+           let text = String(data: data, encoding: .utf8) {
+            self.details = text
+        } else {
+            self.details = nil
+        }
         self.options = options
         self.id = identifier
     }

@@ -76,6 +76,10 @@ struct AgentWindowView: View {
 
     @ViewBuilder private func actions(_ session: AgentSession) -> some View {
         Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([session.folder]) }
+        if !session.isBusy, !session.isConnected, !session.removingWorktree,
+           AgentWorkspace.isManaged(session.folder, id: session.id, root: AgentWorkspace.root()) {
+            Button("Remove Worktree…") { agents.removeWorktree(session) }
+        }
         if session.isBusy || session.isConnected {
             Button("Close Session") { session.stop() }
         } else {
@@ -150,6 +154,13 @@ struct AgentWindowView: View {
                 }
                 .frame(maxHeight: Theme.Spacing.xxxl * 3, alignment: .top)
                 .fixedSize(horizontal: false, vertical: true)
+                if let info = request.details {
+                    ScrollView {
+                        Text(verbatim: info).font(.caption.monospaced()).textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                        .frame(maxHeight: Theme.Spacing.xxxl * 3)
+                }
                 ScrollView(.horizontal) {
                     HStack {
                         Button("Cancel") { session.answer(request, option: nil) }

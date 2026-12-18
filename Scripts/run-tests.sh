@@ -841,9 +841,9 @@ agents=Tinycast/Features/Agents
 run AgentDiscoveryTests Tinycast/Platform/ProcessExit.swift Tinycast/Platform/ExecutableLocator.swift \
                         "$agents/Model/AgentHarness.swift" "$agents/Service/AgentDiscovery.swift"
 run ACPEventTests Tinycast/Features/AI/Model/JSONValue.swift "$agents/Model/ACPEvent.swift"
-run AgentWorkspaceTests "$agents/Service/AgentWorkspace.swift"
+run AgentWorkspaceTests Tinycast/Platform/AppPaths.swift "$agents/Service/AgentWorkspace.swift"
 run ACPTransportTests "${agentSupport[@]}" "$agents/Service/ACPTransport.swift"
-run AgentSessionTests "${agentSupport[@]}" "$agents/Model/AgentHarness.swift" "$agents/Model/ACPEvent.swift" \
+run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "$agents/Model/AgentHarness.swift" "$agents/Model/ACPEvent.swift" \
                       "$agents/Service/AgentWorkspace.swift" "$agents/Service/ACPTransport.swift" \
                       "$agents/Service/AgentSession.swift"
 run SystemSamplerTests Tinycast/Features/Widgets/Service/SystemSampler.swift

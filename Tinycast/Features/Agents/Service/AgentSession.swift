@@ -33,6 +33,7 @@ final class AgentSession: Identifiable {
     private(set) var servers: [Server] = []
     private(set) var isBusy = false
     private(set) var isConnected = false
+    var removingWorktree = false
     private(set) var bookmark: Bookmark?
     @ObservationIgnored var onBookmark: (() -> Void)?
     @ObservationIgnored private var remoteID: String?
@@ -56,7 +57,8 @@ final class AgentSession: Identifiable {
     }
 
     func start(executable: URL, servers: [Server], worktree: Bool, prompt: String? = nil) {
-        guard !isBusy, connection == nil, !harness.command.isEmpty, !worktree || bookmark == nil else { return }
+        guard !isBusy, !removingWorktree, connection == nil, !harness.command.isEmpty,
+              !worktree || bookmark == nil else { return }
         let transport = ACPTransport()
         if let prompt { title = String(prompt.prefix(80)) }
         self.servers = servers

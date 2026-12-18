@@ -5,10 +5,12 @@ struct AgentWorkspaceTests {
     static func main() async throws {
         let current = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
         let id = UUID(uuidString: "C5EE5042-0000-4000-8000-000000000001")!
-        let home = URL(fileURLWithPath: "/example home", isDirectory: true)
+        let root = URL(fileURLWithPath: "/example root", isDirectory: true)
         let folder = URL(fileURLWithPath: "/repo with spaces/project", isDirectory: true)
-        let destination = AgentWorkspace.destination(folder: folder, id: id, home: home)
-        precondition(destination.path == "/example home/.codex/worktrees/\(id.uuidString)/project")
+        let destination = AgentWorkspace.destination(folder: folder, id: id, root: root)
+        precondition(destination.path == "/example root/\(id.uuidString)/project")
+        precondition(AgentWorkspace.isManaged(destination, id: id, root: root))
+        precondition(!AgentWorkspace.isManaged(folder, id: id, root: root))
         precondition(AgentWorkspace.arguments(folder: folder, destination: destination) == [
             "-C", "/repo with spaces/project", "worktree", "add", "--detach", destination.path, "HEAD"
         ])

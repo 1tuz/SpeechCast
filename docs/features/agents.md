@@ -16,10 +16,12 @@
 
 Open **SpeechCast Agents** from the launcher or menu bar. Choose an installed agent and a working
 folder, enter a prompt, then press Command-Return. The optional Git worktree starts at detached HEAD
-under `~/.codex/worktrees/<session UUID>/<folder>`. It is kept after Stop and Forget Session.
+under the channel’s Application Support directory in `Agent Worktrees/<session UUID>/<folder>`.
+Stop and Forget Session keep it. Remove Worktree asks for confirmation. SpeechCast refuses removal
+when it contains changes or ignored files, or its HEAD history includes another commit.
 Click the folder in the session header to open it. A worktree starts from committed files.
 
-Select a session to see streaming text, titled tool calls and pending approvals. Only requests made
+Select a session to see streaming text, titled tool calls and pending approvals, including available tool input and locations. Only requests made
 through ACP appear here. Stop closes that agent process. Resume is available for managed sessions
 whose harness advertised `loadSession` or `sessionCapabilities.resume`. Load can replay the transcript.
 Resume alone continues the conversation without requesting replay. The most recent 100 supported
