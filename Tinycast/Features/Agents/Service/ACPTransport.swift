@@ -111,10 +111,12 @@ final class ACPTransport {
         process.terminationHandler = { [weak self] process in
             let status = process.terminationStatus
             let report: @Sendable () -> Void = { [weak self] in
+                // The stderr drain has finished when the group fires, so the detail is read here.
                 let detail = stderr.text
-                MainActor.assumeIsolated {
+                Task { @MainActor in
                     self?.hasExited = true
-                    let message = detail.isEmpty ? String(localized: "ACP process exited with status \(status).") : detail
+                    let message = detail.isEmpty
+                        ? String(localized: "ACP process exited with status \(status).") : detail
                     self?.fail(.exited(message), generation: id)
                 }
             }
