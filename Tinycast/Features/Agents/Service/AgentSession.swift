@@ -323,9 +323,18 @@ final class AgentSession: Identifiable {
         changed()
     }
 
+    // Close must always finish: the agent's answer is welcome but never required.
+    private static let closeTimeout = Duration.seconds(5)
+
     func close() async {
         if let transport = connection, let remoteID, capabilities?.sessionClose == true {
-            _ = try? await transport.request("session/close", ["sessionId": remoteID])
+            let answer = Task { try await transport.request("session/close", ["sessionId": remoteID]) }
+            let deadline = Task {
+                try? await Task.sleep(for: Self.closeTimeout)
+                answer.cancel()
+            }
+            _ = try? await answer.value
+            deadline.cancel()
         }
         stop()
     }

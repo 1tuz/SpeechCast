@@ -13,6 +13,8 @@ enum FakeACPAgent {
         var authenticated = false
         var promptID: Any?
         var holdID: Any?
+        var computerStep = 0
+        var computerTurnID: Any?
 
         func write(_ value: [String: Any]) {
             guard let data = try? JSONSerialization.data(withJSONObject: value) else { exit(2) }
@@ -89,6 +91,9 @@ enum FakeACPAgent {
                         reply(id, capabilities(["sessionCapabilities": ["resume": [String: Any]()]]))
                     case "basic":
                         reply(id, capabilities([String: Any]()))
+                    case "stuck":
+                        reply(id, capabilities(["loadSession": true, "sessionCapabilities": [
+                            "close": [String: Any]()]]))
                     case "probe":
                         var result = capabilities([
                             "auth": ["status": [String: Any]()],
@@ -129,7 +134,8 @@ enum FakeACPAgent {
                         continue
                     }
                     let sessionID = ["full": "session-1", "nomodel": "session-n", "auth": "session-a",
-                                     "load": "session-l", "resume": "session-r", "basic": "session-b"][script]
+                                     "load": "session-l", "resume": "session-r", "basic": "session-b",
+                                     "stuck": "session-s"][script]
                     guard let sessionID else { exit(1) }
                     var result: [String: Any] = ["sessionId": sessionID]
                     if script == "full" {
@@ -201,25 +207,7 @@ enum FakeACPAgent {
                         update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-1",
                                          "title": "peekaboo: click", "status": "pending",
                                          "rawInput": ["server": "peekaboo", "tool": "click"]])
-                        Thread.sleep(forTimeInterval: 0.4)
-                        update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-1",
-                                         "status": "in_progress"])
-                        Thread.sleep(forTimeInterval: 0.4)
-                        update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-1",
-                                         "status": "completed"])
-                        update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-2",
-                                         "title": "other: click", "status": "pending",
-                                         "rawInput": ["server": "other", "tool": "click"]])
-                        Thread.sleep(forTimeInterval: 0.4)
-                        update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-2",
-                                         "status": "completed"])
-                        update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-3",
-                                         "title": "peekaboo: image", "status": "pending",
-                                         "rawInput": ["server": "peekaboo", "tool": "image"]])
-                        Thread.sleep(forTimeInterval: 0.4)
-                        update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-3",
-                                         "status": "completed"])
-                        finishTurn("end_turn", id)
+                        computerTurnID = id
                     case (_, "plain"):
                         chunk(session, "agent_message_chunk", "p1", "ok")
                         finishTurn("end_turn", id)
@@ -234,10 +222,41 @@ enum FakeACPAgent {
                     exit(17)
                 case "session/set_title":
                     guard script == "full", let session, let title = params["title"] as? String else { exit(11) }
+                    if computerTurnID != nil {
+                        // The ladder advances one step per title, so the test drives it without timing.
+                        computerStep += 1
+                        switch computerStep {
+                        case 1:
+                            update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-1",
+                                             "status": "in_progress"])
+                        case 2:
+                            update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-1",
+                                             "status": "completed"])
+                            update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-2",
+                                             "title": "other: click", "status": "pending",
+                                             "rawInput": ["server": "other", "tool": "click"]])
+                        case 3:
+                            update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-2",
+                                             "status": "completed"])
+                            update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-3",
+                                             "title": "peekaboo: image", "status": "pending",
+                                             "rawInput": ["server": "peekaboo", "tool": "image"]])
+                        default:
+                            update(session, ["sessionUpdate": "tool_call_update", "toolCallId": "cu-3",
+                                             "status": "completed"])
+                            finishTurn("end_turn", computerTurnID)
+                            computerTurnID = nil
+                        }
+                    } else {
+                        update(session, ["sessionUpdate": "session_info_update", "title": "Stored: " + title])
+                    }
                     reply(id, ["title": "Stored: " + title])
-                    update(session, ["sessionUpdate": "session_info_update", "title": "Stored: " + title])
                 case "session/close":
-                    guard script == "full", let session else { exit(12) }
+                    guard script == "full" || script == "stuck", let session else { exit(12) }
+                    if script == "stuck" {
+                        FileManager.default.createFile(atPath: "close-received", contents: nil)
+                        break
+                    }
                     update(session, ["sessionUpdate": "session_info_update", "title": "Closed"])
                     reply(id, [String: Any]())
                 case "session/set_config_option":
@@ -279,6 +298,9 @@ enum FakeACPAgent {
                     promptID = nil
                 }
             }
+        }
+        if script == "stuck" {
+            try? Data("exited".utf8).write(to: URL(fileURLWithPath: "fixture-exited"))
         }
     }
 }

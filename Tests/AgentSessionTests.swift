@@ -9,6 +9,7 @@ struct AgentSessionTests {
         }
         try await fullTurnAndControls()
         try await advertisedOnly()
+        try await stuckClose()
         try await signInFlow()
         try await reconnectPaths()
         try await storedTranscriptResume()
@@ -130,6 +131,26 @@ struct AgentSessionTests {
     }
 
     @MainActor
+    static func stuckClose() async throws {
+        let root = try makeRoot("session-close")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("stuck", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                            prompt: nil, model: nil, mode: nil)
+        try expect(session.failure == nil && session.isConnected)
+        try expect(session.record?.sessionID == "session-s")
+        let began = Date()
+        await session.close()
+        let elapsed = Date().timeIntervalSince(began)
+        try expect(elapsed >= 4.5 && elapsed < 15, "close returned after \(elapsed)s")
+        try expect(session.state == .idle && !session.isConnected && session.failure == nil)
+        try expect(session.permissions.isEmpty && session.turnStartedAt == nil && session.record != nil)
+        try await wait { FileManager.default.fileExists(atPath: root.appending(path: "fixture-exited").path) }
+        try expect(FileManager.default.fileExists(atPath: root.appending(path: "close-received").path))
+    }
+
+    @MainActor
     static func signInFlow() async throws {
         let root = try makeRoot("session-auth")
         defer { try? FileManager.default.removeItem(at: root) }
@@ -216,13 +237,19 @@ struct AgentSessionTests {
         try expect(session.failure == nil)
         try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])
         try await wait { session.isRunning }
-        try await wait { session.transcript.toolCall(withID: "cu-1") != nil }
+        // The fixture holds cu-1 pending and advances the ladder on each rename, so no timing applies.
+        try await wait { session.transcript.toolCall(withID: "cu-1")?.status == .pending }
         try expect(session.state == .controllingComputer && session.isControllingComputer,
                    "state was \(session.state)")
+        await session.rename("advance")
+        try expect(session.state == .controllingComputer)
+        await session.rename("advance")
         try await wait { session.transcript.toolCall(withID: "cu-2")?.status == .pending }
-        try expect(session.state == .running)
+        try expect(session.state == .running && !session.isControllingComputer)
+        await session.rename("advance")
         try await wait { session.transcript.toolCall(withID: "cu-3")?.status == .pending }
         try expect(session.state == .running)
+        await session.rename("advance")
         try await wait { session.state == .ready }
         try expect(session.hasControlledComputer && !session.isControllingComputer)
         try expect(session.record?.computerUseServer == "peekaboo")
