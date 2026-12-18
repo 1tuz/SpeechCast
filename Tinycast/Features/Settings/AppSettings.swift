@@ -402,6 +402,9 @@ final class AppSettings {
     var mcpEnabled: Bool {
         didSet { defaults.set(mcpEnabled, forKey: Key.mcpEnabled.rawValue) }
     }
+    var agentComputerUse: String {
+        didSet { defaults.set(agentComputerUse, forKey: Key.agentComputerUse.rawValue) }
+    }
     var aiEnabled: Bool {
         didSet { defaults.set(aiEnabled, forKey: Key.aiEnabled.rawValue) }
     }
@@ -828,6 +831,7 @@ final class AppSettings {
         case .calendarMenuBarHidesWhenEmpty: adopt(\.calendarMenuBarHidesWhenEmpty, from: stored)
         case .hideCurrentEvent: adopt(\.hideCurrentEvent, from: stored)
         case .aiEnabled: adopt(\.aiEnabled, from: stored)
+        case .agentComputerUse: adopt(\.agentComputerUse, from: stored)
         case .mcpEnabled: adopt(\.mcpEnabled, from: stored)
         case .quickActionsEnabled: adopt(\.quickActionsEnabled, from: stored)
         case .dictationEnabled: adopt(\.dictationEnabled, from: stored)
@@ -994,6 +998,7 @@ final class AppSettings {
         notesShowsInMenuBar = defaults.bool(forKey: Key.notesShowsInMenuBar.rawValue)
         notesFolder = defaults.string(forKey: Key.notesFolder.rawValue)
         aiEnabled = defaults.bool(forKey: Key.aiEnabled.rawValue)
+        agentComputerUse = defaults.string(forKey: Key.agentComputerUse.rawValue) ?? ""
         dictationEnabled = defaults.bool(forKey: Key.dictationEnabled.rawValue)
         dictationModel = defaults.string(forKey: Key.dictationModel.rawValue) ?? ""
         // Cleanup defaults on, so absence must be distinguished from a stored `false`.

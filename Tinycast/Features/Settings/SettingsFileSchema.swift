@@ -79,6 +79,7 @@ enum SettingsFileSchema {
         case .quicklinkCommands: return launcher.commandsBinding(for: key, owner: .quicklinks)
         case .appleShortcutsEnabled: return bind(settings, \.appleShortcutsEnabled)
         case .aiEnabled: return bind(settings, \.aiEnabled)
+        case .agentComputerUse: return bind(settings, \.agentComputerUse)
         case .aiWebSearch: return bind(ai, \.webSearchEnabled)
         case .aiChoices: return bind(ai, \.choicesEnabled)
         case .aiExpandsReasoning: return bind(ai, \.expandsReasoning)

@@ -95,6 +95,7 @@ enum AppSettingsKey: String, CaseIterable {
     case calendarMenuBarHidesWhenEmpty = "calendarMenuBarHidesWhenEmpty"
     case hideCurrentEvent = "hideCurrentEvent"
     case aiEnabled = "aiEnabled"
+    case agentComputerUse = "agentComputerUse"
     case dictationEnabled = "dictationEnabled"
     case dictationModel = "dictationModel"
     case dictationCleanupEnabled = "dictationCleanupEnabled"

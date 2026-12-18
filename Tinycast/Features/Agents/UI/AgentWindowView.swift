@@ -3,7 +3,6 @@ import SwiftUI
 
 struct AgentWindowView: View {
     @Environment(AgentCoordinator.self) private var agents
-    @State private var draft = ""
     @State private var replies: [UUID: String] = [:]
     @FocusState private var composing: Bool
 
@@ -48,7 +47,7 @@ struct AgentWindowView: View {
                     }
                 } else {
                     AgentSetupView()
-                    composer(nil, text: $draft)
+                    composer(nil, text: $agents.draft)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -189,17 +188,28 @@ struct AgentWindowView: View {
                     .textFieldStyle(.plain)
                     .focused($composing)
                     .padding(Theme.Spacing.md)
+                if session == nil {
+                    Button { agents.toggleVoiceTask() } label: {
+                        Label("Dictate Agent Task", systemImage: agents.recordingTask ? "stop.circle.fill" : "mic")
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Dictate Agent Task")
+                }
                 if let session, session.isBusy {
                     Button("Stop") { session.stop() }
                 } else {
                     Button("Send") {
-                        if let session { session.send(prompt) } else { agents.run(prompt) }
-                        text.wrappedValue = ""
+                        if let session {
+                            session.send(prompt)
+                            text.wrappedValue = ""
+                        } else {
+                            Task { await agents.run(prompt) }
+                        }
                         composing = true
                     }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(!available || prompt.isEmpty)
+                    .disabled(!available || prompt.isEmpty || (session == nil && (agents.recordingTask || agents.confirming)))
                 }
             }
             .padding(Theme.Spacing.xl)

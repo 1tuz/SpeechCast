@@ -20,6 +20,8 @@ struct AgentSessionTests {
         let executable = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
         let server = AgentSession.Server(id: UUID(), name: "example", command: "/bin/example", arguments: ["--safe"])
         let session = AgentSession(harness: .gemini, folder: root)
+        var activity: [Bool] = []
+        session.onActivity = { [weak session] in activity.append(session?.isBusy == true) }
         defer { session.stop() }
         session.start(executable: executable, servers: [server], worktree: false, prompt: "hello")
         try await wait { !session.permissions.isEmpty || session.failure != nil }
@@ -38,6 +40,7 @@ struct AgentSessionTests {
         try await wait { session.output.contains("holding") || session.failure != nil }
         try expect(session.failure == nil)
         session.stop()
+        try expect(activity == [true, false, true, false])
         try expect(!session.isConnected && !session.isBusy && session.permissions.isEmpty)
         let resumed = AgentSession(id: bookmark.id, harness: .gemini, folder: root, bookmark: bookmark)
         defer { resumed.stop() }

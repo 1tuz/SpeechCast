@@ -41,6 +41,12 @@ struct AgentDiscoveryTests {
         precondition(results.first { $0.harness == .zcode }?.executable == nil)
         precondition(AgentHarness.kimi.command == "kimi" && AgentHarness.kimi.arguments == ["acp"])
         precondition(AgentHarness.zcode.command.isEmpty)
+        let tools = await AgentDiscovery.computerTools { $0 == "peekaboo" ? binary : nonExecutable }
+        precondition(tools == [.peekaboo: binary])
+        precondition(ComputerUseBackend.peekaboo.arguments == ["mcp", "serve", "--transport", "stdio"])
+        precondition(ComputerUseBackend.matching("/opt/homebrew/bin/peekaboo") == .peekaboo)
+        precondition(ComputerUseBackend.matching("freefall") == .freefall)
+        precondition(ComputerUseBackend.matching("not-peekaboo") == nil)
         print("Agent discovery: passed")
     }
 }

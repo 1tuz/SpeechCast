@@ -67,3 +67,34 @@ Neither card starts a provider or estimates usage.
 The separate project and task flow follows [Raycast Agents](https://www.raycast.com/changelog/macos/2-18).
 [Nemo](https://github.com/Baral-Labs/Nemo) separates native presentation, agent services and MCP.
 SpeechCast keeps its own session transport and delegates model and tool execution to installed agents.
+
+## Voice tasks and Computer Use
+
+Choose **Dictate Agent Task** in the launcher or set its shortcut in New Session. Press once to
+record and again to finish. The microphone button uses the same flow. Enable AI and Voice Ask
+and configure Speech Runtime first. Recognition uses the existing capture owner and microphone
+permissions. The transcript goes to the new-session draft for review. It bypasses command
+matching, Quick AI auto-send and dictation insertion. Switching away cancels an unfinished recording.
+
+With AI and MCP enabled, choose one Computer Use server for a new session. The default is Off.
+Only the preferred server name is remembered (ai.agentComputerUse in settings.json). Each new
+session requires a separate confirmation showing the harness, working directory and command.
+Discovery finds local executables without launching them. Review the displayed command before
+sending. If a matching stdio command already exists in MCP settings, its trust, enablement and
+arguments take precedence over discovery. No additional server is saved or granted on resume.
+
+- [Peekaboo](https://github.com/openclaw/Peekaboo/blob/main/docs/MCP.md) uses
+  `peekaboo mcp serve --transport stdio`. The ACP harness launches the server. Screen capture and
+  interaction require the appropriate macOS permissions for the responsible process.
+- [Freefall](https://github.com/walidboulanouar/freefall#use-it-from-other-agents-mcp) documents
+  `freefall mcp`. This optional command is unverified with a live installation.
+- [Spacedive](https://github.com/abuzar0013/spacedive) and
+  [Open-Skydive](https://github.com/Steelman-Labs/open-skydive) describe standalone voice and
+  planning apps. No documented local MCP tool server was identified for either.
+
+The floating panel shows busy sessions with a selected backend, including waits for approval.
+Click a task to review the request or Stop to cancel the ACP turn and close its harness.
+The indicator reflects session activity. It cannot verify whether a harness used a particular tool.
+External actions already performed or independently scheduled by tools may persist. A harness
+can use its own configured tools even when SpeechCast passes no servers. Only ACP requests
+forwarded by the harness are shown for approval. Treat screenshots and tool input as sensitive.

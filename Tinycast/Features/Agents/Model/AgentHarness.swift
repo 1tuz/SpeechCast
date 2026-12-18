@@ -1,5 +1,27 @@
 import Foundation
 
+enum ComputerUseBackend: String, CaseIterable, Sendable {
+    case peekaboo, freefall
+
+    var title: String {
+        switch self {
+        case .peekaboo: "Peekaboo"
+        case .freefall: "Freefall"
+        }
+    }
+
+    var arguments: [String] {
+        switch self {
+        case .peekaboo: ["mcp", "serve", "--transport", "stdio"]
+        case .freefall: ["mcp"]
+        }
+    }
+
+    static func matching(_ command: String) -> Self? {
+        Self(rawValue: (command as NSString).lastPathComponent.lowercased())
+    }
+}
+
 enum AgentHarness: String, Codable, CaseIterable, Identifiable, Sendable {
     case codex, claude, cursor, openCode, glm, gemini, copilot, kimi, miniMax, zcode
 

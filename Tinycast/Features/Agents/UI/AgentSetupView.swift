@@ -31,6 +31,33 @@ struct AgentSetupView: View {
             } footer: {
                 Text("The agent runs with your account’s permissions and decides when to request approval.")
             }
+            Section {
+                LabeledContent("Dictate Agent Task") {
+                    ShortcutRecorder(action: .command(.agentVoiceTask))
+                }
+                if agents.voiceUnavailable {
+                    Text("Check Voice Ask settings and microphone availability.").foregroundStyle(.secondary)
+                }
+                Picker("Computer Use", selection: $agents.computerServerID) {
+                    Text("Off").tag(UUID?.none)
+                    ForEach(agents.computerServers) { server in
+                        let backend = ComputerUseBackend.matching(server.command)
+                        let name = server.name == backend?.rawValue ? backend?.title : nil
+                        Text(verbatim: name ?? server.name).tag(Optional(server.id))
+                    }
+                }
+                .disabled(agents.computerServers.isEmpty)
+            } footer: {
+                if let server = agents.computerServers.first(where: { $0.id == agents.computerServerID }) {
+                    Text("This session can see and control your Mac.")
+                    Text(verbatim: ([server.command] + server.arguments).joined(separator: " "))
+                        .textSelection(.enabled)
+                } else if !agents.mcpEnabled {
+                    Text("Enable AI and MCP to use Computer Use.")
+                } else if agents.computerServers.isEmpty {
+                    Text("No eligible Computer Use server found.")
+                }
+            }
             if !agents.servers.isEmpty {
                 Section("MCP servers") {
                     ForEach(agents.servers) { server in
@@ -67,6 +94,7 @@ struct AgentSetupView: View {
             }
         }
         .formStyle(.grouped)
+        .onDisappear { agents.closeSetup() }
     }
 
     @ViewBuilder private func installationStatus(_ item: AgentInstallation) -> some View {

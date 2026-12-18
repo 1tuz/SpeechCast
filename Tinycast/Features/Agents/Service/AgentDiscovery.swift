@@ -8,6 +8,17 @@ struct AgentInstallation: Identifiable, Equatable, Sendable {
 }
 
 enum AgentDiscovery {
+    nonisolated static func computerTools(
+        locate: @Sendable (String) async -> URL? = { await ExecutableLocator.locate($0) }
+    ) async -> [ComputerUseBackend: URL] {
+        var tools: [ComputerUseBackend: URL] = [:]
+        for backend in ComputerUseBackend.allCases {
+            guard !Task.isCancelled else { break }
+            tools[backend] = executableURL(await locate(backend.rawValue))
+        }
+        return tools
+    }
+
     nonisolated static func scan() async -> [AgentInstallation] {
         let app = await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.zcode.app") }
         return await scan(locate: { command, paths in
