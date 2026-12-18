@@ -51,7 +51,7 @@ enum DeepLinkConsentPolicy {
             .generateUUID, .hashMD5, .hashSHA256, .hexDecode, .hexEncode, .minifyJSON,
             .timestampToDate, .urlDecode, .urlEncode:
             true
-        case .quickAI, .aiChat, .calculatorHistory, .clipboardHistory, .searchEmoji, .searchFiles,
+        case .quickAI, .aiChat, .speechCastAgents, .calculatorHistory, .clipboardHistory, .searchEmoji, .searchFiles,
             .searchMenuItems, .switchWindows, .switchWindowsBackwards, .createCustomCommand,
             .searchCustomCommands, .define, .mySchedule, .createEvent, .showNotes, .createNote,
             .searchNotes, .createWindowLayout, .switchRoom, .createRoom, .createQuicklink,

@@ -179,6 +179,9 @@ final class LauncherCoordinator {
         switch id {
         case .quickAI:
             core.quickAICoordinator.show()
+        case .speechCastAgents:
+            dismissPalette()
+            core.agents.show()
         case .aiChat:
             dismissPalette()
             core.aiChatCoordinator.toggleWindow()

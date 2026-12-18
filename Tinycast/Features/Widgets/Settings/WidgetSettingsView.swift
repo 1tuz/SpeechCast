@@ -31,6 +31,7 @@ struct WidgetSettingsView: View {
                 }
                 if widgets.board.enabled, let slot = previewSlot {
                     WidgetFace(slot: slot, isPreview: true)
+                        .allowsHitTesting(false)
                         .frame(height: 112)
                 }
             } header: {

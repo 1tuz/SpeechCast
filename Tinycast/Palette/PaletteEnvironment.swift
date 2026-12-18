@@ -40,6 +40,7 @@ extension View {
             .environment(core.calendarStore)
             .environment(core.meetingClock)
             .environment(core.widgets)
+            .environment(core.agents)
             .environment(core.ocrCapture)
             .environment(core.fileShelfCoordinator)
             .environment(core.updateCoordinator)

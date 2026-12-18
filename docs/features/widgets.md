@@ -71,6 +71,10 @@ requests contact those origins and are cancelled when the card is hidden. Browse
 dictionary are not listed.
 
 
+AI Sessions opens [SpeechCast Agents](agents.md) and shows ACP context counts when available.
+AI Usage shows live context usage and current plan windows from the existing usage monitor. Failed,
+stale and expired readings are omitted. Neither card runs an agent.
+
 ## JSON widgets
 
 A JSON widget is a UTF-8 file in the app's `widgets` Application Support directory. Existing schema 1

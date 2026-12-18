@@ -3,6 +3,7 @@ import Foundation
 enum CommandID: String, CaseIterable, Codable, Sendable {
     /// The palette's chat keeps the id it shipped with, so its hotkeys and fallback still reach it.
     case quickAI = "command:ai-chat"
+    case speechCastAgents = "command:speechcast-agents"
     case aiChat = "command:ai-chat-window"
     case fixGrammar = "command:fix-grammar"
     case rewrite = "command:rewrite"
@@ -96,6 +97,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
     private var nameResource: LocalizedStringResource {
         switch self {
         case .quickAI: return "Quick AI"
+        case .speechCastAgents: return "SpeechCast Agents"
         case .aiChat: return "AI Chat"
         case .fixGrammar: return "Fix Grammar"
         case .rewrite: return "Rewrite"
@@ -165,6 +167,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
     var sfSymbol: String {
         switch self {
         case .quickAI: return "sparkles"
+        case .speechCastAgents: return "terminal.fill"
         case .aiChat: return "bubble.left.and.bubble.right.fill"
         case .fixGrammar: return BuiltInQuickAction.fixGrammar.symbol
         case .rewrite: return BuiltInQuickAction.rewrite.symbol
@@ -230,7 +233,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
 
     var tint: IconTint {
         switch self {
-        case .quickAI, .aiChat: return .purple
+        case .quickAI, .aiChat, .speechCastAgents: return .purple
         case .fixGrammar, .rewrite, .translate, .summarize, .clipboardHistory, .pasteSequentially:
             return .indigo
         case .calculatorHistory, .checkForUpdates: return .green
@@ -314,6 +317,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         switch self {
         case .quickAI: ["ai"]
         case .aiChat: ["chat"]
+        case .speechCastAgents: ["agents", "acp"]
         default: []
         }
     }

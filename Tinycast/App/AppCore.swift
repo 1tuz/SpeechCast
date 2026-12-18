@@ -71,6 +71,7 @@ final class AppCore {
     let aiSettings = AISettingsStore(
         environmentStore: .keychain,
         isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable })
+    @ObservationIgnored private(set) lazy var agents = AgentCoordinator(core: self)
     let mcpSettings = MCPSettingsStore()
     @ObservationIgnored private(set) lazy var mcpOAuth = MCPOAuthManager()
     @ObservationIgnored private(set) lazy var mcp = MCPServerManager(oauth: mcpOAuth)
@@ -307,6 +308,7 @@ final class AppCore {
             NSApp.setActivationPolicy(.accessory)
             load()
             loadHotKeys()
+            agents.loadHistory()
             focus.startMonitoring()
             pinnedEmoji.onPersistenceFailure = { [weak self] in
                 self?.showMessage(String(localized: "Couldn't save Emoji & Symbols pins"), tone: .danger)
@@ -703,6 +705,7 @@ final class AppCore {
         snippetListener.stop()
         snippetsStore.stop()
         aiChats.reset()
+        agents.stop()
         chatGPTSubscription.stop()
         mcpOAuth.stop()
         mcp.stop()
