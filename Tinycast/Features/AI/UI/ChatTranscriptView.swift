@@ -163,7 +163,7 @@ private struct TranscriptScrollChrome: ViewModifier {
 }
 
 /// A fast reply outruns a reader scrolling toward it, so this asks for the tail, not chases it.
-private struct ResumeFollowingButton: View {
+struct ResumeFollowingButton: View {
     @Environment(\.metrics) private var metrics
     let action: () -> Void
 

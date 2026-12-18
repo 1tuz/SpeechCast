@@ -225,23 +225,9 @@ private struct AIChatComposer: View {
 
     /// A solid disc, so Send is the one strong mark on a row of quiet controls.
     private var sendButton: some View {
-        let enabled = chat.isStreaming || canSend
-        return Button(action: submit) {
-            Image(systemName: chat.isStreaming ? "stop.fill" : "arrow.up")
-                .font(chat.isStreaming ? Theme.Typography.composerStop : Theme.Typography.composerSend)
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(enabled ? Theme.Colors.composerSendInk : Theme.Colors.textTertiary)
-                .frame(width: Theme.Size.aiChatComposerControl, height: Theme.Size.aiChatComposerControl)
-                .background(
-                    Circle().fill(enabled ? Theme.Colors.composerSend : Theme.Colors.controlSurface)
-                )
-                .contentShape(Circle())
+        ComposerSendButton(isBusy: chat.isStreaming, isEnabled: chat.isStreaming || canSend) {
+            submit()
         }
-        .buttonStyle(.plain)
-        .disabled(!enabled)
-        .animation(.easeOut(duration: Theme.Duration.hover), value: enabled)
-        .help(chat.isStreaming ? "Stop Response" : "Send  ↵")
-        .accessibilityLabel(chat.isStreaming ? "Stop Response" : "Send")
     }
 
     private func submit() {
@@ -253,7 +239,35 @@ private struct AIChatComposer: View {
     }
 }
 
-private struct ComposerControlLabel<Icon: View>: View {
+/// The composers' shared Send disc, which becomes the Stop square while a reply is streaming.
+struct ComposerSendButton: View {
+    let isBusy: Bool
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: isBusy ? "stop.fill" : "arrow.up")
+                .font(isBusy ? Theme.Typography.composerStop : Theme.Typography.composerSend)
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(
+                    isEnabled ? Theme.Colors.composerSendInk : Theme.Colors.textTertiary)
+                .frame(width: Theme.Size.aiChatComposerControl, height: Theme.Size.aiChatComposerControl)
+                .background(
+                    Circle().fill(isEnabled ? Theme.Colors.composerSend : Theme.Colors.controlSurface)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .animation(.easeOut(duration: Theme.Duration.hover), value: isEnabled)
+        .help(isBusy ? "Stop Response" : "Send  ↵")
+        .accessibilityLabel(isBusy ? "Stop Response" : "Send")
+    }
+}
+
+/// Shared with the Agents window's composer and header controls, which wear the same face.
+struct ComposerControlLabel<Icon: View>: View {
     var title: String?
     var showsChevron = true
     @ViewBuilder let icon: Icon
@@ -292,7 +306,7 @@ extension ComposerControlLabel where Icon == EmptyView {
     }
 }
 
-private struct ComposerSymbol: View {
+struct ComposerSymbol: View {
     let name: String
 
     var body: some View {
@@ -301,7 +315,7 @@ private struct ComposerSymbol: View {
 }
 
 /// Bare at rest and filled under the pointer, so the row reads as one line until it is used.
-private struct ComposerControlChrome: ViewModifier {
+struct ComposerControlChrome: ViewModifier {
     @State private var hovered = false
 
     func body(content: Content) -> some View {
@@ -315,12 +329,12 @@ private struct ComposerControlChrome: ViewModifier {
 }
 
 extension View {
-    fileprivate func composerControl() -> some View {
+    func composerControl() -> some View {
         modifier(ComposerControlChrome())
     }
 
     /// A stock menu with Tinycast's own face, so its hover and sizes match the rest of the row.
-    fileprivate func composerMenu() -> some View {
+    func composerMenu() -> some View {
         menuStyle(.button)
             .buttonStyle(.plain)
             .menuIndicator(.hidden)

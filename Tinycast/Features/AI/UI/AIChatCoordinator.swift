@@ -82,7 +82,8 @@ final class AIChatCoordinator {
         // One find per window: the chrome's search field writes it, the transcript reads it.
         let find = ChatFindState()
         window.show(chrome: AIChatWindowChrome(coordinator: self, chats: chats, find: find)) {
-            AIChatSplitViewController(
+            SidebarSplitViewController(
+                autosaveName: "AIChatSplitView",
                 sidebar: AIChatSidebarView().environment(self),
                 detail: AIChatDetailView().environment(self).environment(find))
         }

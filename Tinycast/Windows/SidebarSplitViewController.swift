@@ -2,10 +2,8 @@ import AppKit
 import SwiftUI
 
 /// A real split view, as Settings has, so the sidebar collapses and resizes like a native one.
-final class AIChatSplitViewController: NSSplitViewController {
-    private static let autosaveName = "AIChatSplitView"
-
-    init(sidebar: some View, detail: some View) {
+final class SidebarSplitViewController: NSSplitViewController {
+    init(autosaveName: String, sidebar: some View, detail: some View) {
         super.init(nibName: nil, bundle: nil)
 
         let sidebarItem = NSSplitViewItem(
@@ -20,7 +18,7 @@ final class AIChatSplitViewController: NSSplitViewController {
 
         addSplitViewItem(sidebarItem)
         addSplitViewItem(detailItem)
-        splitView.autosaveName = Self.autosaveName
+        splitView.autosaveName = autosaveName
     }
 
     @available(*, unavailable)

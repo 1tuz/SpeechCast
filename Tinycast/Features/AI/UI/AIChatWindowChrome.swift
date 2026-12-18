@@ -305,7 +305,7 @@ enum AIChatActionsMenu {
 }
 
 /// An `NSMenuItem` that runs a closure, so a menu built per open needs no selector per row.
-private final class ClosureMenuItem: NSMenuItem {
+final class ClosureMenuItem: NSMenuItem {
     private let run: () -> Void
 
     init(

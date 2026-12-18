@@ -211,9 +211,10 @@ private struct ChatSidebarRow<Title: View>: View {
 }
 
 /// The sidebar's search field, drawn the way Settings' own is so the two windows match.
-private struct ChatSearchField: View {
+struct ChatSearchField: View {
     @Binding var query: String
     @FocusState.Binding var focused: Bool
+    var accessibilityLabel = String(localized: "Search chats")
 
     var body: some View {
         HStack(spacing: Theme.Spacing.sm) {
@@ -240,6 +241,6 @@ private struct ChatSearchField: View {
         .background { Color.clear.frosted(in: Capsule()) }
         .contentShape(.rect)
         .onTapGesture { focused = true }
-        .accessibilityLabel("Search chats")
+        .accessibilityLabel(accessibilityLabel)
     }
 }
