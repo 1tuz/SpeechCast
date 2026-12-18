@@ -10,6 +10,8 @@ final class AgentCoordinator {
     private(set) var sessions: [AgentSession] = []
     private(set) var installations: [AgentInstallation] = []
     private(set) var scanning = false
+    private(set) var harnessReports: [String: AgentHarnessReport] = [:]
+    private(set) var probesInFlight: Set<String> = []
     private(set) var historyError: String?
     var selection: UUID?
     var harness: AgentHarness?
@@ -38,6 +40,7 @@ final class AgentCoordinator {
             title: String(localized: "SpeechCast Agents"), contentSize: Theme.Size.aiChatWindow,
             minimumSize: Theme.Size.aiChatWindowMinimum, resizable: true,
             autosaveName: "SpeechCastAgents", activation: core.activationPolicy)
+        observeHarnesses()
     }
 
     var selected: AgentSession? { sessions.first { $0.id == selection } }
@@ -55,7 +58,10 @@ final class AgentCoordinator {
 
     func closeSetup() {
         if recordingTask { core.speechVoice.cancel() }
-        if core.hotKeys.recordingAction == .command(.agentVoiceTask) { core.hotKeys.recordingAction = nil }
+    }
+
+    func showSettings() {
+        core.settingsCoordinator.showSettings(tab: .agents)
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
@@ -105,12 +111,26 @@ final class AgentCoordinator {
         window.show { AgentWindowView().environment(self).environment(core.hotKeys) }
     }
 
+    /// Re-resolves on a store edit, so an adapter added in Settings is scannable before its window opens.
+    private func observeHarnesses() {
+        withObservationTracking { [weak self] in
+            _ = self?.core.agentSettings.configuration
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                observeHarnesses()
+                rescan()
+            }
+        }
+    }
+
     func rescan() {
-        guard !scanning else { return }
+        guard ProcessRole.current == .main, !scanning else { return }
         scanning = true
+        let harnesses = core.agentSettings.configuration.resolved()
         scan = Task { [weak self] in
             async let tools = AgentDiscovery.computerTools()
-            let results = await AgentDiscovery.scan(AgentHarnessCatalog.builtIns)
+            let results = await AgentDiscovery.scan(harnesses)
             let paths = await tools
             guard let self, !Task.isCancelled else { return }
             detected = ComputerUseBackend.builtIns.compactMap { backend in
@@ -124,6 +144,41 @@ final class AgentCoordinator {
             scanning = false
             scan = nil
         }
+    }
+
+    /// One bounded handshake for the Settings pane; the executable and a scratch folder stay ours.
+    func probe(_ harnessID: String) async {
+        guard ProcessRole.current == .main, !probesInFlight.contains(harnessID) else { return }
+        probesInFlight.insert(harnessID)
+        defer { probesInFlight.remove(harnessID) }
+        if !installations.contains(where: { $0.harness.id == harnessID }) { rescan() }
+        await scan?.value
+        guard !Task.isCancelled,
+            let harness = core.agentSettings.configuration.resolved().first(where: { $0.id == harnessID })
+        else { return }
+        guard let executable = installations.first(where: { $0.harness.id == harnessID })?.executable else {
+            harnessReports[harnessID] = Self.report(harnessID: harnessID, failure: String(localized: "Not installed"))
+            return
+        }
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("agent-probe-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        } catch {
+            harnessReports[harnessID] = Self.report(harnessID: harnessID, failure: error.localizedDescription)
+            return
+        }
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let report = await AgentHarnessProbe.inspect(
+            harnessID: harnessID, executable: executable, arguments: harness.arguments, folder: folder)
+        guard !Task.isCancelled else { return }
+        harnessReports[harnessID] = report
+    }
+
+    private static func report(harnessID: String, failure: String) -> AgentHarnessReport {
+        AgentHarnessReport(
+            harnessID: harnessID, executable: "", checkedAt: Date(), agent: nil, capabilities: nil,
+            auth: nil, options: nil, failure: failure)
     }
 
     func executable(_ harness: AgentHarness?) -> URL? {
@@ -233,13 +288,14 @@ final class AgentCoordinator {
 
     func loadHistory() {
         guard !loaded, history == nil else { return }
+        let harnesses = core.agentSettings.configuration.resolved()
         history = Task { [weak self, store] in
             do {
                 let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
                 for item in snapshot.records where item.folder.isFileURL
                     && !sessions.contains(where: { $0.id == item.id }) {
-                    guard let harness = AgentHarnessCatalog.builtIns.first(where: { $0.id == item.harness })
+                    guard let harness = harnesses.first(where: { $0.id == item.harness })
                     else { continue }
                     let session = AgentSession(id: item.id, harness: harness, folder: item.folder,
                                                record: item, restored: snapshot.transcripts[item.id])

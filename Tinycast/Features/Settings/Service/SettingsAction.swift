@@ -36,6 +36,7 @@ enum SettingsAction: Codable, Sendable {
     case refreshInstalledAI(InstalledAIKind)
     case installedAILaunchChanged(InstalledAIKind)
     case discardUnsavedMCPServer(UUID)
+    case probeAgentHarness(String)
     case setSettingsFile(SettingsFileChange)
     case setExtensionAppearance(String, ExtensionAppearance?)
     case setExtensionBackground(ExtensionCommandRef, Bool)

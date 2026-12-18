@@ -217,6 +217,8 @@ final class SettingsProcessController {
         case .discardUnsavedMCPServer(let id):
             core.mcpCoordinator.discardUnsaved(id)
             unsavedMCPServers.remove(id)
+        case .probeAgentHarness(let id):
+            Task { await core.agents.probe(id) }
         case .setSettingsFile(.stop):
             core.stopSettingsFile()
         case .setSettingsFile(.start(let importing)):
@@ -418,6 +420,20 @@ final class SettingsProcessController {
                     ($0.id, core.mcpCoordinator.status(of: $0.id))
                 }),
             mcpAuthentication: core.mcpOAuth.statuses,
+            agentInstallations: core.agents.installations.map { installation in
+                AgentInstallationStatus(
+                    harnessID: installation.harness.id, isInstalled: installation.executable != nil,
+                    executable: installation.executable?.path,
+                    requiresAdapter: installation.executable == nil && installation.baseExecutable != nil)
+            },
+            agentHarnessReports: core.agents.harnessReports,
+            agentProbesInFlight: core.agents.probesInFlight,
+            computerUseChoices: core.agents.computerServers.map { server in
+                let backend = ComputerUseBackend.builtIns.first { $0.matches(command: server.command) }
+                return ComputerUseChoice(
+                    name: server.name,
+                    title: server.name == backend?.id ? (backend?.title ?? server.name) : server.name)
+            },
             updates: MainAppStatus.Updates(
                 updatesItself: updates.channel.updatesItself, isChecking: updates.isChecking,
                 lastCheckedAt: updates.lastCheckedAt, availableVersion: updates.update?.version.description),

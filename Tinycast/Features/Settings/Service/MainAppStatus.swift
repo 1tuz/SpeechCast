@@ -44,6 +44,10 @@ struct MainAppStatus: Codable, Equatable, Sendable {
     var fileIndex: FileIndexer.Status = .off
     var mcpStatuses: [UUID: MCPServerStatus] = [:]
     var mcpAuthentication: [UUID: MCPOAuthManager.Status] = [:]
+    var agentInstallations: [AgentInstallationStatus] = []
+    var agentHarnessReports: [String: AgentHarnessReport] = [:]
+    var agentProbesInFlight: Set<String> = []
+    var computerUseChoices: [ComputerUseChoice] = []
     var updates = Updates()
     var focus = Focus()
     var extensions = Extensions()
