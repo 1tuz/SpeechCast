@@ -107,9 +107,9 @@ struct AgentWindowView: View {
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).help("Session context")
             }
             if !session.isConnected, !session.isBusy, session.record?.sessionID != nil {
-                if agents.executable(session.harness) != nil {
-                    Button("Resume") { agents.resume(session) }
-                } else if !agents.scanning {
+                Button("Resume") { agents.resume(session) }
+                    .disabled(agents.enabledExecutable(session.harness) == nil)
+                if agents.enabledExecutable(session.harness) == nil, !agents.scanning {
                     Button("Rescan") { agents.rescan() }
                         .help(session.harness.command)
                 }
@@ -179,7 +179,8 @@ struct AgentWindowView: View {
 
     private func composer(_ session: AgentSession?, text: Binding<String>) -> some View {
         let prompt = text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let available = session?.isConnected ?? (agents.executable(agents.harness) != nil && agents.folder != nil)
+        let available =
+            session?.isConnected ?? (agents.enabledExecutable(agents.harness) != nil && agents.folder != nil)
         return VStack(spacing: 0) {
             Divider()
             HStack(alignment: .bottom, spacing: Theme.Spacing.md) {

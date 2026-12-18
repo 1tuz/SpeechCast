@@ -29,7 +29,8 @@ Click the folder in the session header to open it. A worktree starts from commit
 
 Select a session to see streaming text, titled tool calls and pending approvals, including available tool input and locations. Only requests made
 through ACP appear here. Stop cancels the current turn; Close Session tells the harness to free the
-session and ends its process. Resume is offered for sessions with an agent session ID whose harness
+session and ends its process. Resume is offered, with its button disabled while the session's
+adapter is disabled or uninstalled, for sessions with an agent session ID whose harness
 advertised `loadSession` or `sessionCapabilities.resume`: `session/load` replays the conversation
 into the restored transcript, `session/resume` continues from the stored one. When the agent no
 longer has a session (`-32002`), the session ID is dropped so Resume is not offered again. The most

@@ -123,6 +123,7 @@ final class AgentCoordinator {
                 guard let self else { return }
                 observeHarnesses()
                 rescan()
+                refreshSelection()
                 relinkRetainedRecords()
             }
         }
@@ -158,7 +159,7 @@ final class AgentCoordinator {
                 }
                 revokeServers(excluding: nil)
                 installations = results
-                if executable(harness) == nil {
+                if enabledExecutable(harness) == nil {
                     harness = enabledInstallations.first { $0.executable != nil }?.harness
                 }
             }
@@ -228,6 +229,17 @@ final class AgentCoordinator {
         installations.first { $0.harness == harness }?.executable
     }
 
+    /// The one "enabled and installed" fact: nothing starts or resumes a disabled adapter.
+    func enabledExecutable(_ harness: AgentHarness?) -> URL? {
+        enabledInstallations.first { $0.harness == harness }?.executable
+    }
+
+    /// A disabled or uninstalled selection must never leave a live composer pointed at nothing.
+    private func refreshSelection() {
+        guard let harness, enabledExecutable(harness) == nil else { return }
+        self.harness = enabledInstallations.first { $0.executable != nil }?.harness
+    }
+
     func chooseFolder() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -238,7 +250,7 @@ final class AgentCoordinator {
 
     func run(_ prompt: String) async {
         guard ProcessRole.current == .main, !confirming, selection == nil, !recordingTask,
-              let harness, let executable = executable(harness), let folder else { return }
+              let harness, let executable = enabledExecutable(harness), let folder else { return }
         var granted = servers.filter { selectedServers.contains($0.id) }
         var computerUse: AgentMCPServer?
         if let computerServerID {
@@ -252,7 +264,7 @@ final class AgentCoordinator {
                 symbol: "desktopcomputer", confirmTitle: String(localized: "Allow once"),
                 tone: .neutral, confirmRole: .standard),
                 !Task.isCancelled, self.harness == harness, self.folder == folder, selection == nil,
-                self.executable(harness) == executable, self.computerServerID == computerServerID,
+                self.enabledExecutable(harness) == executable, self.computerServerID == computerServerID,
                 computerServers.contains(server), granted == servers.filter({ selectedServers.contains($0.id) }),
                 !recordingTask, draft.trimmingCharacters(in: .whitespacesAndNewlines) == prompt else { return }
             computerUse = server
@@ -271,7 +283,7 @@ final class AgentCoordinator {
 
     func resume(_ session: AgentSession) {
         guard ProcessRole.current == .main, session.record?.sessionID != nil,
-              let executable = executable(session.harness) else { return }
+              let executable = enabledExecutable(session.harness) else { return }
         Task {
             await session.start(executable: executable, servers: [], computerUse: nil,
                                 worktree: false, prompt: nil, model: nil, mode: nil)
