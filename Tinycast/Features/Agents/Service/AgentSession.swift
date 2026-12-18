@@ -49,7 +49,7 @@ final class AgentSession: Identifiable {
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var remoteID: String?
     // Live tool-call ids mapped to whether they actuate the Mac; emptied when the call settles.
-    @ObservationIgnored private var openCalls: [String: Bool] = [:]
+    private var openCalls: [String: Bool] = [:]
 
     init(id: UUID = UUID(), harness: AgentHarness, folder: URL, record: AgentSessionRecord? = nil,
          restored: ACPTranscriptSnapshot? = nil) {
@@ -61,6 +61,7 @@ final class AgentSession: Identifiable {
         transcript = restored?.transcript ?? ACPTranscript()
         plans = restored?.plans ?? ACPPlans()
         usage = restored?.usage
+        options = restored?.options
     }
 
     var state: AgentSessionState {
@@ -186,11 +187,13 @@ final class AgentSession: Identifiable {
                     transcript = ACPTranscript()
                     plans = ACPPlans()
                     usage = nil
+                    options = nil
                     result = try await transport.request("session/load", openParams(sessionID: stored))
                 } else {
                     result = try await transport.request("session/resume", openParams(sessionID: stored))
                 }
             } else {
+                options = nil
                 var params: [String: Any] = ["cwd": folder.path, "mcpServers": servers.map(\.params)]
                 if let capabilities, capabilities.sessionOptions, let model, !model.isEmpty {
                     params["configOptions"] = [["configId": "model", "value": model]]
@@ -502,11 +505,17 @@ final class AgentSession: Identifiable {
         let actuates = ComputerUsePolicy.isComputerUse(call, server: server)
             && ComputerUsePolicy.action(of: call) == .actuate
         let settled = call.status == .completed || call.status == .failed
+        let before = state
         if settled {
             openCalls.removeValue(forKey: call.id)
         } else {
             openCalls[call.id] = actuates
             if actuates { hasControlledComputer = true }
+        }
+        // Only the approval and Mac-control flips notify; streamed chunks never do.
+        if state != before {
+            updateActivity()
+            changed()
         }
     }
 

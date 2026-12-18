@@ -193,7 +193,6 @@ enum FakeACPAgent {
                                 ["content": "Step one", "priority": "high", "status": "completed"],
                                 ["content": "Step two", "priority": "medium", "status": "pending"]]]])
                         update(session, ["sessionUpdate": "usage_update", "used": 42, "size": 100])
-                        update(session, ["sessionUpdate": "session_info_update", "title": "Hello title"])
                         permission(session, "perm-1", "Run tool")
                         promptID = id
                     case ("full", "double"):
@@ -222,8 +221,28 @@ enum FakeACPAgent {
                     exit(17)
                 case "session/set_title":
                     guard script == "full", let session, let title = params["title"] as? String else { exit(11) }
+                    update(session, ["sessionUpdate": "session_info_update", "title": "Stored: " + title])
+                    reply(id, ["title": "Stored: " + title])
+                case "session/close":
+                    guard script == "full" || script == "stuck", let session else { exit(12) }
+                    if script == "stuck" {
+                        FileManager.default.createFile(atPath: "close-received", contents: nil)
+                        break
+                    }
+                    update(session, ["sessionUpdate": "session_info_update", "title": "Closed"])
+                    reply(id, [String: Any]())
+                case "session/set_config_option":
+                    guard script == "full", params["configId"] as? String == "model",
+                          let value = params["value"] as? String, ["m1", "m2"].contains(value) else { exit(18) }
+                    reply(id, ["configOptions": [["id": "model", "name": "Model", "category": "model",
+                                                  "type": "select", "currentValue": value,
+                                                  "options": [["value": "m1", "name": "One"],
+                                                              ["value": "m2", "name": "Two"]]]]])
+                case "session/set_mode":
+                    guard script == "full", let session, let mode = params["modeId"] as? String,
+                          ["ask", "code"].contains(mode) else { exit(19) }
                     if computerTurnID != nil {
-                        // The ladder advances one step per title, so the test drives it without timing.
+                        // The ladder advances one step per mode change, so the test drives it without timing.
                         computerStep += 1
                         switch computerStep {
                         case 1:
@@ -247,28 +266,7 @@ enum FakeACPAgent {
                             finishTurn("end_turn", computerTurnID)
                             computerTurnID = nil
                         }
-                    } else {
-                        update(session, ["sessionUpdate": "session_info_update", "title": "Stored: " + title])
                     }
-                    reply(id, ["title": "Stored: " + title])
-                case "session/close":
-                    guard script == "full" || script == "stuck", let session else { exit(12) }
-                    if script == "stuck" {
-                        FileManager.default.createFile(atPath: "close-received", contents: nil)
-                        break
-                    }
-                    update(session, ["sessionUpdate": "session_info_update", "title": "Closed"])
-                    reply(id, [String: Any]())
-                case "session/set_config_option":
-                    guard script == "full", params["configId"] as? String == "model",
-                          let value = params["value"] as? String, ["m1", "m2"].contains(value) else { exit(18) }
-                    reply(id, ["configOptions": [["id": "model", "name": "Model", "category": "model",
-                                                  "type": "select", "currentValue": value,
-                                                  "options": [["value": "m1", "name": "One"],
-                                                              ["value": "m2", "name": "Two"]]]]])
-                case "session/set_mode":
-                    guard script == "full", let session, let mode = params["modeId"] as? String,
-                          ["ask", "code"].contains(mode) else { exit(19) }
                     update(session, ["sessionUpdate": "current_mode_update", "currentModeId": mode])
                     reply(id, [String: Any]())
                 case "session/list":
@@ -289,6 +287,7 @@ enum FakeACPAgent {
                 if answerID == "perm-1" {
                     guard kind == "selected", outcome?["optionId"] as? String == "yes", let pending = promptID
                     else { exit(9) }
+                    update("session-1", ["sessionUpdate": "session_info_update", "title": "Hello title"])
                     finishTurn("end_turn", pending)
                     promptID = nil
                 } else if answerID == "perm-a" {
@@ -299,7 +298,7 @@ enum FakeACPAgent {
                 }
             }
         }
-        if script == "stuck" {
+        if script == "stuck" || script == "probe" {
             try? Data("exited".utf8).write(to: URL(fileURLWithPath: "fixture-exited"))
         }
     }

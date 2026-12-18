@@ -76,6 +76,8 @@ final class ACPTransport {
     var onNotification: ((String, JSONValue) -> Void)?
     var onRequest: ((JSONValue, String, JSONValue) -> Void)?
     var onExit: ((String) -> Void)?
+    /// True once the process is really gone, including after a client-initiated `close()`.
+    private(set) var hasExited = false
     private var process: Process?
     private var writer: ACPWriter?
     private var started = false
@@ -111,6 +113,7 @@ final class ACPTransport {
             let report: @Sendable () -> Void = { [weak self] in
                 let detail = stderr.text
                 MainActor.assumeIsolated {
+                    self?.hasExited = true
                     let message = detail.isEmpty ? String(localized: "ACP process exited with status \(status).") : detail
                     self?.fail(.exited(message), generation: id)
                 }
@@ -264,6 +267,10 @@ final class ACPTransport {
             request.continuation.resume(throwing: error)
         }
         if let process {
+            // The detached handler keeps `hasExited` honest for a close this client initiated.
+            process.terminationHandler = { [weak self] _ in
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.hasExited = true } }
+            }
             Task.detached {
                 try? await Task.sleep(for: .seconds(1))
                 if process.isRunning { process.terminate() }

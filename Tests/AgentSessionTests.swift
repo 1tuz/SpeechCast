@@ -43,12 +43,14 @@ struct AgentSessionTests {
         let server = AgentMCPServer(id: UUID(), name: "example", command: "/bin/example", arguments: ["--safe"])
         let session = makeSession("full", in: root)
         defer { session.stop() }
+        var changes = 0
+        session.onChange = { changes += 1 }
         await session.start(executable: executable, servers: [server], computerUse: nil, worktree: false,
                                 prompt: "hello", model: "m1", mode: nil)
         try expect(session.failure == nil)
         try expect(session.isConnected)
         // The first turn runs in the session's own task: no further test action starts it.
-        try await wait { session.isRunning || !session.permissions.isEmpty || session.failure != nil }
+        try await wait { !session.permissions.isEmpty || session.failure != nil }
         try expect(session.options?.model?.currentValue == "m1")
         try expect(session.options?.mode?.id == "ask")
         try expect(session.record?.sessionID == "session-1")
@@ -71,11 +73,14 @@ struct AgentSessionTests {
         try expect(call.terminalExitCode == 0 && call.status == .completed)
         try expect(session.plans.progress.map { $0 == (done: 1, total: 2) } == true)
         try expect(session.usage?.used == 42 && session.usage?.size == 100)
-        try expect(session.title == "Hello title" && session.record?.title == "Hello title")
         let request = session.permissions[0]
         try expect(request.title == "Run tool" && request.options.count == 2)
         session.answer(request, option: request.options[0])
         try await wait { session.state == .ready || session.failure != nil }
+        // The lifecycle fires exactly eight times: connecting, record, ready, running, permission,
+        // answer, generated title, turn end — streamed chunks, tools, plans and usage never do.
+        try expect(changes == 8, "the turn notified \(changes) times")
+        try expect(session.title == "Hello title" && session.record?.title == "Hello title")
         try expect(session.failure == nil && session.permissions.isEmpty)
         try expect(session.record?.updatedAt != nil)
         try await session.select(option: "model", value: "m2")
@@ -95,6 +100,12 @@ struct AgentSessionTests {
         session.answer(first, option: first.options[0])
         try await wait { session.permissions.isEmpty && session.state == .ready }
         try expect(session.failure == nil)
+        session.send("plain")
+        let plainBase = changes
+        try await wait { session.transcript.lastMessage?.text == "ok" }
+        try await wait { session.state == .ready }
+        // Turn start and end notify; the streamed chunk between them does not.
+        try expect(changes - plainBase == 2, "the plain turn notified \(changes - plainBase) times")
         session.send("hold")
         try await wait { session.state == .running }
         session.cancel()
@@ -208,8 +219,12 @@ struct AgentSessionTests {
         let id = UUID()
         var stored = ACPTranscript()
         stored.userDidSend("stored question")
+        let storedOptions = ACPSessionOptions(.object(["modes": .object([
+            "currentModeId": .string("ask"),
+            "availableModes": .array([.object(["id": .string("ask"), "name": .string("Ask")])])])]))
         try await store.save(
-            ACPTranscriptSnapshot(transcript: stored, plans: ACPPlans(), usage: nil, options: nil, savedAt: Date()),
+            ACPTranscriptSnapshot(transcript: stored, plans: ACPPlans(), usage: nil, options: storedOptions,
+                                  savedAt: Date()),
             for: id)
         let record = AgentSessionRecord(id: id, harness: "fixture", folder: root, sessionID: "session-r")
         try await store.save([record])
@@ -222,7 +237,8 @@ struct AgentSessionTests {
                                 prompt: nil, model: nil, mode: nil)
         try expect(session.failure == nil && session.isConnected)
         try expect(session.transcript.plainText.contains("stored question"))
-        try expect(session.options?.mode?.id == nil)
+        // The resume response carries no options, so the snapshot's restored options survive.
+        try expect(session.options?.mode?.id == "ask")
     }
 
     @MainActor
@@ -232,25 +248,29 @@ struct AgentSessionTests {
         let backend = AgentMCPServer(id: UUID(), name: "peekaboo", command: "/bin/peekaboo", arguments: ["mcp"])
         let session = makeSession("full", in: root)
         defer { session.stop() }
+        var changes = 0
+        session.onChange = { changes += 1 }
         await session.start(executable: executable, servers: [], computerUse: backend, worktree: false,
                                 prompt: "computer", model: nil, mode: nil)
         try expect(session.failure == nil)
         try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])
-        try await wait { session.isRunning }
-        // The fixture holds cu-1 pending and advances the ladder on each rename, so no timing applies.
+        // The fixture holds cu-1 pending and advances the ladder on each mode change, so no timing
+        // applies. Five lifecycle fires precede it; the Mac-control flip is the fifth and settles
+        // exactly once, the way back is the sixth, and only the turn's own end is the seventh.
         try await wait { session.transcript.toolCall(withID: "cu-1")?.status == .pending }
-        try expect(session.state == .controllingComputer && session.isControllingComputer,
-                   "state was \(session.state)")
-        await session.rename("advance")
-        try expect(session.state == .controllingComputer)
-        await session.rename("advance")
+        try expect(changes == 5 && session.state == .controllingComputer && session.isControllingComputer,
+                   "changes \(changes), state \(session.state)")
+        try await session.select(mode: "code")
+        try expect(changes == 5 && session.state == .controllingComputer)
+        try await session.select(mode: "code")
         try await wait { session.transcript.toolCall(withID: "cu-2")?.status == .pending }
-        try expect(session.state == .running && !session.isControllingComputer)
-        await session.rename("advance")
+        try expect(changes == 6 && session.state == .running && !session.isControllingComputer)
+        try await session.select(mode: "code")
         try await wait { session.transcript.toolCall(withID: "cu-3")?.status == .pending }
-        try expect(session.state == .running)
-        await session.rename("advance")
+        try expect(changes == 6 && session.state == .running)
+        try await session.select(mode: "code")
         try await wait { session.state == .ready }
+        try expect(changes == 7)
         try expect(session.hasControlledComputer && !session.isControllingComputer)
         try expect(session.record?.computerUseServer == "peekaboo")
     }

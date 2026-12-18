@@ -156,25 +156,6 @@ struct ACPTranscript: Equatable, Sendable, Codable {
         }
     }
 
-    private func bounded(_ item: Item, mediaLimit: Int) -> Item {
-        switch item {
-        case .user(var message):
-            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
-            return .user(message)
-        case .message(var message):
-            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
-            return .message(message)
-        case .thought, .notice, .status:
-            return item
-        case .tool(var call):
-            call.terminalOutput = call.terminalOutput.map { String($0.prefix(16 * 1024)) }
-            if case .string(let text) = call.rawOutput, text.utf8.count > 16 * 1024 {
-                call.rawOutput = .string(String(text.prefix(16 * 1024)))
-            }
-            return .tool(call)
-        }
-    }
-
     private static func bounded(_ block: ACPContentBlock, mediaLimit: Int) -> ACPContentBlock {
         switch block {
         case .image(let data, let mimeType):

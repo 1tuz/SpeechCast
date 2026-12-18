@@ -14,8 +14,6 @@ enum AgentHarnessProbe {
             report.failure = error.localizedDescription
             return report
         }
-        var exited = false
-        transport.onExit = { _ in exited = true }
         do {
             let response = try await transport.request("initialize", [
                 "protocolVersion": 1, "clientCapabilities": [String: Any](),
@@ -41,9 +39,9 @@ enum AgentHarnessProbe {
             report.failure = error.localizedDescription
         }
         transport.close()
-        // The probe owns its process: give the exit notice a bounded window before reporting.
-        for _ in 0..<50 where !exited {
-            try? await Task.sleep(for: .milliseconds(100))
+        // The probe owns its process: return as soon as the exit fact lands, capped as a safety net.
+        for _ in 0..<500 where !transport.hasExited {
+            try? await Task.sleep(for: .milliseconds(10))
         }
         return report
     }

@@ -19,10 +19,15 @@ struct AgentHarnessProbeTests {
         let folder = makeRoot("probe-handshake")
         defer { try? FileManager.default.removeItem(at: folder) }
         setenv("FAKE_ACP_SCRIPT", "probe", 1)
+        let began = Date()
         let report = await AgentHarnessProbe.inspect(harnessID: "probe", executable: executable,
                                                      arguments: ["--acp"], folder: folder)
+        // A healthy probe ends on the exit fact, not on a timer.
+        try expect(Date().timeIntervalSince(began) < 3, "the healthy probe took \(Date().timeIntervalSince(began))s")
         try expect(report.failure == nil && report.isReachable, "failure: \(report.failure ?? "nil")")
         try expect(report.harnessID == "probe" && report.executable == executable.path)
+        // The report is produced only after the fixture process is really gone.
+        try expect(FileManager.default.fileExists(atPath: folder.appending(path: "fixture-exited").path))
         try expect(report.agent?.name == "fixture" && report.agent?.title == "Fixture")
         try expect(report.capabilities?.authStatus == true)
         try expect(report.capabilities?.sessionOptions == true)
@@ -39,8 +44,10 @@ struct AgentHarnessProbeTests {
         let folder = makeRoot("probe-refuses")
         defer { try? FileManager.default.removeItem(at: folder) }
         setenv("FAKE_ACP_SCRIPT", "probe", 1)
+        let began = Date()
         let report = await AgentHarnessProbe.inspect(harnessID: "probe", executable: executable,
                                                      arguments: ["--acp"], folder: folder)
+        try expect(Date().timeIntervalSince(began) < 3, "the second probe took \(Date().timeIntervalSince(began))s")
         try expect(report.isReachable)
         try expect(!FileManager.default.fileExists(atPath: folder.appending(path: "probe-forbidden").path))
     }
