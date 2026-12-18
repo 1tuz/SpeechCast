@@ -52,7 +52,7 @@ struct RootPaletteView: View {
     private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
 
     private var showsWidgets: Bool {
-        guard vm.mode == .launcher, widgets.board.enabled else { return false }
+        guard vm.mode == .launcher, widgets.board.enabled || vm.showWidgetsForSession else { return false }
         return vm.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -468,7 +468,7 @@ struct RootPaletteView: View {
                 resetCompactSelection()
                 refreshWidgetStrip()
             }
-            .onChange(of: widgets.board.enabled) {
+            .onChange(of: widgets.board.enabled || vm.showWidgetsForSession) {
                 refreshWidgetStrip()
                 guard vm.isVisible, vm.mode == .launcher else { return }
                 core.paletteCoordinator.syncPaletteSize()

@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 @Observable
 final class HotKeyManager {
+    var onShowWidgetLauncher: (() -> Void)?
     var onTogglePalette: (() -> Void)?
     var onVoiceAskKeyDown: (() -> Void)?
     var onVoiceAskKeyUp: (() -> Void)?
@@ -312,7 +313,7 @@ final class HotKeyManager {
             index(id, bound: binding != nil, key: boundSnippetKey)
         case .extensionCommand(let entryID):
             index(entryID, bound: binding != nil, key: boundExtensionCommandKey)
-        case .workflow, .togglePalette, .voiceAsk, .dictation, .command, .systemAction,
+        case .workflow, .togglePalette, .showWidgetLauncher, .voiceAsk, .dictation, .command, .systemAction,
             .windowCommand:
             break
         }
@@ -504,6 +505,8 @@ final class HotKeyManager {
 
     func displayName(of action: HotKeyAction) -> String {
         switch action {
+        case .showWidgetLauncher:
+            return String(localized: "Show Launcher with Widgets")
         case .togglePalette:
             return String(localized: "App Launcher")
         case .voiceAsk:
@@ -602,6 +605,7 @@ final class HotKeyManager {
         guard allowsAction?(action) ?? true else { return }
         switch action {
         case .togglePalette: onTogglePalette?()
+        case .showWidgetLauncher: onShowWidgetLauncher?()
         case .voiceAsk: onVoiceAskKeyDown?()
         case .dictation: onDictationKeyDown?()
         case .command(let id): onRunCommand?(id)

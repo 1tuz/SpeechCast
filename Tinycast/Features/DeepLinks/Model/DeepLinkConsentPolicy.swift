@@ -32,7 +32,7 @@ enum DeepLinkConsentPolicy {
         switch action {
         case .command(let id):
             requiresConsent(id)
-        case .togglePalette, .settingsPane:
+        case .togglePalette, .showWidgetLauncher, .settingsPane:
             false
         case .dictation, .voiceAsk, .workflow, .app, .customCommand, .systemAction, .windowCommand,
             .windowLayout, .windowRoom, .customWindowSize, .quicklink, .quickAction, .appleShortcut,

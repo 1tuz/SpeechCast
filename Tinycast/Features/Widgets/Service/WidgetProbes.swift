@@ -32,8 +32,29 @@ struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     var playing: Bool
     var hasItem: Bool
     var appName: String = ""
-    var accessibilityRequired: Bool? = nil
-    var metadataUnavailable: Bool? = nil
+    var accessibilityRequired: Bool?
+    var metadataUnavailable: Bool?
+    var elapsed: Double?
+    var duration: Double?
+    var canSeek: Bool?
+    var trackID: String?
+
+    func sameTrack(as other: Self) -> Bool {
+        hasItem && other.hasItem && title == other.title && artist == other.artist
+            && appName == other.appName && duration == other.duration && trackID == other.trackID
+    }
+
+    static func position(elapsed: Double?, duration: Double?, rate: Double?, timestamp: Date?, now: Date) -> Double? {
+        guard let elapsed, elapsed.isFinite, elapsed >= 0,
+              let duration, duration.isFinite, duration > 0, duration < Double(Int.max) else { return nil }
+        var result = elapsed
+        if let rate, rate.isFinite, rate >= 0, let timestamp {
+            let age = now.timeIntervalSince(timestamp)
+            if age.isFinite, age >= 0 { result += age * rate }
+        }
+        guard result.isFinite else { return nil }
+        return min(result, duration)
+    }
 }
 
 enum VolumeProbe {
@@ -184,6 +205,8 @@ enum NowPlayingProbe {
     static func next() { _ = MediaRemoteNowPlaying.nextTrack() }
 
     static func previous() { _ = MediaRemoteNowPlaying.previousTrack() }
+
+    static func seek(_ seconds: Double) { MediaRemoteNowPlaying.seek(seconds) }
 }
 
 /// A HEAD check never reads a response body or persists a URL, header or response content.

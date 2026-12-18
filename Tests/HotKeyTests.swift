@@ -388,6 +388,9 @@ struct HotKeyTests {
                 "\(id.name) is registered at launch like every other fixed action")
         }
         expect(
+            HotKeyAction.builtInActions.contains(.showWidgetLauncher),
+            "the widget shortcut registers without replacing the launcher")
+        expect(
             HotKeyAction.builtInActions.contains(.togglePalette),
             "the launcher toggle is bindable without a command row of its own")
 

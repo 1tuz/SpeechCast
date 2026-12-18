@@ -17,6 +17,16 @@ struct WidgetLayoutTest {
         precondition(wide == 208)
         precondition(WidgetLayout.cardWidth(span: .compact, unit: 100, gap: 8) == 100)
 
+        var profile = WidgetSlot.builtin(.system)
+        precondition(WidgetLayout.width(of: profile, expanded: true, unit: 100, gap: 8) == 208)
+        profile.settings.expandedSlots = 3
+        precondition(WidgetLayout.width(of: profile, expanded: true, unit: 100, gap: 8) == 316)
+        var second = profile.duplicate()
+        second.settings.expandedSlots = 4
+        precondition(second.expandedSlots == 2 && profile.expandedSlots == 3)
+        second.span = .wide
+        precondition(second.expandedSlots == 3)
+
         let widths: [CGFloat] = [100, 208, 100, 100]
         precondition(WidgetLayout.step(offset: 108, widths: widths, gap: 8, viewport: 180, inset: 36, forward: true) == 324)
         precondition(WidgetLayout.step(offset: 324, widths: widths, gap: 8, viewport: 180, inset: 36, forward: false) == 108)

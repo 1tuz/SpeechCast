@@ -138,6 +138,7 @@ struct WidgetSlotSettings: Codable, Equatable, Sendable {
     var pinnedNoteIDs: [String]
     /// Older boards omit this and keep the dictation action.
     var speechRuntimeOnly: Bool?
+    var expandedSlots: Int?
     var profileName: String?
     var jsonProfile: String?
     var endpointURL: String?
@@ -183,6 +184,7 @@ struct WidgetSlot: Codable, Equatable, Identifiable, Sendable {
     var sourceID: String?
 
     var source: String { sourceID ?? id }
+    var expandedSlots: Int { span == .wide || settings.expandedSlots == 3 ? 3 : 2 }
 
     /// Decides whether removal needs a confirmation before user-entered values are lost.
     var hasUserSettings: Bool { settings != .empty }
@@ -222,10 +224,11 @@ struct WidgetKubernetesProfile: Codable, Equatable, Sendable {
     var kubeconfig: String
     var context: String
     var namespace: String
+    var workload: String?
 }
 
 enum WidgetKubernetesResource: String, Codable, CaseIterable, Sendable {
-    case pods, deployments, services, metrics
+    case pods, deployments, services, metrics, events
 
     var query: WidgetKubernetesQuery {
         switch self {
@@ -233,6 +236,7 @@ enum WidgetKubernetesResource: String, Codable, CaseIterable, Sendable {
         case .deployments: .deployments
         case .services: .services
         case .metrics: .metrics
+        case .events: .events
         }
     }
 
@@ -242,6 +246,7 @@ enum WidgetKubernetesResource: String, Codable, CaseIterable, Sendable {
         case .deployments: String(localized: "Deployments")
         case .services: String(localized: "Services")
         case .metrics: String(localized: "Metrics")
+        case .events: String(localized: "Events")
         }
     }
 }
@@ -271,7 +276,7 @@ enum WidgetDockerResource: String, Codable, CaseIterable, Sendable {
 
 /// The host constructs every kubectl command; user input is never a command or shell fragment.
 enum WidgetKubernetesQuery: Equatable, Sendable {
-    case contexts, namespaces, pods, deployments, services, metrics
+    case contexts, namespaces, pods, deployments, services, metrics, events
     case logs(pod: String)
 
     func arguments(profile: WidgetKubernetesProfile) -> [String]? {
@@ -294,6 +299,7 @@ enum WidgetKubernetesQuery: Equatable, Sendable {
         case .deployments: return scoped + ["get", "deployments", "-o", "json", "--chunk-size=100"]
         case .services: return scoped + ["get", "services", "-o", "json", "--chunk-size=100"]
         case .metrics: return scoped + ["top", "pods", "--no-headers"]
+        case .events: return scoped + ["get", "events", "-o", "json", "--chunk-size=100"]
         case .logs(let pod):
             guard Self.isResourceName(pod) else { return nil }
             return scoped + ["logs", pod, "--tail=50", "--limit-bytes=16384"]
@@ -495,6 +501,11 @@ enum WidgetLayout {
         targets.append(limit)
         if forward { return targets.first(where: { $0 > offset + 0.5 }) ?? limit }
         return targets.reversed().first(where: { $0 < offset - 0.5 }) ?? 0
+    }
+
+    static func width(of slot: WidgetSlot, expanded: Bool, unit: CGFloat, gap: CGFloat) -> CGFloat {
+        guard expanded else { return cardWidth(span: slot.span, unit: unit, gap: gap) }
+        return CGFloat(slot.expandedSlots) * (unit + gap) - gap
     }
 
     static func cardWidth(span: WidgetSpan, unit: CGFloat, gap: CGFloat) -> CGFloat {

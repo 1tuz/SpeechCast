@@ -1,7 +1,10 @@
 # Widgets
 
 The launcher displays one horizontal row of cards while its search field is empty. The card width is
-one or two units. The board and each card's settings remain in `widgets-board.json` under the app's
+one or two units. Use the disclosure button or the card menu to expand a compact profile to two or
+three units, or a wide one to three. Settings → Widgets → Show Launcher with Widgets assigns an
+independent shortcut. It opens a blank launcher with the strip for that presentation, even if the
+strip is normally hidden. The shortcut is mirrored as `widgets.launcherShortcut` in settings.json. The board and each card's settings remain in `widgets-board.json` under the app's
 Application Support directory. Widget sampling stops when the launcher is hidden; system, storage,
 Git, weather and media probes run only for visible cards.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
@@ -19,6 +22,21 @@ Now Playing uses the system media service when it supplies metadata. On macOS ve
 that service, the card can also read Vibe's visible track information when Accessibility is already
 allowed, and uses Core Audio for its output state. The card does not request Accessibility itself; if
 metadata cannot be read, it reports that rather than claiming that playback has stopped.
+
+The wide player shows elapsed and total time when the player supplies both, with a scrubber when the
+system interface is available. The card rechecks track identity before seeking. System shows CPU and
+memory use plus receive/send rates for en interfaces. A first sample establishes the network baseline.
+
+Git accepts multiple folders in the native chooser. Use a row menu to copy or remove its path.
+Docker, SSH, HTTP and CI cards have a manual refresh action. Each HTTP, Docker or CI request stays
+with its profile. SSH aliases are shared, with favorites and the terminal selected per profile.
+
+The Kubernetes card uses read-only kubectl invocations with an explicit kubeconfig, context and
+namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. Expand the card to
+choose a Deployment, inspect ready and updated replica counts against the desired size, list pods
+matching its selector or read their recent logs. Events are scoped to that Deployment and those
+pods. Pod lists prioritize problems. Metrics require access to the cluster metrics API. Selecting
+all workloads restores namespace-wide results. No action switches the global context.
 
 Local Ports lists TCP listeners from the system `lsof`, refreshing only while a card is visible.
 Selecting a row opens its HTTP address; the context menu copies the address or asks to terminate its

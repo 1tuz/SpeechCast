@@ -28,6 +28,9 @@ enum SettingsFileSchema {
         }
 
         switch key {
+        case .widgetLauncherShortcut:
+            return shortcuts.binding(
+                for: key, action: .showWidgetLauncher, name: String(localized: "Show Launcher with Widgets"))
         case .launcherShortcut:
             return shortcuts.binding(
                 for: key, action: .togglePalette, name: String(localized: "App Launcher"))

@@ -507,7 +507,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     private func positionPanel(_ panel: NSPanel, collapsed: Bool) {
         guard let anchor = resolveAnchor() else { return }
         let size = metrics.size
-        let widgetHeight = core.widgets.board.enabled ? WidgetStripGeometry.totalHeight(metrics) : 0
+        let showWidgets = core.widgets.board.enabled || core.palette.showWidgetsForSession
+        let widgetHeight = showWidgets ? WidgetStripGeometry.totalHeight(metrics) : 0
         let shelf = core.fileShelfCoordinator
         let shelfHeight = shelf.isVisible ? FileShelfGeometry.height(metrics, collapsed: shelf.isCollapsed) : 0
         let height = collapsed ? size.compactHeight + widgetHeight + shelfHeight : size.panelHeight

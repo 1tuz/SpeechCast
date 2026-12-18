@@ -3,6 +3,7 @@ import Foundation
 enum HotKeyAction: Codable, Hashable, Sendable {
     /// Fixed actions with no command row of their own.
     case togglePalette
+    case showWidgetLauncher
     case voiceAsk
     /// Dictation inserts into the field the user was in; Voice Ask feeds the launcher.
     case dictation
@@ -28,6 +29,7 @@ enum HotKeyAction: Codable, Hashable, Sendable {
     var defaultsKey: String {
         switch self {
         case .togglePalette: "hotkey.togglePalette"
+        case .showWidgetLauncher: "hotkey.showWidgetLauncher"
         case .voiceAsk: "hotkey.voiceAsk"
         case .dictation: "hotkey.dictation"
         case .command(let id): "hotkey." + id.rawValue
@@ -50,6 +52,6 @@ enum HotKeyAction: Codable, Hashable, Sendable {
     }
 
     static let builtInActions: [HotKeyAction] =
-        [.togglePalette, .voiceAsk, .dictation] + CommandID.allCases.compactMap(\.hotKeyAction)
+        [.togglePalette, .showWidgetLauncher, .voiceAsk, .dictation] + CommandID.allCases.compactMap(\.hotKeyAction)
 
 }

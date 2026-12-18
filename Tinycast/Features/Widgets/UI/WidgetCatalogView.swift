@@ -42,9 +42,15 @@ struct WidgetCatalogView: View {
                 }
                 .onMove { widgets.move(from: $0, to: $1) }
             }
-            .frame(minHeight: 160)
+            .frame(minHeight: 88, maxHeight: 120)
             if let id = selected ?? widgets.board.slots.first?.id {
-                WidgetSlotEditor(slotID: id)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                        WidgetSlotEditor(slotID: id)
+                    }
+                    .padding(.horizontal, Theme.Spacing.sm)
+                }
+                .id(id)
             }
             addMenu
         }

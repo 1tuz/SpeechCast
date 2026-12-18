@@ -606,6 +606,8 @@ enum SettingsSearchCatalog {
 
     private static let widgets: [SettingsSearchEntry] = [
         .init(
+            .widgetsCarousel, "Show Launcher with Widgets", keywords: ["hotkey", "shortcut", "клавиши"]),
+        .init(
             .widgetsCarousel, "Enable widgets",
             keywords: [
                 "carousel", "cards", "speech", "clipboard", "strip", "search", "launcher",

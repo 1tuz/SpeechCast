@@ -72,7 +72,7 @@ struct WidgetFace: View {
 
     private var hasRowContextMenu: Bool {
         switch WidgetID.builtin(slot.source) {
-        case .localPorts, .ssh, .notes, .translator: true
+        case .localPorts, .ssh, .notes, .translator, .git, .docker, .endpoints, .cicd: true
         default: false
         }
     }
@@ -428,8 +428,34 @@ private struct SystemWidget: View {
                 meter("RAM", widgets.cache.memoryTotal > 0
                     ? widgets.cache.memoryUsed / widgets.cache.memoryTotal : 0,
                     samples: widgets.cache.memoryHistory ?? [])
+                network
             }
         }
+    }
+
+    private var network: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.down")
+                Text(rate(widgets.networkDown))
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up")
+                Text(rate(widgets.networkUp))
+            }
+            .font(.caption2.monospacedDigit())
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            if span == .wide, widgets.networkHistory.count > 1 {
+                let peak = max(1, widgets.networkHistory.max() ?? 1)
+                WidgetSparkline(samples: widgets.networkHistory.map { $0 / peak }).frame(height: 22)
+            }
+        }
+    }
+
+    private func rate(_ value: Double?) -> String {
+        guard let value else { return "—" }
+        return ByteCountFormatter.string(fromByteCount: Int64(min(value, Double(Int64.max).nextDown)),
+                                         countStyle: .file) + "/s"
     }
 
     private func meter(_ title: String, _ fraction: Double, samples: [Double]) -> some View {
@@ -606,6 +632,9 @@ private struct FocusWidget: View {
 }
 
 private struct NowPlayingWidget: View {
+    @State private var seeking = false
+    @State private var seekTrack: NowPlayingSnapshot?
+    @State private var seekPosition = 0.0
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
 
@@ -622,26 +651,65 @@ private struct NowPlayingWidget: View {
                         if let artist = playing?.artist, !artist.isEmpty {
                             Text(artist).font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                         }
+                    } else if playing?.accessibilityRequired == true || playing?.metadataUnavailable == true {
+                        WidgetState(message: String(localized: "Unavailable"))
+                    } else if playing == nil {
+                        WidgetState(message: String(localized: "Loading…"))
                     } else {
                         WidgetState(message: String(localized: "Nothing playing"))
+                    }
+                    if span == .wide, let elapsed = playing?.elapsed, let duration = playing?.duration,
+                       elapsed.isFinite, duration.isFinite, duration > 0 {
+                        Slider(value: Binding(
+                            get: { seeking ? seekPosition : min(max(elapsed, 0), duration) },
+                            set: { seekPosition = $0 }
+                        ), in: 0...duration, onEditingChanged: { editing in
+                            if editing {
+                                seekPosition = min(max(elapsed, 0), duration)
+                                seekTrack = playing
+                            }
+                            seeking = editing
+                            if !editing, let track = seekTrack {
+                                widgets.seekNowPlaying(seekPosition, track: track)
+                                seekTrack = nil
+                            }
+                        })
+                        .accessibilityLabel("Playback position")
+                        .disabled(playing?.canSeek != true)
+                        HStack {
+                            Text(Self.time(seeking ? seekPosition : elapsed))
+                            Spacer()
+                            Text(Self.time(duration))
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Theme.Colors.textSecondary)
                     }
                 }
                 if span == .wide { Spacer(minLength: 0) }
                 HStack(spacing: Theme.Spacing.lg) {
-                    Button { Task.detached { NowPlayingProbe.previous() } } label: {
+                    Button { widgets.controlNowPlaying { NowPlayingProbe.previous() } } label: {
                         Image(systemName: "backward.fill")
                     }
-                    Button { Task.detached { NowPlayingProbe.toggle() } } label: {
+                    .accessibilityLabel("Previous track")
+                    Button { widgets.controlNowPlaying { NowPlayingProbe.toggle() } } label: {
                         Image(systemName: playing?.playing == true ? "pause.fill" : "play.fill")
                     }
-                    Button { Task.detached { NowPlayingProbe.next() } } label: {
+                    .accessibilityLabel(playing?.playing == true ? Text("Pause") : Text("Play"))
+                    Button { widgets.controlNowPlaying { NowPlayingProbe.next() } } label: {
                         Image(systemName: "forward.fill")
                     }
+                    .accessibilityLabel("Next track")
                 }
                 .buttonStyle(WidgetActionStyle())
                 .font(.caption)
+                .disabled(playing?.hasItem != true)
             }
         }
+    }
+
+    private static func time(_ seconds: Double) -> String {
+        let value = Int(max(0, seconds))
+        return String(format: "%d:%02d", value / 60, value % 60)
     }
 }
 
@@ -975,9 +1043,16 @@ private struct GitWidget: View {
                         TextField("Path", text: $draftPath)
                             .textFieldStyle(.roundedBorder)
                             .onSubmit(addRepository)
-                        Button("Add", action: addRepository)
-                            .buttonStyle(WidgetActionStyle())
-                            .disabled(draftPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        HStack {
+                            Button("Add", action: addRepository)
+                                .disabled(draftPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            Button { widgets.chooseRepositories(slot.id) } label: {
+                                Image(systemName: "folder")
+                            }
+                            .accessibilityLabel("Choose Folders…")
+                            .help("Choose Folders…")
+                        }
+                        .buttonStyle(WidgetActionStyle())
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -1008,6 +1083,17 @@ private struct GitWidget: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(WidgetActionStyle())
+        .contextMenu {
+            Button("Copy Path") { Paster.copyPlainText(repo.path) }
+            Button("Remove") {
+                widgets.updateSettings(slot.id) { settings in
+                    settings.gitPaths.removeAll {
+                        ($0.trimmingCharacters(in: .whitespacesAndNewlines) as NSString).expandingTildeInPath
+                            == (repo.path as NSString).expandingTildeInPath
+                    }
+                }
+            }
+        }
     }
 
     private func addRepository() {
@@ -1076,6 +1162,12 @@ private struct CIWidget: View {
                                         }
                                         .buttonStyle(WidgetActionStyle())
                                         .disabled(run.url == nil)
+                                        .help(run.title)
+                                        .contextMenu {
+                                            if let url = run.url {
+                                                Button("Copy Address") { Paster.copyPlainText(url.absoluteString) }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1089,6 +1181,7 @@ private struct CIWidget: View {
                 }
             }
         }
+        .contextMenu { Button("Refresh") { widgets.refreshCI(slot) } }
         .onAppear { draftURL = slot.settings.ciURL ?? "" }
         .onChange(of: slot.settings.ciURL) {
             if !addressFocused { draftURL = slot.settings.ciURL ?? "" }
@@ -1150,6 +1243,7 @@ private struct SSHWidget: View {
                 }
             }
         }
+        .contextMenu { Button("Refresh") { widgets.refreshSSHHosts(force: true) } }
     }
 
     private var orderedHosts: [String] {
@@ -1245,7 +1339,10 @@ private struct DockerWidget: View {
                                             Text(row.name).lineLimit(1)
                                             Spacer(minLength: 0)
                                             Text(row.summary).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
-                                        }.font(.caption2)
+                                        }
+                                        .font(.caption2)
+                                        .help(row.name + " · " + row.summary)
+                                        .contextMenu { Button("Copy") { Paster.copyPlainText(row.name) } }
                                     }
                                 }
                             }
@@ -1254,6 +1351,7 @@ private struct DockerWidget: View {
                 }
             }
         }
+        .contextMenu { Button("Refresh") { widgets.refreshDocker(slot) } }
     }
 }
 
@@ -1266,24 +1364,48 @@ private struct KubernetesWidget: View {
     var body: some View {
         WidgetCardChrome(title: WidgetKind.kubernetes.title, symbol: WidgetKind.kubernetes.symbol) {
             if let profile = slot.settings.kubernetes,
-               WidgetKubernetesQuery.pods.arguments(profile: profile) != nil {
+               WidgetKubernetesQuery.namespaces.arguments(profile: profile) != nil {
                 HStack(alignment: .top, spacing: Theme.Spacing.xl) {
                     VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                         if isExpanded {
                             choiceMenu(profile.context, namespaces: false)
-                            choiceMenu(profile.namespace, namespaces: true)
+                            choiceMenu(
+                                profile.namespace.isEmpty ? String(localized: "Namespace") : profile.namespace,
+                                namespaces: true)
+                            HStack(spacing: Theme.Spacing.xs) {
+                                Menu(profile.workload ?? String(localized: "All workloads")) {
+                                    Button("All workloads") {
+                                        widgets.updateSettings(slot.id) { $0.kubernetes?.workload = nil }
+                                    }
+                                    ForEach(widgets.kubernetes[slot.id]?.workloads ?? [], id: \.self) { name in
+                                        Button(name) {
+                                            widgets.updateSettings(slot.id) {
+                                                $0.kubernetes?.workload = name
+                                                if $0.kubernetesResource == .services { $0.kubernetesResource = .pods }
+                                            }
+                                        }
+                                    }
+                                }.menuStyle(.borderlessButton).font(.caption2)
+                                if let snapshot = widgets.kubernetes[slot.id], let health = snapshot.health {
+                                    Circle().fill(healthColor(health)).frame(width: 6, height: 6)
+                                        .help([health, snapshot.rollout].compactMap { $0 }.joined(separator: " · "))
+                                }
+                            }
                         } else {
                             Text(profile.context).font(.caption.weight(.medium)).lineLimit(1)
                             Text(profile.namespace).font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                         }
-                        if let error = widgets.kubernetes[slot.id]?.error {
+                        if !isExpanded, let error = widgets.kubernetes[slot.id]?.error {
                             WidgetState(message: error, symbol: "exclamationmark.triangle")
-                        } else if let snapshot = widgets.kubernetes[slot.id] {
+                        } else if !isExpanded, let snapshot = widgets.kubernetes[slot.id] {
+                            if let health = snapshot.health, let rollout = snapshot.rollout {
+                                Text("\(health) · \(rollout)").font(.caption2).foregroundStyle(healthColor(health)).lineLimit(1)
+                            }
                             let title = (slot.settings.kubernetesResource ?? .pods).title
                             let count = "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")"
                             Text("\(title): \(count)")
                                 .font(.caption.monospacedDigit()).lineLimit(1)
-                        } else {
+                        } else if !isExpanded {
                             WidgetState(message: String(localized: "Loading…"))
                         }
                     }
@@ -1306,14 +1428,28 @@ private struct KubernetesWidget: View {
                             } else if widgets.kubernetesLogLoading.contains(slot.id) {
                                 WidgetState(message: String(localized: "Loading…"))
                             } else {
-                                Menu((slot.settings.kubernetesResource ?? .pods).title) {
-                                    ForEach(WidgetKubernetesResource.allCases, id: \.self) { resource in
-                                        Button(resource.title) {
-                                            widgets.updateSettings(slot.id) { $0.kubernetesResource = resource }
+                                HStack {
+                                    Menu((slot.settings.kubernetesResource ?? .pods).title) {
+                                        ForEach(WidgetKubernetesResource.allCases.filter {
+                                            profile.workload == nil || $0 != .services
+                                        }, id: \.self) { resource in
+                                            Button(resource.title) {
+                                                widgets.updateSettings(slot.id) { $0.kubernetesResource = resource }
+                                            }
+                                        }
+                                    }.menuStyle(.borderlessButton).fixedSize()
+                                    if let snapshot = widgets.kubernetes[slot.id], snapshot.error == nil {
+                                        Text(verbatim: "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")")
+                                            .font(.caption2.monospacedDigit()).foregroundStyle(Theme.Colors.textSecondary)
+                                        if let rollout = snapshot.rollout {
+                                            Text(rollout).font(.caption2.monospacedDigit())
+                                                .foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                                         }
                                     }
-                                }.menuStyle(.borderlessButton).fixedSize()
-                                if let rows = widgets.kubernetes[slot.id]?.rows {
+                                }
+                                if let error = widgets.kubernetes[slot.id]?.error {
+                                    WidgetState(message: error, symbol: "exclamationmark.triangle")
+                                } else if let rows = widgets.kubernetes[slot.id]?.rows {
                                     ScrollView(.vertical, showsIndicators: false) {
                                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                                             ForEach(rows) { row in
@@ -1321,6 +1457,12 @@ private struct KubernetesWidget: View {
                                                     Button { widgets.showKubernetesLogs(slot.id, pod: row.id) } label: {
                                                         resourceRow(row)
                                                     }.buttonStyle(WidgetActionStyle())
+                                                } else if slot.settings.kubernetesResource == .events {
+                                                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                                                        Text(row.id).lineLimit(1)
+                                                        Text(row.summary).foregroundStyle(Theme.Colors.textSecondary)
+                                                            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                                    }.font(.caption2)
                                                 } else {
                                                     resourceRow(row)
                                                 }
@@ -1346,6 +1488,12 @@ private struct KubernetesWidget: View {
         }.font(.caption2)
     }
 
+    private func healthColor(_ health: String) -> Color {
+        if health == String(localized: "Ready") { return Theme.Widget.statusSuccess }
+        if health == String(localized: "Error") { return Theme.Widget.statusFailure }
+        return Theme.Widget.statusPending
+    }
+
     private func choiceMenu(_ title: String, namespaces: Bool) -> some View {
         let choices = namespaces ? widgets.kubernetesNamespaces[slot.id] : widgets.kubernetesContexts[slot.id]
         return Menu {
@@ -1356,7 +1504,11 @@ private struct KubernetesWidget: View {
                 Button(value) {
                     widgets.updateSettings(slot.id) { settings in
                         guard var profile = settings.kubernetes else { return }
-                        if namespaces { profile.namespace = value } else { profile.context = value }
+                        if namespaces { profile.namespace = value } else {
+                            if profile.context != value { profile.namespace = "" }
+                            profile.context = value
+                        }
+                        profile.workload = nil
                         settings.kubernetes = profile
                     }
                 }
@@ -1401,6 +1553,13 @@ private struct EndpointWidget: View {
                         .textFieldStyle(.roundedBorder)
                         .frame(maxWidth: .infinity)
                 }
+            }
+        }
+        .contextMenu {
+            Button("Refresh") { widgets.refreshEndpoint(slot) }
+            if let url = WidgetEndpointAddress.parse(slot.settings.endpointURL) {
+                Button("Open") { NSWorkspace.shared.open(url) }
+                Button("Copy Address") { Paster.copyPlainText(url.absoluteString) }
             }
         }
     }

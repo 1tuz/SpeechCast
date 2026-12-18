@@ -98,6 +98,145 @@ struct KubernetesWidgetSnapshot: Sendable {
     var rows: [KubernetesWidgetRow]
     var error: String?
     var hasMore = false
+    var workloads: [String] = []
+    var rollout: String?
+    var health: String?
+
+    static func fetch(executable: String, profile: WidgetKubernetesProfile, resource: WidgetKubernetesResource) -> Self {
+        fetch(profile: profile, resource: resource) { query in
+            guard let arguments = query.arguments(profile: profile) else { return .failed }
+            return KubernetesCommandRunner.run(executable: executable, arguments: arguments)
+        }
+    }
+
+    static func fetch(
+        profile: WidgetKubernetesProfile, resource: WidgetKubernetesResource,
+        run: (WidgetKubernetesQuery) -> KubernetesCommandResult
+    ) -> Self {
+        let deploymentsResult = run(.deployments)
+        if profile.workload?.isEmpty != false {
+            var snapshot = parse(resource == .deployments ? deploymentsResult : run(resource.query), resource: resource)
+            if case .success(let data) = deploymentsResult, let deployments = items(data) {
+                snapshot.workloads = deployments.compactMap {
+                    ($0["metadata"] as? [String: Any])?["name"] as? String
+                }.sorted()
+            }
+            return snapshot
+        }
+        guard case .success(let deploymentsData) = deploymentsResult,
+              let deployments = items(deploymentsData) else {
+            return parse(deploymentsResult, resource: .deployments)
+        }
+        let names = deployments.compactMap { ($0["metadata"] as? [String: Any])?["name"] as? String }.sorted()
+        guard let workload = profile.workload else { return .init(rows: [], error: nil) }
+        guard let deployment = deployments.first(where: {
+            ($0["metadata"] as? [String: Any])?["name"] as? String == workload
+        }), let selector = (deployment["spec"] as? [String: Any])?["selector"] as? [String: Any] else {
+            return .init(rows: [], error: String(localized: "Workload not found"), workloads: names)
+        }
+        let podResult = run(.pods)
+        guard case .success(let podData) = podResult, let allPods = items(podData) else {
+            var snapshot = parse(podResult, resource: .pods)
+            snapshot.workloads = names
+            return snapshot
+        }
+        let pods = allPods.filter { matches($0, selector: selector) }
+        let podNames = Set(pods.compactMap { ($0["metadata"] as? [String: Any])?["name"] as? String })
+        let status = deployment["status"] as? [String: Any] ?? [:]
+        let desired = (deployment["spec"] as? [String: Any])?["replicas"] as? Int ?? 1
+        let ready = status["readyReplicas"] as? Int ?? 0
+        let updated = status["updatedReplicas"] as? Int ?? 0
+        let unavailable = status["unavailableReplicas"] as? Int ?? 0
+        let available = status["availableReplicas"] as? Int ?? 0
+        let generation = (deployment["metadata"] as? [String: Any])?["generation"] as? Int ?? 0
+        let observed = status["observedGeneration"] as? Int ?? 0
+        let conditions = status["conditions"] as? [[String: Any]] ?? []
+        let failedCondition = conditions.contains { ($0["type"] as? String == "Progressing" && $0["status"] as? String == "False")
+            || ($0["type"] as? String == "ReplicaFailure" && $0["status"] as? String == "True") }
+        let failedPod = pods.contains { pod in
+            let state = pod["status"] as? [String: Any] ?? [:]
+            if state["phase"] as? String == "Failed" { return true }
+            let containers = state["containerStatuses"] as? [[String: Any]] ?? []
+            return containers.contains { container in
+                let state = container["state"] as? [String: Any] ?? [:]
+                let waiting = (state["waiting"] as? [String: Any])?["reason"] as? String ?? ""
+                let exitCode = (state["terminated"] as? [String: Any])?["exitCode"] as? Int ?? 0
+                return ["CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError"].contains(waiting)
+                    || exitCode != 0
+            }
+        }
+        let complete = observed >= generation && ready == desired && updated == desired
+            && available == desired && unavailable == 0
+        let health = failedCondition || failedPod ? String(localized: "Error") :
+            (complete ? String(localized: "Ready") : String(localized: "Pending"))
+        let result: KubernetesCommandResult
+        switch resource {
+        case .pods: result = jsonResult(pods)
+        case .deployments: result = jsonResult([deployment])
+        case .events:
+            let events = run(.events)
+            if case .success(let data) = events, let allEvents = items(data) {
+                result = jsonResult(allEvents.filter { event in
+                    guard let object = event["involvedObject"] as? [String: Any],
+                          let kind = object["kind"] as? String, let name = object["name"] as? String else { return false }
+                    return (kind == "Pod" && podNames.contains(name)) || (kind == "Deployment" && name == workload)
+                })
+            } else { result = events }
+        case .metrics:
+            let metrics = run(.metrics)
+            if case .success(let data) = metrics, let text = String(data: data, encoding: .utf8) {
+                let lines = text.split(separator: "\n").filter { line in
+                    line.split(whereSeparator: \.isWhitespace).first.map { podNames.contains(String($0)) } ?? false
+                }
+                result = .success(Data(lines.joined(separator: "\n").utf8))
+            } else { result = metrics }
+        case .services: result = jsonResult([])
+        }
+        var snapshot = parse(result, resource: resource)
+        snapshot.workloads = names
+        snapshot.health = health
+        snapshot.rollout = "\(ready)/\(desired) · \(updated)/\(desired)"
+        return snapshot
+    }
+
+    private static func items(_ data: Data) -> [[String: Any]]? {
+        ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["items"] as? [[String: Any]]
+    }
+
+    private static func jsonResult(_ items: [[String: Any]]) -> KubernetesCommandResult {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["items": items]) else { return .failed }
+        return .success(data)
+    }
+
+    private static func podPriority(_ pod: [String: Any]) -> Int {
+        let state = pod["status"] as? [String: Any] ?? [:]
+        let phase = state["phase"] as? String ?? ""
+        let containers = state["containerStatuses"] as? [[String: Any]] ?? []
+        if phase == "Failed" || containers.contains(where: {
+            let current = $0["state"] as? [String: Any] ?? [:]
+            return current["waiting"] != nil || ((current["terminated"] as? [String: Any])?["exitCode"] as? Int ?? 0) != 0
+        }) { return 0 }
+        if phase != "Running" || containers.contains(where: { $0["ready"] as? Bool != true }) { return 1 }
+        return 2
+    }
+
+    private static func matches(_ pod: [String: Any], selector: [String: Any]) -> Bool {
+        let labels = (pod["metadata"] as? [String: Any])?["labels"] as? [String: String] ?? [:]
+        let required = selector["matchLabels"] as? [String: String] ?? [:]
+        guard required.allSatisfy({ labels[$0.key] == $0.value }) else { return false }
+        let expressions = selector["matchExpressions"] as? [[String: Any]] ?? []
+        return expressions.allSatisfy { expression in
+            guard let key = expression["key"] as? String, let operation = expression["operator"] as? String else { return false }
+            let values = expression["values"] as? [String] ?? []
+            switch operation {
+            case "In": return labels[key].map { values.contains($0) } ?? false
+            case "NotIn": return labels[key].map { !values.contains($0) } ?? true
+            case "Exists": return labels[key] != nil
+            case "DoesNotExist": return labels[key] == nil
+            default: return false
+            }
+        }
+    }
 
     static func parse(_ result: KubernetesCommandResult, resource: WidgetKubernetesResource) -> Self {
         switch result {
@@ -120,16 +259,31 @@ struct KubernetesWidgetSnapshot: Sendable {
                   let items = object["items"] as? [[String: Any]] else {
                 return .init(rows: [], error: String(localized: "Invalid Kubernetes response"))
             }
-            let rows = items.prefix(100).compactMap { item -> KubernetesWidgetRow? in
+            let ordered = resource == .pods ? items.enumerated().sorted {
+                let left = podPriority($0.element), right = podPriority($1.element)
+                return left == right ? $0.offset < $1.offset : left < right
+            }.map(\.element) : items
+            let rows = ordered.prefix(100).compactMap { item -> KubernetesWidgetRow? in
                 guard let metadata = item["metadata"] as? [String: Any], let name = metadata["name"] as? String else {
                     return nil
                 }
                 let state = item["status"] as? [String: Any]
                 let summary: String
-                if resource == .pods { summary = state?["phase"] as? String ?? "" } else if resource == .deployments {
+                if resource == .pods {
+                    let containers = state?["containerStatuses"] as? [[String: Any]] ?? []
+                    let waiting = containers.compactMap { ($0["state"] as? [String: Any])?["waiting"] as? [String: Any] }
+                    let reason = waiting.compactMap { $0["reason"] as? String }.first
+                    let phase = state?["phase"] as? String ?? ""
+                    let ready = containers.filter { $0["ready"] as? Bool == true }.count
+                    summary = reason ?? (containers.isEmpty ? phase : "\(phase) · \(ready)/\(containers.count)")
+                } else if resource == .deployments {
                     let ready = state?["readyReplicas"] as? Int ?? 0
-                    let replicas = state?["replicas"] as? Int ?? 0
-                    summary = "\(ready)/\(replicas)"
+                    let desired = (item["spec"] as? [String: Any])?["replicas"] as? Int ?? 1
+                    let updated = state?["updatedReplicas"] as? Int ?? 0
+                    summary = "\(ready)/\(desired) · \(updated)/\(desired)"
+                } else if resource == .events {
+                    summary = [item["reason"] as? String, item["message"] as? String]
+                        .compactMap { $0 }.joined(separator: " · ")
                 } else { summary = (item["spec"] as? [String: Any])?["type"] as? String ?? "" }
                 return .init(id: name, summary: summary)
             }
