@@ -687,6 +687,7 @@ private struct NowPlayingWidget: View {
                                 seekTrack = nil
                             }
                         })
+                        .tint(Theme.Colors.widgetSecondary)
                         .accessibilityLabel("Playback position")
                         .disabled(playing?.canSeek != true)
                         HStack {
