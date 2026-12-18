@@ -108,7 +108,7 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + fileShelf + windowManagement
-        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + quickActions + extensions
+        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + agents + quickActions + extensions
         + permissions + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -343,6 +343,31 @@ enum SettingsSearchCatalog {
         .init(
             group: .aiCommands, "AI commands",
             keywords: ["shortcut", "launcher", "chat"])
+    ]
+
+    private static let agents: [SettingsSearchEntry] = [
+        .init(
+            pane: .agents,
+            keywords: ["acp", "agent", "adapter", "codex", "claude", "glm", "harness", "computer use"]),
+        .init(
+            group: .agentsAdapters, "Adapters",
+            keywords: ["acp", "custom", "enable", "codex", "claude", "glm", "harness"]),
+        .init(.agentsAdapters, "Add Adapter…", keywords: ["new", "custom", "acp", "harness"]),
+        .init(
+            group: .agentsComputerUse, "Computer Use",
+            keywords: ["backend", "peekaboo", "freefall", "screen", "control", "mac"]),
+        .init(
+            .agentsComputerUse, "Screen Recording",
+            keywords: ["permission", "privacy", "grant", "screenshot", "see"]),
+        .init(
+            .agentsComputerUse, "Accessibility",
+            keywords: ["permission", "privacy", "grant", "click", "keyboard", "control"]),
+        .init(
+            group: .agentsShortcuts, "Agents commands",
+            keywords: ["shortcut", "launcher", "dictate", "voice"]),
+        .init(
+            group: .agentsDiagnostics, "Diagnostics",
+            keywords: ["check", "handshake", "reachable", "probe", "capabilities"])
     ]
 
     private static let quickActions: [SettingsSearchEntry] = [

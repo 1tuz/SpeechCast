@@ -55,6 +55,7 @@ extension SettingsTab {
         case .quicklinks:
             [.createQuicklink, .searchQuicklinks, .importQuicklinks, .exportQuicklinks]
         case .ai: [.quickAI, .aiChat]
+        case .agents: [.speechCastAgents, .agentVoiceTask]
         case .quickActions: BuiltInQuickAction.allCases.map(CommandID.init)
         case .fileSearch: [.searchFiles]
         case .notes: [.showNotes, .createNote, .searchNotes]

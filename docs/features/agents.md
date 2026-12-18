@@ -38,6 +38,15 @@ reference and its transcript.
 
 ## Installed adapters
 
+Adapters are configured in **Settings › Agents**. The pane lists every enabled built-in harness and
+custom adapter with what discovery found, and an editor adds a custom adapter (title, command, one
+argument per line) so any ACP-compatible harness, GLM included, can be added without a code change.
+A disabled built-in is hidden from the manager; removing a custom adapter drops its sessions from
+the history the next time the manager loads. Diagnostics runs the bounded handshake probe below and
+reports the agent that answered, the account label when there is one, and the capabilities as short
+labels. Its footer states that a check starts the adapter once, creates no session and sends no
+prompt.
+
 The [ACP registry](https://github.com/agentclientprotocol/registry) describes distributions. SpeechCast
 resolves local commands and uses the [stdio protocol](https://agentclientprotocol.com/protocol/v1/transports).
 An executable path establishes presence. A bounded handshake probe runs `initialize`, then
@@ -82,14 +91,17 @@ SpeechCast keeps its own session transport and delegates model and tool executio
 
 ## Voice tasks and Computer Use
 
-Choose **Dictate Agent Task** in the launcher or set its shortcut in New Session. Press once to
-record and again to finish. The microphone button uses the same flow. Enable AI and Voice Ask
-and configure Speech Runtime first. Recognition uses the existing capture owner and microphone
-permissions. The transcript goes to the new-session draft for review. It bypasses command
-matching, Quick AI auto-send and dictation insertion. Switching away cancels an unfinished recording.
+Choose **Dictate Agent Task** in the launcher or set its shortcut in Settings › Agents › Shortcuts.
+Press once to record and again to finish. The microphone button uses the same flow. Enable AI and
+Voice Ask and configure Speech Runtime first. Recognition uses the existing capture owner and
+microphone permissions. The transcript goes to the new-session draft for review. It bypasses
+command matching, Quick AI auto-send and dictation insertion. Switching away cancels an unfinished
+recording.
 
-With AI and MCP enabled, choose one Computer Use server for a new session. The default is Off.
-Only the preferred server name is remembered (ai.agentComputerUse in settings.json). Each new
+With AI and MCP enabled, choose one Computer Use server in Settings › Agents › Computer Use. The
+default is Off, and the pane lists the permissions a backend needs (Screen Recording and
+Accessibility) with buttons that open the system panes. Only the preferred server name is
+remembered (ai.agentComputerUse in settings.json). Each new
 session requires a separate confirmation showing the harness, working directory and command.
 Discovery finds local executables without launching them. Review the displayed command before
 sending. If a matching stdio command already exists in MCP settings, its trust, enablement and

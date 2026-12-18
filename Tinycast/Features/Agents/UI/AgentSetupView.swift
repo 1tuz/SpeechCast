@@ -26,37 +26,13 @@ struct AgentSetupView: View {
                     }
                 }
                 Toggle("Use a separate Git worktree", isOn: $agents.worktree)
+                if agents.voiceUnavailable {
+                    Text("Check Voice Ask settings and microphone availability.").foregroundStyle(.secondary)
+                }
             } header: {
                 Text("New Session")
             } footer: {
                 Text("The agent runs with your account’s permissions and decides when to request approval.")
-            }
-            Section {
-                LabeledContent("Dictate Agent Task") {
-                    ShortcutRecorder(action: .command(.agentVoiceTask))
-                }
-                if agents.voiceUnavailable {
-                    Text("Check Voice Ask settings and microphone availability.").foregroundStyle(.secondary)
-                }
-                Picker("Computer Use", selection: $agents.computerServerID) {
-                    Text("Off").tag(UUID?.none)
-                    ForEach(agents.computerServers) { server in
-                        let backend = ComputerUseBackend.builtIns.first { $0.matches(command: server.command) }
-                        let name = server.name == backend?.id ? backend?.title : nil
-                        Text(verbatim: name ?? server.name).tag(Optional(server.id))
-                    }
-                }
-                .disabled(agents.computerServers.isEmpty)
-            } footer: {
-                if let server = agents.computerServers.first(where: { $0.id == agents.computerServerID }) {
-                    Text("This session can see and control your Mac.")
-                    Text(verbatim: ([server.command] + server.arguments).joined(separator: " "))
-                        .textSelection(.enabled)
-                } else if !agents.mcpEnabled {
-                    Text("Enable AI and MCP to use Computer Use.")
-                } else if agents.computerServers.isEmpty {
-                    Text("No eligible Computer Use server found.")
-                }
             }
             if !agents.servers.isEmpty {
                 Section("MCP servers") {
@@ -75,38 +51,10 @@ struct AgentSetupView: View {
                 }
             }
             Section {
-                ForEach(agents.installations) { item in
-                    LabeledContent {
-                        installationStatus(item)
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                    } label: {
-                        Text(verbatim: item.harness.title)
-                    }
-                    .help(item.executable?.path ?? item.baseExecutable?.path ?? item.harness.command)
-                }
-            } header: {
-                HStack {
-                    Text("Installed agents")
-                    Spacer()
-                    Button("Rescan") { agents.rescan() }.disabled(agents.scanning)
-                }
+                Button("Settings…") { agents.showSettings() }
             }
         }
         .formStyle(.grouped)
         .onDisappear { agents.closeSetup() }
-    }
-
-    @ViewBuilder private func installationStatus(_ item: AgentInstallation) -> some View {
-        if let url = item.executable {
-            Label(url.lastPathComponent, systemImage: "checkmark.circle")
-        } else if item.baseExecutable != nil {
-            HStack {
-                Text("Adapter required")
-                Text(verbatim: item.harness.command)
-            }
-        } else {
-            Text("Not installed")
-        }
     }
 }

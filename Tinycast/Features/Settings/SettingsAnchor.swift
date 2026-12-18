@@ -64,6 +64,11 @@ extension SettingsAnchor {
     static let aiMCPServers = Self(tab: .ai, title: "MCP Servers")
     static let aiCommands = Self(tab: .ai, title: "Commands")
 
+    static let agentsAdapters = Self(tab: .agents, title: "Adapters")
+    static let agentsComputerUse = Self(tab: .agents, title: "Computer Use")
+    static let agentsShortcuts = Self(tab: .agents, title: "Shortcuts")
+    static let agentsDiagnostics = Self(tab: .agents, title: "Diagnostics")
+
     static let quickActionsQuickActions = Self(tab: .quickActions, title: "Quick Actions")
     static let quickActionsActions = Self(tab: .quickActions, title: "Actions")
     static let quickActionsModel = Self(tab: .quickActions, title: "Model")

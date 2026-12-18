@@ -16,6 +16,7 @@ struct SettingsDetailView: View {
             case .appleShortcuts: AppleShortcutsSettingsView()
             case .fallbacks: FallbacksSettingsView()
             case .ai: AISettingsView()
+            case .agents: AgentsSettingsView()
             case .quickActions: QuickActionsSettingsView()
             case .fileSearch: FileSearchSettingsView()
             case .fileShelf: FileShelfSettingsView()
