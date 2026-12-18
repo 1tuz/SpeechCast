@@ -26,7 +26,9 @@ final class SystemActionCoordinator {
 
     private func run(_ action: SystemAction, volume: Float32?) {
         let target = paletteCoordinator.targetApp
-        if paletteCoordinator.isVisible { paletteCoordinator.hidePalette(restoreFocus: false) }
+        if action.id != .screenshot, paletteCoordinator.isVisible {
+            paletteCoordinator.hidePalette(restoreFocus: false)
+        }
         Task { await perform(action, previousApp: target, volume: volume) }
     }
 

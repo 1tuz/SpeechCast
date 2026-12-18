@@ -500,6 +500,9 @@ off (`launcherShowsSuggestions`, carried by a settings backup). `HotKeyManager.r
 
 ## System actions
 
+Take Screenshot keeps the visible palette on screen so the saved image includes it.
+Dismiss the palette first to capture only the underlying desktop.
+
 `SystemActionCatalog` is a Foundation-only inventory of the macOS actions Tinycast exposes. Its
 stable entry IDs, labels, symbols and confirmation policy are covered by
 `Tests/SystemActionTests.swift`; platform side effects live separately in `SystemActionRunner`.
