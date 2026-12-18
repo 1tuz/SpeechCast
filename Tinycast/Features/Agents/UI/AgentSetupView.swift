@@ -7,9 +7,9 @@ struct AgentSetupView: View {
         @Bindable var agents = agents
         Form {
             Section {
-                if agents.installations.contains(where: { $0.executable != nil }) {
+                if agents.enabledInstallations.contains(where: { $0.executable != nil }) {
                     Picker("Agent", selection: $agents.harness) {
-                        ForEach(agents.installations.filter { $0.executable != nil }) { item in
+                        ForEach(agents.enabledInstallations.filter { $0.executable != nil }) { item in
                             Text(verbatim: item.harness.title).tag(Optional(item.harness))
                         }
                     }

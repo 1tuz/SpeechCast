@@ -128,6 +128,13 @@ final class AgentCoordinator {
         }
     }
 
+    /// Discovery locates executables and launches nothing, so it covers disabled adapters too;
+    /// only a new task's choices are filtered to the enabled ones.
+    var enabledInstallations: [AgentInstallation] {
+        let enabled = Set(core.agentSettings.configuration.resolved().map(\.id))
+        return installations.filter { enabled.contains($0.harness.id) }
+    }
+
     func rescan() {
         guard ProcessRole.current == .main else { return }
         guard !scanning else {
@@ -136,7 +143,7 @@ final class AgentCoordinator {
         }
         scanning = true
         pendingScan = false
-        let harnesses = core.agentSettings.configuration.resolved()
+        let harnesses = core.agentSettings.configuration.all
         scan = Task { [weak self] in
             async let tools = AgentDiscovery.computerTools()
             let results = await AgentDiscovery.scan(harnesses)
@@ -151,7 +158,9 @@ final class AgentCoordinator {
                 }
                 revokeServers(excluding: nil)
                 installations = results
-                if executable(harness) == nil { harness = results.first { $0.executable != nil }?.harness }
+                if executable(harness) == nil {
+                    harness = enabledInstallations.first { $0.executable != nil }?.harness
+                }
             }
             scanning = false
             scan = nil
