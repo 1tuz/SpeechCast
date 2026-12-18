@@ -34,6 +34,11 @@ struct ACPSessionOptions: Equatable, Sendable, Codable {
         configOptions = options
     }
 
+    /// A `current_mode_update` names the active mode; the setup responses carry it inline.
+    mutating func setCurrentModeID(_ id: String) {
+        currentModeID = id
+    }
+
     var model: ACPConfigOption? {
         configOptions.first { $0.category == .model }
     }

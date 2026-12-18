@@ -4,104 +4,147 @@ import Observation
 @MainActor
 @Observable
 final class AgentSession: Identifiable {
-    struct Bookmark: Codable, Sendable {
-        let id: UUID
-        let harness: AgentHarness
-        let folder: URL
-        let sessionID: String
-    }
+    enum Failure: LocalizedError {
+        case cannotReconnect
+        case sessionMissing
+        case modeUnavailable
 
-    struct Server: Equatable, Identifiable {
-        let id: UUID
-        let name: String
-        let command: String
-        let arguments: [String]
-
-        var params: [String: Any] {
-            ["name": name, "command": command, "args": arguments, "env": []]
+        var errorDescription: String? {
+            switch self {
+            case .cannotReconnect: String(localized: "This agent cannot resume the session.")
+            case .sessionMissing: String(localized: "The agent no longer has this session.")
+            case .modeUnavailable: String(localized: "This agent does not offer that mode.")
+            }
         }
     }
 
     let id: UUID
     let harness: AgentHarness
     private(set) var folder: URL
+    private(set) var record: AgentSessionRecord?
+
     private(set) var title: String
-    private(set) var output = ""
-    private(set) var failure: String?
-    private(set) var usage: (used: Int, size: Int)?
+    private(set) var transcript: ACPTranscript
+    private(set) var plans = ACPPlans()
+    private(set) var usage: ACPUsage?
+    private(set) var quota: [ACPQuota.Pool] = []
     private(set) var permissions: [ACPPermission] = []
-    private(set) var servers: [Server] = []
-    private(set) var isBusy = false {
-        didSet { if oldValue != isBusy { onActivity?() } }
-    }
-    @ObservationIgnored var onActivity: (() -> Void)?
-    private(set) var isConnected = false
+    private(set) var capabilities: ACPCapabilities?
+    private(set) var options: ACPSessionOptions?
+    private(set) var auth: ACPAuthStatus?
+    private(set) var authMethods: [ACPAuthStatus.Method] = []
+    private(set) var servers: [AgentMCPServer] = []
+    private(set) var computerUseServer: String?
+    private(set) var failure: String?
+    private(set) var turnStartedAt: Date?
+    private(set) var hasControlledComputer = false
+    var isWorktree = false
     var removingWorktree = false
-    private(set) var bookmark: Bookmark?
-    @ObservationIgnored var onBookmark: (() -> Void)?
-    @ObservationIgnored private var remoteID: String?
+    var activity: AgentActivity?
+    @ObservationIgnored var onChange: (() -> Void)?
+
+    /// The state a turn presents: running shifts to approval or Mac control while those hold.
+    private var settledState: AgentSessionState = .idle
     @ObservationIgnored private var connection: ACPTransport?
     @ObservationIgnored private var operation: Task<Void, Never>?
-    @ObservationIgnored private var replaying = false
-    @ObservationIgnored private var seenToolCalls: Set<String> = []
+    @ObservationIgnored private var remoteID: String?
+    // Live tool-call ids mapped to whether they actuate the Mac; emptied when the call settles.
+    @ObservationIgnored private var openCalls: [String: Bool] = [:]
 
-    init(id: UUID = UUID(), harness: AgentHarness, folder: URL, bookmark: Bookmark? = nil) {
+    init(id: UUID = UUID(), harness: AgentHarness, folder: URL, record: AgentSessionRecord? = nil,
+         restored: ACPTranscriptSnapshot? = nil) {
         self.id = id
         self.harness = harness
         self.folder = folder
-        self.title = folder.lastPathComponent
-        self.bookmark = bookmark
+        self.record = record
+        title = record?.title ?? folder.lastPathComponent
+        transcript = restored?.transcript ?? ACPTranscript()
+        plans = restored?.plans ?? ACPPlans()
+        usage = restored?.usage
     }
 
-    var status: String {
-        if failure != nil { return String(localized: "Failed") }
-        if !permissions.isEmpty { return String(localized: "Waiting for approval") }
-        if isBusy { return isConnected ? String(localized: "Running") : String(localized: "Starting…") }
-        return isConnected ? String(localized: "Ready") : String(localized: "Stopped")
+    var state: AgentSessionState {
+        switch settledState {
+        case .running:
+            if !permissions.isEmpty { return .awaitingApproval }
+            if openCalls.values.contains(true) { return .controllingComputer }
+            return .running
+        default:
+            return settledState
+        }
     }
 
-    func start(executable: URL, servers: [Server], worktree: Bool, prompt: String? = nil) {
-        guard !isBusy, !removingWorktree, connection == nil, !harness.command.isEmpty,
-              !worktree || bookmark == nil else { return }
+    var isRunning: Bool {
+        switch state {
+        case .running, .awaitingApproval, .controllingComputer: true
+        default: false
+        }
+    }
+
+    var isConnecting: Bool { state == .connecting }
+    var isConnected: Bool { connection != nil && remoteID != nil }
+    var isControllingComputer: Bool { state == .controllingComputer }
+
+    // Compatibility with the old window and the widgets until their rewrites land.
+    var output: String { transcript.plainText }
+    var status: String { state.title }
+    var isBusy: Bool { isRunning }
+
+    // MARK: Starting
+
+    func start(executable: URL, servers: [AgentMCPServer], computerUse: AgentMCPServer?, worktree: Bool,
+               prompt: String?, model: String?, mode: String?) async {
+        guard connection == nil, !removingWorktree, !harness.command.isEmpty,
+              !worktree || record == nil else { return }
         let transport = ACPTransport()
-        if let prompt { title = String(prompt.prefix(80)) }
-        self.servers = servers
         connection = transport
-        failure = nil
-        seenToolCalls.removeAll()
-        isBusy = true
         bind(transport)
+        failure = nil
+        hasControlledComputer = false
+        openCalls.removeAll()
+        quota.removeAll()
+        isWorktree = worktree
+        if let prompt { title = String(prompt.prefix(80)) }
+        self.servers = servers + (computerUse.map { [$0] } ?? [])
+        computerUseServer = computerUse?.name
+        settledState = .connecting
+        activity = AgentActivity.make(state: state, running: nil, computerUse: computerUseServer,
+                                      planProgress: nil)
+        changed()
+        do {
+            let workspace = try await AgentWorkspace.prepare(folder: folder, worktree: worktree, id: id)
+            guard connection === transport, !Task.isCancelled else { return }
+            folder = workspace
+            try transport.start(executable: executable, arguments: harness.arguments, directory: workspace)
+            try await openSession(over: transport, model: model)
+        } catch is CancellationError {
+            return
+        } catch {
+            guard connection === transport else { return }
+            // A -32000 anywhere in the handshake leaves the process alive for signIn(methodID:).
+            if let remote = error as? ACPTransport.TransportError, Self.authenticationRequired(remote) {
+                settledState = .needsSignIn
+                updateActivity()
+                changed()
+                return
+            }
+            fail(error.localizedDescription, over: transport)
+            return
+        }
+        guard connection === transport else { return }
         operation = Task {
+            if let prompt { await runTurn(prompt, over: transport) }
+            guard connection === transport, let mode, options?.mode?.id != mode else { return }
             do {
-                let workspace = try await AgentWorkspace.prepare(folder: folder, worktree: worktree, id: id)
-                try Task.checkCancellation()
-                folder = workspace
-                try transport.start(executable: executable, arguments: harness.arguments, directory: workspace)
-                try await open(transport)
-                try Task.checkCancellation()
-                isConnected = true
-                if let prompt { try await turn(prompt, over: transport) }
-                finish(transport)
+                try await select(mode: mode)
             } catch {
+                guard connection === transport else { return }
                 fail(error.localizedDescription, over: transport)
             }
         }
     }
 
-    func send(_ prompt: String) {
-        guard let transport = connection, isConnected, !isBusy else { return }
-        isBusy = true
-        operation = Task {
-            do {
-                try await turn(prompt, over: transport)
-                finish(transport)
-            } catch {
-                fail(error.localizedDescription, over: transport)
-            }
-        }
-    }
-
-    private func open(_ transport: ACPTransport) async throws {
+    private func openSession(over transport: ACPTransport, model: String?) async throws {
         let response = try await transport.request("initialize", [
             "protocolVersion": 1, "clientCapabilities": [String: Any](),
             "clientInfo": [
@@ -109,50 +152,273 @@ final class AgentSession: Identifiable {
                 "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1"
             ]
         ])
-        try Task.checkCancellation()
-        guard let info = response.objectValue, info["protocolVersion"] == .number(1) else {
+        guard connection === transport else { throw CancellationError() }
+        guard let info = ACPInitializeResponse(response) else {
             throw ACPTransport.TransportError.invalidMessage
         }
-        let capabilities = info["agentCapabilities"]?.objectValue
-        let load = capabilities?["loadSession"]?.boolValue == true
-        let resume = capabilities?["sessionCapabilities"]?.objectValue?["resume"]?.objectValue != nil
-        var params: [String: Any] = ["cwd": folder.path, "mcpServers": servers.map(\.params)]
-        if let bookmark {
-            guard load || resume else {
-                throw ACPTransport.TransportError.remote(String(localized: "This agent cannot resume the session."))
+        capabilities = info.capabilities
+        authMethods = info.authMethods
+        if info.capabilities.authStatus,
+           let status = try? await transport.request("auth/status", [:]),
+           let parsed = ACPAuthStatus(status) {
+            guard connection === transport else { throw CancellationError() }
+            auth = parsed
+            if parsed.state == .unauthenticated {
+                settledState = .needsSignIn
+                changed()
+                return
             }
-            params["sessionId"] = bookmark.sessionID
-            remoteID = bookmark.sessionID
-            replaying = load
-            if load { output = ""; usage = nil }
-            _ = try await transport.request(load ? "session/load" : "session/resume", params)
-            replaying = false
-        } else {
-            let created = try await transport.request("session/new", params)
-            try Task.checkCancellation()
-            guard let key = created.objectValue?["sessionId"]?.stringValue, !key.isEmpty else {
+        }
+        try await open(over: transport, model: model)
+        settledState = .ready
+        activity = nil
+        changed()
+    }
+
+    private func open(over transport: ACPTransport, model: String?) async throws {
+        let stored = record?.sessionID
+        do {
+            let result: JSONValue
+            if let stored {
+                guard let capabilities, capabilities.canReconnect else { throw Failure.cannotReconnect }
+                remoteID = stored
+                if capabilities.loadSession {
+                    transcript = ACPTranscript()
+                    plans = ACPPlans()
+                    usage = nil
+                    result = try await transport.request("session/load", openParams(sessionID: stored))
+                } else {
+                    result = try await transport.request("session/resume", openParams(sessionID: stored))
+                }
+            } else {
+                var params: [String: Any] = ["cwd": folder.path, "mcpServers": servers.map(\.params)]
+                if let capabilities, capabilities.sessionOptions, let model, !model.isEmpty {
+                    params["configOptions"] = [["configId": "model", "value": model]]
+                }
+                result = try await transport.request("session/new", params)
+            }
+            guard connection === transport else { throw CancellationError() }
+            guard let object = result.objectValue,
+                  let sessionID = nonempty(object["sessionId"]?.stringValue ?? stored) else {
                 throw ACPTransport.TransportError.invalidMessage
             }
-            remoteID = key
-            if load || resume {
-                bookmark = Bookmark(id: id, harness: harness, folder: folder, sessionID: key)
-                onBookmark?()
+            remoteID = sessionID
+            adopt(sessionID: sessionID, from: result, created: stored == nil)
+        } catch let error as ACPTransport.TransportError {
+            if Self.authenticationRequired(error) { throw error }
+            if Self.sessionMissing(error), stored != nil {
+                record?.sessionID = nil
+                changed()
+                throw Failure.sessionMissing
             }
+            throw error
         }
     }
 
-    private func turn(_ text: String, over transport: ACPTransport) async throws {
-        guard let remoteID else { throw ACPTransport.TransportError.notRunning }
-        append("\n\n› " + text + "\n\n")
-        let response = try await transport.request("session/prompt", [
-            "sessionId": remoteID, "prompt": [["type": "text", "text": text]]
-        ])
-        try Task.checkCancellation()
-        guard let reason = response.objectValue?["stopReason"]?.stringValue else {
-            throw ACPTransport.TransportError.invalidMessage
-        }
-        if reason != "end_turn" { append("\n[" + reason + "]") }
+    private func openParams(sessionID: String) -> [String: Any] {
+        ["sessionId": sessionID, "cwd": folder.path, "mcpServers": servers.map(\.params)]
     }
+
+    private func adopt(sessionID: String, from result: JSONValue, created: Bool) {
+        if let openOptions = ACPSessionOptions(result) {
+            options = openOptions
+        }
+        if var updated = record {
+            updated.sessionID = sessionID
+            updated.title = title
+            record = updated
+        } else {
+            record = AgentSessionRecord(
+                id: id, harness: harness.id, folder: folder, sessionID: sessionID,
+                title: title,
+                createdAt: created && capabilities?.canReconnect == true ? Date() : nil,
+                updatedAt: nil,
+                harnessTitle: harness.title,
+                launchCommand: ([harness.command] + harness.arguments).joined(separator: " "),
+                servers: servers.isEmpty ? nil : servers,
+                computerUseServer: computerUseServer, isWorktree: isWorktree ? true : nil)
+        }
+        changed()
+    }
+
+    // MARK: Turns
+
+    func send(_ text: String) {
+        guard isConnected, !isRunning, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let transport = connection else { return }
+        operation = Task { await runTurn(text, over: transport) }
+    }
+
+    func cancel() {
+        guard isRunning, let remoteID else { return }
+        try? connection?.notify("session/cancel", ["sessionId": remoteID])
+    }
+
+    private func runTurn(_ text: String, over transport: ACPTransport) async {
+        guard let remoteID else { return }
+        transcript.userDidSend(text)
+        turnStartedAt = Date()
+        settledState = .running
+        updateActivity()
+        changed()
+        do {
+            let response = try await transport.request("session/prompt", [
+                "sessionId": remoteID, "prompt": [["type": "text", "text": text]]
+            ])
+            guard connection === transport, self.remoteID == remoteID else { return }
+            guard let reason = response.objectValue?["stopReason"]?.stringValue else {
+                throw ACPTransport.TransportError.invalidMessage
+            }
+            switch reason {
+            case "end_turn": break
+            case "cancelled": transcript.note(.cancelled)
+            default: transcript.note(.stopReason(reason))
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard connection === transport, self.remoteID == remoteID else { return }
+            if let remote = error as? ACPTransport.TransportError, Self.authenticationRequired(remote) {
+                settledState = .needsSignIn
+                updateActivity()
+                changed()
+                return
+            }
+            transcript.endTurn()
+            turnStartedAt = nil
+            fail(error.localizedDescription, over: transport)
+            return
+        }
+        endTurn()
+    }
+
+    private func endTurn() {
+        for request in permissions { try? connection?.respond(id: request.requestID, result: Self.cancelled) }
+        permissions.removeAll()
+        transcript.endTurn()
+        turnStartedAt = nil
+        if connection != nil { settledState = .ready }
+        record?.updatedAt = Date()
+        updateActivity()
+        changed()
+    }
+
+    // MARK: Teardown
+
+    func stop() {
+        operation?.cancel()
+        operation = nil
+        for request in permissions { try? connection?.respond(id: request.requestID, result: Self.cancelled) }
+        if isRunning, let remoteID { try? connection?.notify("session/cancel", ["sessionId": remoteID]) }
+        connection?.close()
+        connection = nil
+        remoteID = nil
+        openCalls.removeAll()
+        permissions.removeAll()
+        servers.removeAll()
+        computerUseServer = nil
+        turnStartedAt = nil
+        settledState = .idle
+        activity = nil
+        changed()
+    }
+
+    func close() async {
+        if let transport = connection, let remoteID, capabilities?.sessionClose == true {
+            _ = try? await transport.request("session/close", ["sessionId": remoteID])
+        }
+        stop()
+    }
+
+    // MARK: Permissions, title, options, sign-in
+
+    func answer(_ request: ACPPermission, option: ACPPermission.Option?) {
+        guard let transport = connection, permissions.first == request,
+              option.map(request.options.contains) ?? true else { return }
+        let outcome = option.map { ["outcome": ["outcome": "selected", "optionId": $0.id]] }
+        do {
+            try transport.respond(id: request.requestID, result: outcome ?? Self.cancelled)
+            permissions.removeFirst()
+            updateActivity()
+            changed()
+        } catch {
+            fail(error.localizedDescription, over: transport)
+        }
+    }
+
+    func rename(_ title: String) async {
+        guard !title.isEmpty else { return }
+        self.title = title
+        record?.title = title
+        changed()
+        guard let transport = connection, let remoteID, capabilities?.sessionTitle == true else { return }
+        if let result = try? await transport.request("session/set_title",
+                                                     ["sessionId": remoteID, "title": title]),
+           let stored = nonempty(result.objectValue?["title"]?.stringValue), connection === transport {
+            self.title = stored
+            record?.title = stored
+            changed()
+        }
+    }
+
+    func select(option id: String, value: String) async throws {
+        guard let transport = connection, let remoteID else {
+            throw ACPTransport.TransportError.notRunning
+        }
+        let result = try await transport.request("session/set_config_option", [
+            "sessionId": remoteID, "configId": id, "value": value
+        ])
+        guard connection === transport else { return }
+        if let raw = result.objectValue?["configOptions"]?.arrayValue {
+            options?.replaceOptions(raw.compactMap(ACPConfigOption.init))
+        }
+        changed()
+    }
+
+    /// A mode comes either from `session/set_mode` or from the session's own `mode` config option.
+    func select(mode id: String) async throws {
+        guard connection != nil, let options else { throw ACPTransport.TransportError.notRunning }
+        if options.modes.contains(where: { $0.id == id }) {
+            guard let transport = connection, let remoteID else {
+                throw ACPTransport.TransportError.notRunning
+            }
+            _ = try await transport.request("session/set_mode", ["sessionId": remoteID, "modeId": id])
+            return
+        }
+        guard let modeOption = options.modeOption else { throw Failure.modeUnavailable }
+        try await select(option: modeOption.id, value: id)
+    }
+
+    func signIn(methodID: String) async throws {
+        guard let transport = connection, state == .needsSignIn else {
+            throw ACPTransport.TransportError.notRunning
+        }
+        failure = nil
+        do {
+            _ = try await transport.request("authenticate", ["methodId": methodID])
+            guard connection === transport else { return }
+            if capabilities?.authStatus == true,
+               let status = try? await transport.request("auth/status", [:]),
+               let parsed = ACPAuthStatus(status) {
+                auth = parsed
+            }
+            try await open(over: transport, model: nil)
+            guard connection === transport else { return }
+            settledState = .ready
+            activity = nil
+            changed()
+        } catch is CancellationError {
+            return
+        } catch let error as ACPTransport.TransportError where Self.authenticationRequired(error) {
+            failure = error.localizedDescription
+            changed()
+        } catch {
+            guard connection === transport else { return }
+            fail(error.localizedDescription, over: transport)
+        }
+    }
+
+    // MARK: Incoming transport traffic
 
     private func bind(_ transport: ACPTransport) {
         transport.onExit = { [weak self, weak transport] message in
@@ -160,21 +426,15 @@ final class AgentSession: Identifiable {
             self.fail(message, over: transport)
         }
         transport.onNotification = { [weak self, weak transport] method, params in
-            guard let self, let transport, self.connection === transport, method == "session/update",
-                  let key = self.remoteID, let event = ACPEvent.parse(params, sessionID: key) else { return }
-            switch event {
-            case .agentMessage(_, let block):
-                if let text = block.text { self.append(text) }
-            case .userMessage(_, let block):
-                if self.replaying, let text = block.text { self.append("\n\n› " + text + "\n\n") }
-            case .toolCall(let call):
-                guard !self.seenToolCalls.contains(call.id) else { return }
-                self.seenToolCalls.insert(call.id)
-                self.append("\n↳ " + call.title + "\n")
-            case .sessionInfo(let info):
-                if let title = info.title { self.title = String(title.prefix(160)) }
-            case .usage(let usage):
-                self.usage = usage.size > 0 ? (usage.used, usage.size) : nil
+            guard let self, let transport, self.connection === transport else { return }
+            switch method {
+            case "session/update":
+                guard let key = self.remoteID, let event = ACPEvent.parse(params, sessionID: key) else { return }
+                self.apply(event)
+            case "auth/status_update":
+                if let status = ACPAuthStatus.parseUpdate(params) { self.auth = status }
+            case "quota/status_update":
+                if self.capabilities?.quota == true, let pools = ACPQuota.parse(params) { self.quota = pools }
             default: break
             }
         }
@@ -185,69 +445,88 @@ final class AgentSession: Identifiable {
                     try transport.respond(id: id, result: nil)
                     return
                 }
-                guard let key = self.remoteID, self.isBusy, self.permissions.count < 32,
+                guard let key = self.remoteID, self.isRunning, self.permissions.count < 32,
                       let request = ACPPermission(requestID: id, params: params, sessionID: key),
                       !self.permissions.contains(where: { $0.id == request.id }) else {
                     try transport.respond(id: id, result: Self.cancelled)
                     return
                 }
                 self.permissions.append(request)
+                self.updateActivity()
+                self.changed()
             } catch {
                 self.fail(error.localizedDescription, over: transport)
             }
         }
     }
 
-    private static let cancelled = ["outcome": ["outcome": "cancelled"]]
+    private func apply(_ event: ACPEvent) {
+        transcript.apply(event)
+        plans.apply(event)
+        switch event {
+        case .sessionInfo(let info):
+            if let title = info.title {
+                self.title = String(title.prefix(160))
+                record?.title = self.title
+                changed()
+            }
+        case .toolCall(let call):
+            index(call)
+        case .toolCallUpdate(let id, _):
+            if let call = transcript.toolCall(withID: id) { index(call) }
+        case .configOptions(let list):
+            options?.replaceOptions(list)
+        case .currentMode(let id):
+            options?.setCurrentModeID(id)
+        case .usage(let usage):
+            self.usage = usage.size > 0 ? usage : nil
+        case .agentMessage, .agentThought, .userMessage, .plan, .planUpdate, .planRemoved, .notice:
+            break
+        }
+        updateActivity()
+    }
 
-    func answer(_ request: ACPPermission, option: ACPPermission.Option?) {
-        guard let transport = connection, permissions.first == request,
-              option.map(request.options.contains) ?? true else { return }
-        let outcome = option.map { ["outcome": ["outcome": "selected", "optionId": $0.id]] }
-        do {
-            try transport.respond(id: request.requestID, result: outcome ?? Self.cancelled)
-            permissions.removeFirst()
-        } catch {
-            fail(error.localizedDescription, over: transport)
+    // MARK: Derived state
+
+    private func index(_ call: ACPToolCall) {
+        guard let server = computerUseServer else { return }
+        let actuates = ComputerUsePolicy.isComputerUse(call, server: server)
+            && ComputerUsePolicy.action(of: call) == .actuate
+        let settled = call.status == .completed || call.status == .failed
+        if settled {
+            openCalls.removeValue(forKey: call.id)
+        } else {
+            openCalls[call.id] = actuates
+            if actuates { hasControlledComputer = true }
         }
     }
 
-    private func append(_ text: String) {
-        if output.isEmpty { output = String(text.drop(while: { $0.isNewline })) } else { output += text }
-        if output.utf8.count > 262_144 {
-            var tail = output.utf8.suffix(131_072)
-            while let first = tail.first, first & 0xC0 == 0x80 { tail = tail.dropFirst() }
-            output = "…\n" + (String(bytes: tail, encoding: .utf8) ?? "")
-        }
+    private func updateActivity() {
+        activity = AgentActivity.make(state: state, running: transcript.runningToolCalls.last,
+                                      computerUse: computerUseServer, planProgress: plans.progress)
     }
 
-    private func finish(_ transport: ACPTransport) {
-        guard connection === transport else { return }
-        for request in permissions { try? transport.respond(id: request.requestID, result: Self.cancelled) }
-        permissions.removeAll()
-        isBusy = false
-        operation = nil
+    private func changed() {
+        onChange?()
     }
 
     private func fail(_ message: String, over transport: ACPTransport) {
         guard connection === transport else { return }
         stop()
         failure = message
+        settledState = .failed
+        changed()
     }
 
-    func stop() {
-        operation?.cancel()
-        operation = nil
-        for request in permissions { try? connection?.respond(id: request.requestID, result: Self.cancelled) }
-        if isBusy, let remoteID { try? connection?.notify("session/cancel", ["sessionId": remoteID]) }
-        connection?.close()
-        connection = nil
-        remoteID = nil
-        seenToolCalls.removeAll()
-        servers.removeAll()
-        permissions.removeAll()
-        isBusy = false
-        isConnected = false
-        replaying = false
+    private static func authenticationRequired(_ error: ACPTransport.TransportError) -> Bool {
+        if case .remote(let code, _) = error { return code == -32000 }
+        return false
     }
+
+    private static func sessionMissing(_ error: ACPTransport.TransportError) -> Bool {
+        if case .remote(let code, _) = error { return code == -32002 }
+        return false
+    }
+
+    private static let cancelled = ["outcome": ["outcome": "cancelled"]]
 }

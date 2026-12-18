@@ -59,7 +59,8 @@ private final class ACPWriter: Sendable {
 @MainActor
 final class ACPTransport {
     enum TransportError: LocalizedError {
-        case notRunning, alreadyStarted, writeFailed, invalidMessage, timedOut, exited(String), remote(String)
+        case notRunning, alreadyStarted, writeFailed, invalidMessage, timedOut, exited(String)
+        case remote(code: Int, message: String)
         var errorDescription: String? {
             switch self {
             case .notRunning: String(localized: "ACP process is not running.")
@@ -67,7 +68,7 @@ final class ACPTransport {
             case .writeFailed: String(localized: "ACP process input is unavailable or full.")
             case .invalidMessage: String(localized: "ACP process sent an invalid message.")
             case .timedOut: String(localized: "ACP process did not respond in time.")
-            case .exited(let message), .remote(let message): message
+            case .exited(let message), .remote(_, let message): message
             }
         }
     }
@@ -172,7 +173,8 @@ final class ACPTransport {
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 let timeout: Task<Void, Never>?
-                if ["initialize", "session/new", "session/resume", "session/load"].contains(method) {
+                if ["initialize", "session/new", "session/resume", "session/load", "session/options",
+                    "auth/status", "session/set_title"].contains(method) {
                     timeout = Task { [weak self] in
                         do { try await Task.sleep(for: .seconds(45)) } catch { return }
                         self?.finish(id, .failure(TransportError.timedOut))
@@ -228,8 +230,9 @@ final class ACPTransport {
                   rawID >= 1, rawID < Double(Int.max), rawID.rounded(.towardZero) == rawID {
             let id = Int(rawID)
             if let result = value["result"] { finish(id, .success(result)) } else if let error = value["error"] {
+                let code = error.objectValue?["code"]?.intValue ?? 0
                 let message = error.objectValue?["message"]?.stringValue ?? String(localized: "ACP request failed.")
-                finish(id, .failure(TransportError.remote(message)))
+                finish(id, .failure(TransportError.remote(code: code, message: message)))
             }
         }
     }

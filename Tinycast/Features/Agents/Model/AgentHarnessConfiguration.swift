@@ -21,12 +21,12 @@ struct AgentHarnessConfiguration: Equatable, Codable, Sendable {
     static let empty = AgentHarnessConfiguration()
 
     /// Enabled built-ins with overrides applied, in catalog order, then the custom adapters.
-    func resolved() -> [AgentHarnessDescriptor] {
-        var resolved: [AgentHarnessDescriptor] = []
+    func resolved() -> [AgentHarness] {
+        var resolved: [AgentHarness] = []
         for harness in AgentHarnessCatalog.builtIns {
             guard overrides[harness.id]?.isEnabled ?? true else { continue }
             let override = overrides[harness.id]
-            resolved.append(AgentHarnessDescriptor(
+            resolved.append(AgentHarness(
                 id: harness.id,
                 title: override?.title ?? harness.title,
                 command: override?.command ?? harness.command,
@@ -36,7 +36,7 @@ struct AgentHarnessConfiguration: Equatable, Codable, Sendable {
                 isBuiltIn: true))
         }
         for adapter in custom {
-            resolved.append(AgentHarnessDescriptor(id: adapter.id, title: adapter.title, command: adapter.command,
+            resolved.append(AgentHarness(id: adapter.id, title: adapter.title, command: adapter.command,
                                                    arguments: adapter.arguments, baseCommand: nil,
                                                    installHint: nil, isBuiltIn: false))
         }

@@ -12,36 +12,32 @@ enum AgentDiscovery {
         locate: @Sendable (String) async -> URL? = { await ExecutableLocator.locate($0) }
     ) async -> [ComputerUseBackend: URL] {
         var tools: [ComputerUseBackend: URL] = [:]
-        for backend in ComputerUseBackend.allCases {
+        for backend in ComputerUseBackend.builtIns {
             guard !Task.isCancelled else { break }
-            tools[backend] = executableURL(await locate(backend.rawValue))
+            tools[backend] = executableURL(await locate(backend.id))
         }
         return tools
     }
 
-    nonisolated static func scan() async -> [AgentInstallation] {
-        let app = await MainActor.run { NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.zcode.app") }
-        return await scan(locate: { command, paths in
+    nonisolated static func scan(_ harnesses: [AgentHarness]) async -> [AgentInstallation] {
+        await scan(harnesses, locate: { command, paths in
             await ExecutableLocator.locate(command, extraHomePaths: paths)
-        }, zcodeApp: app)
+        })
     }
 
     nonisolated static func scan(
-        locate: @escaping @Sendable (String, [String]) async -> URL?, zcodeApp: URL?
+        _ harnesses: [AgentHarness],
+        locate: @escaping @Sendable (String, [String]) async -> URL?
     ) async -> [AgentInstallation] {
         await withTaskGroup(of: (Int, AgentInstallation).self) { group in
-            for (index, harness) in AgentHarness.allCases.enumerated() {
+            for (index, harness) in harnesses.enumerated() {
                 group.addTask {
-                    if harness == .zcode {
-                        let app = zcodeApp.flatMap(validZCodeApp)
-                        return (index, AgentInstallation(harness: harness, executable: nil, baseExecutable: app))
-                    }
-                    let paths = harness == .kimi ? [".kimi-code/bin/kimi"] : []
-                    async let executable = locate(harness.command, paths)
+                    let paths = harness.command == "kimi" ? [".kimi-code/bin/kimi"] : []
+                    async let executable = resolve(harness.command, paths: paths, locate: locate)
                     async let base = locateBase(harness.baseCommand, locate: locate)
                     let (found, foundBase) = await (executable, base)
-                    return (index, AgentInstallation(harness: harness, executable: executableURL(found),
-                                                     baseExecutable: executableURL(foundBase)))
+                    return (index, AgentInstallation(harness: harness, executable: found,
+                                                     baseExecutable: foundBase))
                 }
             }
             var results: [(Int, AgentInstallation)] = []
@@ -50,11 +46,21 @@ enum AgentDiscovery {
         }
     }
 
+    // An absolute command is checked directly; a bare command goes through the user's shells.
+    nonisolated private static func resolve(
+        _ command: String, paths: [String],
+        locate: @Sendable (String, [String]) async -> URL?
+    ) async -> URL? {
+        guard !command.isEmpty else { return nil }
+        guard !command.hasPrefix("/") else { return executableURL(URL(fileURLWithPath: command)) }
+        return executableURL(await locate(command, paths))
+    }
+
     nonisolated private static func locateBase(
         _ command: String?, locate: @Sendable (String, [String]) async -> URL?
     ) async -> URL? {
-        guard let command else { return nil }
-        return await locate(command, [])
+        guard let command, !command.isEmpty else { return nil }
+        return await resolve(command, paths: [], locate: locate)
     }
 
     nonisolated private static func executableURL(_ url: URL?) -> URL? {
@@ -62,12 +68,6 @@ enum AgentDiscovery {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue
         else { return nil }
-        return url
-    }
-
-    nonisolated private static func validZCodeApp(_ url: URL) -> URL? {
-        guard let bundle = Bundle(url: url), bundle.bundleIdentifier == "dev.zcode.app",
-              executableURL(bundle.executableURL) != nil else { return nil }
         return url
     }
 }

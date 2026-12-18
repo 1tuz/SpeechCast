@@ -63,17 +63,17 @@ struct AgentHarnessTests {
         precondition(decoded == configuration && decoded.resolved() == resolved)
 
         // Computer Use backends: command matching on the last path component, lowercased.
-        let peekaboo = ComputerUseBackendDescriptor.peekaboo
-        precondition(ComputerUseBackendDescriptor.builtIns == [peekaboo, .freefall])
+        let peekaboo = ComputerUseBackend.peekaboo
+        precondition(ComputerUseBackend.builtIns == [peekaboo, .freefall])
         precondition(peekaboo.arguments == ["mcp", "serve", "--transport", "stdio"]
-            && ComputerUseBackendDescriptor.freefall.arguments == ["mcp"])
+            && ComputerUseBackend.freefall.arguments == ["mcp"])
         precondition(peekaboo.matches(command: "/opt/homebrew/bin/peekaboo"))
         precondition(peekaboo.matches(command: "/opt/homebrew/bin/Peekaboo"))
         precondition(peekaboo.matches(command: "peekaboo"))
         precondition(!peekaboo.matches(command: "/opt/homebrew/bin/not-peekaboo"))
         precondition(!peekaboo.matches(command: "freefall"))
-        precondition(ComputerUseBackendDescriptor.freefall.matches(command: "/usr/local/bin/freefall"))
-        precondition(ComputerUseBackendDescriptor.builtIns[0].installHint == nil)
+        precondition(ComputerUseBackend.freefall.matches(command: "/usr/local/bin/freefall"))
+        precondition(ComputerUseBackend.builtIns[0].installHint == nil)
 
         // Computer Use policy: the Peekaboo tools decide actuation against observation.
         for name in ["click", "type", "press", "drag", "scroll", "paste", "set_value", "action", "select_text",

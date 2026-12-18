@@ -6,6 +6,7 @@ import Observation
 final class AgentCoordinator {
     private unowned let core: AppCore
     private let window: AppWindowController
+    private let store = AgentSessionStore()
     private(set) var sessions: [AgentSession] = []
     private(set) var installations: [AgentInstallation] = []
     private(set) var scanning = false
@@ -21,7 +22,7 @@ final class AgentCoordinator {
         get { computerServers.first { $0.name == core.settings.agentComputerUse }?.id }
         set { core.settings.agentComputerUse = computerServers.first { $0.id == newValue }?.name ?? "" }
     }
-    private var detected: [AgentSession.Server] = []
+    private var detected: [AgentMCPServer] = []
     private let activity = AgentActivityPanel()
     private(set) var voiceUnavailable = false
     var recordingTask: Bool { core.speechVoice.recordingTask }
@@ -30,7 +31,6 @@ final class AgentCoordinator {
     @ObservationIgnored private var scan: Task<Void, Never>?
     @ObservationIgnored private var history: Task<Void, Never>?
     @ObservationIgnored private var loaded = false
-    private let persistence = DispatchQueue(label: "speechcast.agent-bookmarks", qos: .utility)
 
     init(core: AppCore) {
         self.core = core
@@ -59,7 +59,7 @@ final class AgentCoordinator {
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
-    private var configured: [AgentSession.Server] {
+    private var configured: [AgentMCPServer] {
         core.mcpCoordinator.servers.compactMap { server in
             guard server.trust == .always, server.isEnabled,
                   case .stdio(let command, let arguments, let keys) = server.transport, keys.isEmpty
@@ -68,20 +68,24 @@ final class AgentCoordinator {
         }
     }
 
-    var servers: [AgentSession.Server] {
-        configured.filter { ComputerUseBackend.matching($0.command) == nil }
+    private func matchingBackend(_ command: String) -> ComputerUseBackend? {
+        ComputerUseBackend.builtIns.first { $0.matches(command: command) }
     }
 
-    var computerServers: [AgentSession.Server] {
+    var servers: [AgentMCPServer] {
+        configured.filter { matchingBackend($0.command) == nil }
+    }
+
+    var computerServers: [AgentMCPServer] {
         guard mcpEnabled else { return [] }
-        let reserved = Set(core.mcpSettings.servers.compactMap { server -> ComputerUseBackend? in
+        let reserved = Set(core.mcpSettings.servers.compactMap { server -> String? in
             guard case .stdio(let command, _, _) = server.transport else { return nil }
-            return ComputerUseBackend.matching(command)
+            return matchingBackend(command)?.id
         })
-        let trusted = configured.filter { ComputerUseBackend.matching($0.command) != nil }
+        let trusted = configured.filter { matchingBackend($0.command) != nil }
         return trusted + detected.filter { candidate in
-            guard let backend = ComputerUseBackend.matching(candidate.command) else { return false }
-            return !reserved.contains(backend) && !core.mcpCoordinator.slugs.contains(candidate.name)
+            guard let backend = matchingBackend(candidate.command) else { return false }
+            return !reserved.contains(backend.id) && !core.mcpCoordinator.slugs.contains(candidate.name)
         }
     }
 
@@ -106,13 +110,13 @@ final class AgentCoordinator {
         scanning = true
         scan = Task { [weak self] in
             async let tools = AgentDiscovery.computerTools()
-            let results = await AgentDiscovery.scan()
+            let results = await AgentDiscovery.scan(AgentHarnessCatalog.builtIns)
             let paths = await tools
             guard let self, !Task.isCancelled else { return }
-            detected = ComputerUseBackend.allCases.compactMap { backend in
+            detected = ComputerUseBackend.builtIns.compactMap { backend in
                 guard let url = paths[backend] else { return nil }
                 return detected.first { $0.command == url.path } ??
-                    .init(id: UUID(), name: backend.rawValue, command: url.path, arguments: backend.arguments)
+                    .init(id: UUID(), name: backend.id, command: url.path, arguments: backend.arguments)
             }
             revokeServers(excluding: nil)
             installations = results
@@ -138,6 +142,7 @@ final class AgentCoordinator {
         guard ProcessRole.current == .main, !confirming, selection == nil, !recordingTask,
               let harness, let executable = executable(harness), let folder else { return }
         var granted = servers.filter { selectedServers.contains($0.id) }
+        var computerUse: AgentMCPServer?
         if let computerServerID {
             guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
             confirming = true
@@ -152,29 +157,27 @@ final class AgentCoordinator {
                 self.executable(harness) == executable, self.computerServerID == computerServerID,
                 computerServers.contains(server), granted == servers.filter({ selectedServers.contains($0.id) }),
                 !recordingTask, draft.trimmingCharacters(in: .whitespacesAndNewlines) == prompt else { return }
+            computerUse = server
             granted.append(server)
         }
         let session = AgentSession(harness: harness, folder: folder)
-        if computerServerID != nil {
-            session.onActivity = { [weak self] in
-                guard let self else { return }
-                activity.update(sessions.filter { $0.onActivity != nil && $0.isBusy }) { [weak self] in self?.show($0) }
-            }
-        }
-        session.onBookmark = { [weak self] in self?.saveHistory() }
+        observe(session)
         sessions.insert(session, at: 0)
         selection = session.id
-        session.start(executable: executable, servers: granted, worktree: worktree, prompt: prompt)
+        await session.start(executable: executable, servers: granted, computerUse: computerUse,
+                            worktree: worktree, prompt: prompt, model: nil, mode: nil)
         draft = ""
         selectedServers.removeAll()
         worktree = false
     }
 
     func resume(_ session: AgentSession) {
-        guard ProcessRole.current == .main, session.bookmark != nil,
+        guard ProcessRole.current == .main, session.record?.sessionID != nil,
               let executable = executable(session.harness) else { return }
-        session.onActivity = nil
-        session.start(executable: executable, servers: [], worktree: false)
+        Task {
+            await session.start(executable: executable, servers: [], computerUse: nil,
+                                worktree: false, prompt: nil, model: nil, mode: nil)
+        }
     }
 
     func removeWorktree(_ session: AgentSession) {
@@ -201,6 +204,8 @@ final class AgentCoordinator {
         session.stop()
         sessions.removeAll { $0.id == session.id }
         if selection == session.id { selection = nil }
+        let id = session.id
+        Task { [store] in try? await store.removeTranscript(for: id) }
         saveHistory()
     }
 
@@ -208,22 +213,41 @@ final class AgentCoordinator {
         scan?.cancel()
         history?.cancel()
         for session in sessions { session.stop() }
+        store.saveNow(sessions.compactMap(\.record))
     }
 
-    private var file: URL { AppPaths.applicationSupport().appending(path: "agent-sessions.json") }
+    private func observe(_ session: AgentSession) {
+        session.onChange = { [weak self, weak session] in
+            guard let self, let session else { return }
+            saveHistory()
+            if session.record != nil {
+                let snapshot = ACPTranscriptSnapshot(transcript: session.transcript, plans: session.plans,
+                                                     usage: session.usage, options: session.options,
+                                                     savedAt: Date())
+                let id = session.id
+                Task { [store] in try? await store.save(snapshot, for: id) }
+            }
+            activity.update(sessions.filter { $0.computerUseServer != nil && $0.isBusy }) { [weak self] in self?.show($0) }
+        }
+    }
 
     func loadHistory() {
         guard !loaded, history == nil else { return }
-        let url = file
-        history = Task { [weak self] in
+        history = Task { [weak self, store] in
             do {
-                let saved = try await Self.bookmarks(at: url)
+                let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
-                for item in saved where item.folder.isFileURL && !sessions.contains(where: { $0.id == item.id }) {
-                    sessions.append(AgentSession(id: item.id, harness: item.harness, folder: item.folder, bookmark: item))
+                for item in snapshot.records where item.folder.isFileURL
+                    && !sessions.contains(where: { $0.id == item.id }) {
+                    guard let harness = AgentHarnessCatalog.builtIns.first(where: { $0.id == item.harness })
+                    else { continue }
+                    let session = AgentSession(id: item.id, harness: harness, folder: item.folder,
+                                               record: item, restored: snapshot.transcripts[item.id])
+                    observe(session)
+                    sessions.append(session)
                 }
                 loaded = true
-                if sessions.count > saved.count { saveHistory() }
+                if sessions.count > snapshot.records.count { saveHistory() }
             } catch {
                 self?.historyError = error.localizedDescription
             }
@@ -231,23 +255,12 @@ final class AgentCoordinator {
         }
     }
 
-    @concurrent private static func bookmarks(at url: URL) async throws -> [AgentSession.Bookmark] {
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return try JSONDecoder().decode([AgentSession.Bookmark].self, from: Data(contentsOf: url))
-    }
-
     private func saveHistory() {
         guard loaded else { return }
-        let saved = Array(sessions.compactMap(\.bookmark).prefix(100))
-        let url = file
-        persistence.async { [weak self] in
-            do {
-                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try JSONEncoder().encode(saved).write(to: url, options: .atomic)
-            } catch {
-                let message = error.localizedDescription
-                Task { @MainActor in self?.historyError = message }
-            }
+        let records = sessions.compactMap(\.record)
+        Task { [weak self] in
+            do { try await self?.store.save(records) }
+            catch { self?.historyError = error.localizedDescription }
         }
     }
 }

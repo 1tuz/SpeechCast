@@ -4,128 +4,249 @@ import Foundation
 struct AgentSessionTests {
     static func main() async throws {
         if CommandLine.arguments.contains("--acp") {
-            runFakeAgent()
+            FakeACPAgent.runIfRequested()
             return
         }
-        try await exerciseSession()
+        try await fullTurnAndControls()
+        try await advertisedOnly()
+        try await signInFlow()
+        try await reconnectPaths()
+        try await storedTranscriptResume()
+        try await computerUseTracking()
         print("Agent session: passed")
     }
 
+    static let fixture = AgentHarness(id: "fixture", title: "Fixture", command: "fixture", arguments: ["--acp"],
+                                      baseCommand: nil, installHint: nil, isBuiltIn: false)
+    static var executable: URL { URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL }
+
     @MainActor
-    static func exerciseSession() async throws {
+    static func makeSession(_ script: String, in folder: URL, record: AgentSessionRecord? = nil,
+                            restored: ACPTranscriptSnapshot? = nil) -> AgentSession {
+        setenv("FAKE_ACP_SCRIPT", script, 1)
+        return AgentSession(id: record?.id ?? UUID(), harness: fixture, folder: folder,
+                            record: record, restored: restored)
+    }
+
+    static func makeRoot(_ name: String) throws -> URL {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-            .appendingPathComponent(".build/review/session-\(UUID().uuidString)")
+            .appendingPathComponent(".build/review/\(name)-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-        let executable = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
-        let server = AgentSession.Server(id: UUID(), name: "example", command: "/bin/example", arguments: ["--safe"])
-        let session = AgentSession(harness: .gemini, folder: root)
-        var activity: [Bool] = []
-        session.onActivity = { [weak session] in activity.append(session?.isBusy == true) }
-        defer { session.stop() }
-        session.start(executable: executable, servers: [server], worktree: false, prompt: "hello")
-        try await wait { !session.permissions.isEmpty || session.failure != nil }
-        try expect(session.failure == nil)
-        try expect(session.isConnected && session.isBusy)
-        try expect(session.output.contains("hello") && session.output.contains("response"))
-        try expect(session.usage?.used == 42 && session.usage?.size == 100)
-        let permission = session.permissions[0]
-        try expect(permission.title == "Run tool" && permission.options.count == 2)
-        session.answer(permission, option: permission.options[0])
-        try await wait { !session.isBusy || session.failure != nil }
-        try expect(session.failure == nil)
-        try expect(session.permissions.isEmpty && session.bookmark?.sessionID == "session-1")
-        let bookmark = session.bookmark!
-        session.send("hold")
-        try await wait { session.output.contains("holding") || session.failure != nil }
-        try expect(session.failure == nil)
-        session.stop()
-        try expect(activity == [true, false, true, false])
-        try expect(!session.isConnected && !session.isBusy && session.permissions.isEmpty)
-        let resumed = AgentSession(id: bookmark.id, harness: .gemini, folder: root, bookmark: bookmark)
-        defer { resumed.stop() }
-        resumed.start(executable: executable, servers: [server], worktree: false)
-        try await wait { resumed.isConnected || resumed.failure != nil }
-        try expect(resumed.failure == nil)
-        try expect(resumed.output.contains("earlier prompt") && resumed.output.contains("earlier response"))
-        try expect(resumed.usage?.used == 7 && resumed.usage?.size == 100)
-        resumed.stop()
-        try await Task.sleep(for: .milliseconds(150))
+        return root
     }
 
     @MainActor
-    static func wait(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(8)
+    static func fullTurnAndControls() async throws {
+        let root = try makeRoot("session-full")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let server = AgentMCPServer(id: UUID(), name: "example", command: "/bin/example", arguments: ["--safe"])
+        let session = makeSession("full", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [server], computerUse: nil, worktree: false,
+                                prompt: "hello", model: "m1", mode: nil)
+        try expect(session.failure == nil)
+        try expect(session.isConnected)
+        // The first turn runs in the session's own task: no further test action starts it.
+        try await wait { session.isRunning || !session.permissions.isEmpty || session.failure != nil }
+        try expect(session.options?.model?.currentValue == "m1")
+        try expect(session.options?.mode?.id == "ask")
+        try expect(session.record?.sessionID == "session-1")
+        try expect(session.record?.createdAt != nil)
+        try expect(session.record?.updatedAt == nil)
+        try expect(session.record?.servers == [server])
+        try expect(session.record?.launchCommand == "fixture --acp")
+        try await wait { !session.permissions.isEmpty || session.failure != nil }
+        try expect(session.failure == nil && session.state == .awaitingApproval)
+        let items = session.transcript.items
+        try expect(items.count == 4)
+        guard case .user(let sent) = items[0] else { throw TestFailure.assertion }
+        try expect(sent.text == "hello" && !sent.isStreaming)
+        guard case .message(let message) = items[1] else { throw TestFailure.assertion }
+        try expect(message.text == "response" && message.id == "m1")
+        guard case .thought(let thought) = items[2] else { throw TestFailure.assertion }
+        try expect(thought.text == "thinking")
+        guard case .tool(let call) = items[3] else { throw TestFailure.assertion }
+        try expect(call.title == "Edit file" && !call.diffs.isEmpty && call.terminalOutput == "running…")
+        try expect(call.terminalExitCode == 0 && call.status == .completed)
+        try expect(session.plans.progress.map { $0 == (done: 1, total: 2) } == true)
+        try expect(session.usage?.used == 42 && session.usage?.size == 100)
+        try expect(session.title == "Hello title" && session.record?.title == "Hello title")
+        let request = session.permissions[0]
+        try expect(request.title == "Run tool" && request.options.count == 2)
+        session.answer(request, option: request.options[0])
+        try await wait { session.state == .ready || session.failure != nil }
+        try expect(session.failure == nil && session.permissions.isEmpty)
+        try expect(session.record?.updatedAt != nil)
+        try await session.select(option: "model", value: "m2")
+        try expect(session.failure == nil && session.options?.model?.currentValue == "m2")
+        try await session.select(mode: "code")
+        try expect(session.failure == nil && session.options?.mode?.id == "code")
+        await session.rename("Renamed session")
+        try expect(session.title == "Stored: Renamed session")
+        try expect(session.record?.title == "Stored: Renamed session")
+        session.send("double")
+        try await wait { session.permissions.count == 2 || session.failure != nil }
+        try expect(session.failure == nil && session.state == .awaitingApproval)
+        let first = session.permissions[0]
+        let second = session.permissions[1]
+        session.answer(second, option: second.options[0])
+        try expect(session.permissions.count == 2)
+        session.answer(first, option: first.options[0])
+        try await wait { session.permissions.isEmpty && session.state == .ready }
+        try expect(session.failure == nil)
+        session.send("hold")
+        try await wait { session.state == .running }
+        session.cancel()
+        try await wait { session.state == .ready }
+        try expect(session.isConnected && session.failure == nil)
+        try expect(session.transcript.items.contains {
+            if case .status(_, .cancelled) = $0 { return true } else { return false }
+        })
+        await session.close()
+        try expect(session.title == "Closed" && session.state == .idle && !session.isConnected)
+        try expect(session.failure == nil && session.permissions.isEmpty)
+    }
+
+    @MainActor
+    static func advertisedOnly() async throws {
+        let root = try makeRoot("session-basic")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("basic", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: "plain", model: nil, mode: nil)
+        try expect(session.failure == nil && session.state == .ready)
+        try expect(session.record?.sessionID == "session-b" && session.record?.createdAt == nil)
+        await session.rename("Local name")
+        try expect(session.title == "Local name" && session.failure == nil)
+        await session.close()
+        try expect(session.failure == nil && !session.isConnected)
+        let record = session.record
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
+        try expect(session.state == .failed)
+        try expect(session.failure == String(localized: "This agent cannot resume the session."))
+        try expect(record?.sessionID == "session-b")
+    }
+
+    @MainActor
+    static func signInFlow() async throws {
+        let root = try makeRoot("session-auth")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("auth", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
+        try expect(session.state == .needsSignIn && !session.isConnected)
+        try expect(session.record == nil && session.failure == nil)
+        try expect(session.authMethods.map(\.id) == ["agent-login"])
+        try expect(session.auth?.state == .authenticated)
+        try await session.signIn(methodID: "agent-login")
+        try expect(session.failure == nil && session.state == .ready && session.isConnected)
+        try expect(session.record?.sessionID == "session-a")
+    }
+
+    @MainActor
+    static func reconnectPaths() async throws {
+        let root = try makeRoot("session-load")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("load", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
+        try expect(session.failure == nil && session.record?.sessionID == "session-l")
+        let record = session.record
+        await session.close()
+        try expect(session.failure == nil)
+        let resumed = makeSession("load", in: root, record: record)
+        defer { resumed.stop() }
+        await resumed.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
+        try expect(resumed.failure == nil && resumed.isConnected)
+        try await wait { resumed.usage?.used == 7 }
+        try expect(resumed.transcript.plainText.contains("earlier prompt"))
+        try expect(resumed.transcript.plainText.contains("earlier response"))
+        try expect(resumed.record?.sessionID == "session-l")
+        var missing = record ?? AgentSessionRecord(id: UUID(), harness: "fixture", folder: root, sessionID: nil)
+        missing.sessionID = "gone"
+        let rejected = makeSession("load", in: root, record: missing)
+        defer { rejected.stop() }
+        await rejected.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                 prompt: nil, model: nil, mode: nil)
+        try expect(rejected.state == .failed)
+        try expect(rejected.failure == String(localized: "The agent no longer has this session."))
+        try expect(rejected.record?.sessionID == nil)
+    }
+
+    @MainActor
+    static func storedTranscriptResume() async throws {
+        let root = try makeRoot("session-resume")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = AgentSessionStore(directory: root.appending(path: "Agents", directoryHint: .isDirectory),
+                                      indexURL: root.appending(path: "agent-sessions.json"))
+        let id = UUID()
+        var stored = ACPTranscript()
+        stored.userDidSend("stored question")
+        try await store.save(
+            ACPTranscriptSnapshot(transcript: stored, plans: ACPPlans(), usage: nil, options: nil, savedAt: Date()),
+            for: id)
+        let record = AgentSessionRecord(id: id, harness: "fixture", folder: root, sessionID: "session-r")
+        try await store.save([record])
+        let loaded = try await store.load()
+        try expect(loaded.records == [record] && loaded.transcripts[id] != nil)
+        let session = makeSession("resume", in: root, record: loaded.records[0],
+                                  restored: loaded.transcripts[id])
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
+        try expect(session.failure == nil && session.isConnected)
+        try expect(session.transcript.plainText.contains("stored question"))
+        try expect(session.options?.mode?.id == nil)
+    }
+
+    @MainActor
+    static func computerUseTracking() async throws {
+        let root = try makeRoot("session-computer")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let backend = AgentMCPServer(id: UUID(), name: "peekaboo", command: "/bin/peekaboo", arguments: ["mcp"])
+        let session = makeSession("full", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: backend, worktree: false,
+                                prompt: "computer", model: nil, mode: nil)
+        try expect(session.failure == nil)
+        try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])
+        try await wait { session.isRunning }
+        try await wait { session.transcript.toolCall(withID: "cu-1") != nil }
+        try expect(session.state == .controllingComputer && session.isControllingComputer,
+                   "state was \(session.state)")
+        try await wait { session.transcript.toolCall(withID: "cu-2")?.status == .pending }
+        try expect(session.state == .running)
+        try await wait { session.transcript.toolCall(withID: "cu-3")?.status == .pending }
+        try expect(session.state == .running)
+        try await wait { session.state == .ready }
+        try expect(session.hasControlledComputer && !session.isControllingComputer)
+        try expect(session.record?.computerUseServer == "peekaboo")
+    }
+
+    @MainActor
+    static func wait(_ condition: () -> Bool, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let deadline = ContinuousClock.now + .seconds(10)
         while !condition() {
-            guard ContinuousClock.now < deadline else { throw TestFailure.timeout }
+            guard ContinuousClock.now < deadline else {
+                fputs("wait timed out at \(file):\(line)\n", stderr)
+                throw TestFailure.timeout
+            }
             try await Task.sleep(for: .milliseconds(10))
         }
     }
 
-    static func expect(_ condition: @autoclosure () -> Bool) throws {
-        guard condition() else { throw TestFailure.assertion }
+    static func expect(_ condition: @autoclosure () -> Bool, _ note: @autoclosure () -> String = "",
+                       file: StaticString = #filePath, line: UInt = #line) throws {
+        guard condition() else {
+            fputs("expect failed at \(file):\(line) \(note())\n", stderr)
+            throw TestFailure.assertion
+        }
     }
 
     enum TestFailure: Error { case timeout, assertion }
-
-    static func runFakeAgent() {
-        func write(_ value: [String: Any]) {
-            guard let data = try? JSONSerialization.data(withJSONObject: value) else { exit(2) }
-            FileHandle.standardOutput.write(data + Data([10]))
-        }
-        func update(_ body: [String: Any]) {
-            write(["jsonrpc": "2.0", "method": "session/update", "params": ["sessionId": "session-1", "update": body]])
-        }
-        func chunk(_ kind: String, _ text: String) {
-            update(["sessionUpdate": kind, "content": ["type": "text", "text": text]])
-        }
-        var promptID: Any?
-        while let line = readLine(), let data = line.data(using: .utf8),
-              let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
-            if let method = message["method"] as? String {
-                let params = message["params"] as? [String: Any] ?? [:]
-                let id = message["id"]
-                func reply(_ result: [String: Any]) { if let id { write(["jsonrpc": "2.0", "id": id, "result": result]) } }
-                switch method {
-                case "initialize":
-                    guard params["protocolVersion"] as? Int == 1 else { exit(3) }
-                    reply(["protocolVersion": 1, "agentCapabilities": ["loadSession": true]])
-                case "session/new", "session/load":
-                    guard params["cwd"] as? String == FileManager.default.currentDirectoryPath,
-                          let servers = params["mcpServers"] as? [[String: Any]], servers.count == 1,
-                          servers[0]["name"] as? String == "example", servers[0]["command"] as? String == "/bin/example",
-                          servers[0]["args"] as? [String] == ["--safe"],
-                          let env = servers[0]["env"] as? [Any], env.isEmpty else { exit(4) }
-                    if method == "session/new" { reply(["sessionId": "session-1"]) } else {
-                        guard params["sessionId"] as? String == "session-1" else { exit(5) }
-                        chunk("user_message_chunk", "earlier prompt")
-                        chunk("agent_message_chunk", "earlier response")
-                        update(["sessionUpdate": "usage_update", "used": 7, "size": 100])
-                        reply([:])
-                    }
-                case "session/prompt":
-                    guard params["sessionId"] as? String == "session-1",
-                          let blocks = params["prompt"] as? [[String: Any]], blocks.count == 1,
-                          blocks[0]["type"] as? String == "text", let text = blocks[0]["text"] as? String else { exit(6) }
-                    if text == "hold" { chunk("agent_message_chunk", "holding"); continue }
-                    guard text == "hello", let id else { exit(7) }
-                    promptID = id
-                    chunk("agent_message_chunk", "response")
-                    update(["sessionUpdate": "usage_update", "used": 42, "size": 100])
-                    write(["jsonrpc": "2.0", "id": "permission-1", "method": "session/request_permission", "params": [
-                        "sessionId": "session-1", "toolCall": ["toolCallId": "tool-1", "title": "Run tool"],
-                        "options": [["optionId": "yes", "name": "Allow", "kind": "allow_once"],
-                                    ["optionId": "no", "name": "Deny", "kind": "reject_once"]]
-                    ]])
-                case "session/cancel": break
-                default: exit(8)
-                }
-            } else if message["id"] as? String == "permission-1" {
-                guard let result = message["result"] as? [String: Any],
-                      let outcome = result["outcome"] as? [String: Any], outcome["outcome"] as? String == "selected",
-                      outcome["optionId"] as? String == "yes", let promptID else { exit(9) }
-                write(["jsonrpc": "2.0", "id": promptID, "result": ["stopReason": "end_turn"]])
-            }
-        }
-    }
 }

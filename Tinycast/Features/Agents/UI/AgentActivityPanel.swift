@@ -57,7 +57,7 @@ private struct AgentActivityView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    Button("Stop", role: .destructive) { session.stop() }
+                    Button("Stop", role: .destructive) { session.cancel() }
                 }
             }
         }

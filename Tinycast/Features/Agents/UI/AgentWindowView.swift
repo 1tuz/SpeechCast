@@ -80,7 +80,7 @@ struct AgentWindowView: View {
             Button("Remove Worktree…") { agents.removeWorktree(session) }
         }
         if session.isBusy || session.isConnected {
-            Button("Close Session") { session.stop() }
+            Button("Close Session") { Task { await session.close() } }
         } else {
             Button("Forget Session") {
                 agents.forget(session)
@@ -106,7 +106,7 @@ struct AgentWindowView: View {
                 Text(verbatim: "\(usage.used.formatted()) / \(usage.size.formatted())")
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).help("Session context")
             }
-            if !session.isConnected, !session.isBusy, session.bookmark != nil {
+            if !session.isConnected, !session.isBusy, session.record?.sessionID != nil {
                 if agents.executable(session.harness) != nil {
                     Button("Resume") { agents.resume(session) }
                 } else if !agents.scanning {
@@ -196,7 +196,7 @@ struct AgentWindowView: View {
                     .help("Dictate Agent Task")
                 }
                 if let session, session.isBusy {
-                    Button("Stop") { session.stop() }
+                    Button("Stop") { session.cancel() }
                 } else {
                     Button("Send") {
                         if let session {

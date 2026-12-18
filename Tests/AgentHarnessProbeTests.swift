@@ -1,0 +1,78 @@
+import Foundation
+
+@main
+struct AgentHarnessProbeTests {
+    @MainActor
+    static func main() async throws {
+        if CommandLine.arguments.contains("--acp") {
+            FakeACPAgent.runIfRequested()
+            return
+        }
+        try await handshake()
+        try await refusesSessions()
+        try await deadProcess()
+        print("Agent harness probe: passed")
+    }
+
+    @MainActor
+    static func handshake() async throws {
+        let folder = makeRoot("probe-handshake")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        setenv("FAKE_ACP_SCRIPT", "probe", 1)
+        let report = await AgentHarnessProbe.inspect(harnessID: "probe", executable: executable,
+                                                     arguments: ["--acp"], folder: folder)
+        try expect(report.failure == nil && report.isReachable, "failure: \(report.failure ?? "nil")")
+        try expect(report.harnessID == "probe" && report.executable == executable.path)
+        try expect(report.agent?.name == "fixture" && report.agent?.title == "Fixture")
+        try expect(report.capabilities?.authStatus == true)
+        try expect(report.capabilities?.sessionOptions == true)
+        try expect(report.capabilities?.sessionResume == true)
+        try expect(report.capabilities?.loadSession == false)
+        try expect(report.auth?.state == .authenticated)
+        try expect(report.auth?.accounts.first?.label == "Probe account")
+        try expect(report.options?.mode?.id == "agent")
+        try expect(report.options?.model?.currentValue == "p1")
+    }
+
+    @MainActor
+    static func refusesSessions() async throws {
+        let folder = makeRoot("probe-refuses")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        setenv("FAKE_ACP_SCRIPT", "probe", 1)
+        let report = await AgentHarnessProbe.inspect(harnessID: "probe", executable: executable,
+                                                     arguments: ["--acp"], folder: folder)
+        try expect(report.isReachable)
+        try expect(!FileManager.default.fileExists(atPath: folder.appending(path: "probe-forbidden").path))
+    }
+
+    @MainActor
+    static func deadProcess() async throws {
+        let folder = makeRoot("probe-dead")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let report = await AgentHarnessProbe.inspect(harnessID: "probe",
+                                                     executable: URL(fileURLWithPath: "/bin/sh"),
+                                                     arguments: ["-c", "echo probe-boom >&2; exit 1"],
+                                                     folder: folder)
+        try expect(!report.isReachable && report.capabilities == nil)
+        try expect(report.failure?.contains("probe-boom") == true)
+    }
+
+    static func makeRoot(_ name: String) -> URL {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent(".build/review/\(name)-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        return root
+    }
+
+    static func expect(_ condition: @autoclosure () -> Bool, _ note: @autoclosure () -> String = "",
+                       file: StaticString = #filePath, line: UInt = #line) throws {
+        guard condition() else {
+            fputs("expect failed at \(file):\(line) \(note())\n", stderr)
+            throw TestFailure.assertion
+        }
+    }
+
+    enum TestFailure: Error { case assertion }
+
+    static var executable: URL { URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL }
+}

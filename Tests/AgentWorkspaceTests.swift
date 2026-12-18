@@ -25,6 +25,19 @@ struct AgentWorkspaceTests {
             _ = try await AgentWorkspace.prepare(folder: URL(string: "https://example.com")!, worktree: false, id: id)
             preconditionFailure("non-file URL accepted")
         } catch AgentWorkspace.Failure.invalidFolder {}
+        let gitRoot = FileManager.default.temporaryDirectory
+            .appending(path: "ws-git-\(UUID().uuidString)", directoryHint: .isDirectory)
+        let child = gitRoot.appending(path: "child", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: gitRoot.appending(path: ".git"), withIntermediateDirectories: true)
+        precondition(AgentWorkspace.isGitRepository(gitRoot))
+        precondition(AgentWorkspace.isGitRepository(child))
+        let plain = FileManager.default.temporaryDirectory
+            .appending(path: "ws-plain-\(UUID().uuidString)/deeper", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        precondition(!AgentWorkspace.isGitRepository(plain))
+        try? FileManager.default.removeItem(at: gitRoot)
+        try? FileManager.default.removeItem(at: plain.deletingLastPathComponent())
         print("Agent workspace: passed")
     }
 }

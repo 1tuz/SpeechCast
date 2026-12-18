@@ -122,6 +122,70 @@ struct ACPTranscript: Equatable, Sendable, Codable {
         return paths
     }
 
+    func toolCall(withID id: String) -> ACPToolCall? {
+        guard let index = toolIndex(of: id), case .tool(let call) = items[index] else { return nil }
+        return call
+    }
+
+    /// A storage-bound copy: the item tail, tool output text truncated, oversized media elided.
+    func bounded(itemCount: Int, textLimit: Int, mediaLimit: Int) -> ACPTranscript {
+        var copy = self
+        if copy.items.count > itemCount { copy.items.removeFirst(copy.items.count - itemCount) }
+        for index in copy.items.indices {
+            copy.items[index] = bounded(copy.items[index], textLimit: textLimit, mediaLimit: mediaLimit)
+        }
+        return copy
+    }
+
+    private func bounded(_ item: Item, textLimit: Int, mediaLimit: Int) -> Item {
+        switch item {
+        case .user(var message):
+            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
+            return .user(message)
+        case .message(var message):
+            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
+            return .message(message)
+        case .thought, .notice, .status:
+            return item
+        case .tool(var call):
+            call.terminalOutput = call.terminalOutput.map { String($0.prefix(textLimit)) }
+            if case .string(let text) = call.rawOutput, text.utf8.count > textLimit {
+                call.rawOutput = .string(String(text.prefix(textLimit)))
+            }
+            return .tool(call)
+        }
+    }
+
+    private func bounded(_ item: Item, mediaLimit: Int) -> Item {
+        switch item {
+        case .user(var message):
+            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
+            return .user(message)
+        case .message(var message):
+            message.blocks = message.blocks.map { Self.bounded($0, mediaLimit: mediaLimit) }
+            return .message(message)
+        case .thought, .notice, .status:
+            return item
+        case .tool(var call):
+            call.terminalOutput = call.terminalOutput.map { String($0.prefix(16 * 1024)) }
+            if case .string(let text) = call.rawOutput, text.utf8.count > 16 * 1024 {
+                call.rawOutput = .string(String(text.prefix(16 * 1024)))
+            }
+            return .tool(call)
+        }
+    }
+
+    private static func bounded(_ block: ACPContentBlock, mediaLimit: Int) -> ACPContentBlock {
+        switch block {
+        case .image(let data, let mimeType):
+            data.utf8.count > mediaLimit ? .image(data: "", mimeType: mimeType) : block
+        case .audio(let data, let mimeType):
+            data.utf8.count > mediaLimit ? .audio(data: "", mimeType: mimeType) : block
+        case .text, .resourceLink, .embeddedResource, .embeddedBlob:
+            block
+        }
+    }
+
     /// Appends a chunk to the newest item with that id, or to the last item when it is a streaming
     /// message of the same kind; opening a new item closes the streaming flag of the item before it.
     private mutating func mergeMessage(_ block: ACPContentBlock, id: String?,

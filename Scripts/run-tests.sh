@@ -843,22 +843,42 @@ model="$agents/Model"
 acpModel=("$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" "$model/ACPPlan.swift" \
           "$model/ACPConfigOption.swift" "$model/ACPUsage.swift" "$model/ACPNotice.swift" \
           "$model/ACPPermission.swift" "$model/ACPEvent.swift")
-run AgentDiscoveryTests Tinycast/Platform/ProcessExit.swift Tinycast/Platform/ExecutableLocator.swift \
-                        "$model/AgentHarness.swift" "$agents/Service/AgentDiscovery.swift"
+# Everything the session service pulls in beyond the ACP events.
+sessionModel=("${acpModel[@]}" "$model/ACPTranscript.swift" "$model/ACPPlans.swift" \
+              "$model/ACPSessionOptions.swift" "$model/ACPQuota.swift" "$model/ACPCapabilities.swift" \
+              "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" "$model/AgentSessionState.swift" \
+              "$model/AgentActivity.swift" "$model/AgentHarness.swift" "$model/AgentMCPServer.swift" \
+              "$model/ComputerUseBackend.swift" "$model/ComputerUsePolicy.swift" \
+              "$model/AgentSessionRecord.swift" "$model/ACPTranscriptSnapshot.swift")
+run AgentDiscoveryTests "$model/AgentHarness.swift" "$model/AgentHarnessCatalog.swift" \
+                        "$model/ComputerUseBackend.swift" Tinycast/Platform/ProcessExit.swift \
+                        Tinycast/Platform/ExecutableLocator.swift "$agents/Service/AgentDiscovery.swift"
 run ACPEventTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}"
 run AgentWorkspaceTests Tinycast/Platform/AppPaths.swift "$agents/Service/AgentWorkspace.swift"
 run ACPTransportTests "${agentSupport[@]}" "$agents/Service/ACPTransport.swift"
-run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "$model/AgentHarness.swift" "${acpModel[@]}" \
+run AgentSessionTests Tinycast/Platform/AppPaths.swift "${agentSupport[@]}" "${sessionModel[@]}" \
                       "$agents/Service/AgentWorkspace.swift" "$agents/Service/ACPTransport.swift" \
-                      "$agents/Service/AgentSession.swift"
+                      "$agents/Service/AgentSession.swift" "$agents/Service/AgentSessionStore.swift" \
+                      Tests/AgentFixtures.swift
+run AgentSessionStoreTests Tinycast/Features/AI/Model/JSONValue.swift Tinycast/Platform/AppPaths.swift \
+                           "${acpModel[@]}" "$model/ACPTranscript.swift" \
+                           "$model/ACPPlans.swift" "$model/ACPSessionOptions.swift" \
+                           "$model/AgentMCPServer.swift" \
+                           "$model/AgentSessionRecord.swift" "$model/ACPTranscriptSnapshot.swift" \
+                           "$agents/Service/AgentSessionStore.swift"
+run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "$model/ACPCapabilities.swift" \
+                           "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
+                           "$model/ACPSessionOptions.swift" "$model/AgentHarnessReport.swift" \
+                           "$agents/Service/ACPTransport.swift" "$agents/Service/AgentHarnessProbe.swift" \
+                           Tests/AgentFixtures.swift
 run ACPTranscriptTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPTranscript.swift"
 run ACPContractTests   Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPPlans.swift" \
                        "$model/ACPSessionOptions.swift" "$model/ACPQuota.swift" "$model/ACPCapabilities.swift" \
                        "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift"
 run AgentHarnessTests  Tinycast/Features/AI/Model/JSONValue.swift "$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" \
-                       "$model/AgentSessionState.swift" "$model/AgentActivity.swift" "$model/AgentHarnessDescriptor.swift" \
+                       "$model/AgentSessionState.swift" "$model/AgentActivity.swift" "$model/AgentHarness.swift" \
                        "$model/AgentHarnessCatalog.swift" "$model/AgentHarnessConfiguration.swift" \
-                       "$model/AgentMCPServer.swift" "$model/ComputerUseBackendDescriptor.swift" \
+                       "$model/AgentMCPServer.swift" "$model/ComputerUseBackend.swift" \
                        "$model/ComputerUsePolicy.swift"
 run SystemSamplerTests Tinycast/Features/Widgets/Service/SystemSampler.swift
 run WidgetLayoutTests  Tinycast/Features/Widgets/Model/WidgetBoard.swift

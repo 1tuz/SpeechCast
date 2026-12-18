@@ -41,8 +41,8 @@ struct AgentSetupView: View {
                 Picker("Computer Use", selection: $agents.computerServerID) {
                     Text("Off").tag(UUID?.none)
                     ForEach(agents.computerServers) { server in
-                        let backend = ComputerUseBackend.matching(server.command)
-                        let name = server.name == backend?.rawValue ? backend?.title : nil
+                        let backend = ComputerUseBackend.builtIns.first { $0.matches(command: server.command) }
+                        let name = server.name == backend?.id ? backend?.title : nil
                         Text(verbatim: name ?? server.name).tag(Optional(server.id))
                     }
                 }
@@ -100,8 +100,6 @@ struct AgentSetupView: View {
     @ViewBuilder private func installationStatus(_ item: AgentInstallation) -> some View {
         if let url = item.executable {
             Label(url.lastPathComponent, systemImage: "checkmark.circle")
-        } else if item.harness == .zcode, item.baseExecutable != nil {
-            Text("No verified ACP interface")
         } else if item.baseExecutable != nil {
             HStack {
                 Text("Adapter required")

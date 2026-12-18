@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 @main
 struct AgentDiscoveryTests {
@@ -13,40 +14,42 @@ struct AgentDiscoveryTests {
         let nonExecutable = root.appending(path: "non-executable")
         try Data().write(to: nonExecutable)
         try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: nonExecutable.path)
-        let app = root.appending(path: "ZCode.app")
-        let contents = app.appending(path: "Contents")
-        let appBinary = contents.appending(path: "MacOS/ZCode")
-        try FileManager.default.createDirectory(at: appBinary.deletingLastPathComponent(),
-                                                withIntermediateDirectories: true)
-        try Data().write(to: appBinary)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: appBinary.path)
-        let plist: [String: String] = ["CFBundleIdentifier": "dev.zcode.app", "CFBundleExecutable": "ZCode"]
-        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
-        try data.write(to: contents.appending(path: "Info.plist"))
-        let results = await AgentDiscovery.scan(locate: { command, _ in
+        let catalog = { id in AgentHarnessCatalog.builtIns.first { $0.id == id } }
+        let custom = AgentHarness(id: "custom", title: "Custom", command: "customcmd", arguments: ["serve"],
+                                  baseCommand: nil, installHint: nil, isBuiltIn: false)
+        let absolute = AgentHarness(id: "absolute", title: "Absolute", command: binary.path, arguments: [],
+                                    baseCommand: nil, installHint: nil, isBuiltIn: false)
+        let list = [catalog("codex")!, catalog("claude")!, catalog("copilot")!, catalog("gemini")!,
+                    custom, absolute, catalog("kimi")!]
+        let bare = Mutex([String]())
+        let locate: @Sendable (String, [String]) async -> URL? = { command, paths in
+            bare.withLock { $0.append(paths.isEmpty ? command : command + "|" + paths.joined(separator: ",")) }
             switch command {
-            case "codex", "claude-agent-acp": binary
-            case "copilot": nonExecutable
-            case "gemini": root
-            default: nil
+            case "codex", "codex-acp", "claude", "claude-agent-acp", "customcmd": return binary
+            case "copilot": return nonExecutable
+            case "gemini": return root
+            default: return nil
             }
-        }, zcodeApp: app)
-        precondition(results.map(\.harness) == AgentHarness.allCases)
-        precondition(results.first { $0.harness == .codex }?.baseExecutable == binary)
-        precondition(results.first { $0.harness == .codex }?.executable == nil)
-        precondition(results.first { $0.harness == .claude }?.executable == binary)
-        precondition(results.first { $0.harness == .copilot }?.executable == nil)
-        precondition(results.first { $0.harness == .gemini }?.executable == nil)
-        precondition(results.first { $0.harness == .zcode }?.baseExecutable == app)
-        precondition(results.first { $0.harness == .zcode }?.executable == nil)
-        precondition(AgentHarness.kimi.command == "kimi" && AgentHarness.kimi.arguments == ["acp"])
-        precondition(AgentHarness.zcode.command.isEmpty)
+        }
+        let results = await AgentDiscovery.scan(list, locate: locate)
+        precondition(results.map { $0.harness.id } == list.map(\.id))
+        precondition(results[0].executable == binary && results[0].baseExecutable == binary)
+        precondition(results[1].executable == binary && results[1].baseExecutable == binary)
+        precondition(results[2].executable == nil)
+        precondition(results[3].executable == nil)
+        precondition(results[4].executable == binary && results[4].baseExecutable == nil)
+        precondition(results[5].executable == binary && results[5].baseExecutable == nil)
+        precondition(results[6].executable == nil)
+        let calls = bare.withLock { $0 }
+        precondition(calls.contains("kimi|.kimi-code/bin/kimi"))
+        precondition(!calls.contains { $0.hasPrefix("/") })
+        precondition(catalog("kimi")?.command == "kimi" && catalog("kimi")?.arguments == ["acp"])
         let tools = await AgentDiscovery.computerTools { $0 == "peekaboo" ? binary : nonExecutable }
         precondition(tools == [.peekaboo: binary])
         precondition(ComputerUseBackend.peekaboo.arguments == ["mcp", "serve", "--transport", "stdio"])
-        precondition(ComputerUseBackend.matching("/opt/homebrew/bin/peekaboo") == .peekaboo)
-        precondition(ComputerUseBackend.matching("freefall") == .freefall)
-        precondition(ComputerUseBackend.matching("not-peekaboo") == nil)
+        precondition(ComputerUseBackend.peekaboo.matches(command: "/opt/homebrew/bin/peekaboo"))
+        precondition(ComputerUseBackend.freefall.matches(command: "freefall"))
+        precondition(!ComputerUseBackend.peekaboo.matches(command: "not-peekaboo"))
         print("Agent discovery: passed")
     }
 }

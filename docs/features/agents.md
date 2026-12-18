@@ -2,15 +2,21 @@
 
 ## Invariants
 
-- The main process owns sessions. Opening the window discovers executables and does not send prompts,
-  sign in, download a runtime or start a model. Closing the window leaves tasks running in SpeechCast.
+- The main process owns sessions. Opening the window discovers executables and probes nothing,
+  signs in to nothing, downloads no runtime and starts no model. Closing the window leaves tasks
+  running in SpeechCast.
 - The selected harness or adapter runs as the current user, using its own authentication, tools and
   approval policy. A working directory or a Git worktree does not restrict filesystem access.
 - SpeechCast answers ACP permission requests only after an explicit selection. It advertises no
   filesystem or terminal capabilities. Other incoming requests receive a method-not-found error.
-- Only a session ID, harness, folder and local ID for resumable sessions are saved in
-  `agent-sessions.json` in the channel's Application Support directory. No transcript, approval,
-  MCP configuration, usage, stderr or credential is saved by this feature. Agents can keep their own history.
+- For resumable sessions the channel's Application Support directory keeps `agent-sessions.json`
+  (local ID, harness, folder, agent session ID, titles, timestamps, and the granted MCP servers —
+  names, commands and arguments only) and one bounded transcript file per session: the last 400
+  transcript items with oversized tool output and media elided. No approval, stderr, server
+  environment or credential is saved by this feature. Agents can keep their own history.
+- Sign-in state comes from `auth/status` when the harness advertises it, or from a `-32000` error.
+  Signing in sends `authenticate` and then reopens the session; the harness process stays alive
+  meanwhile. Cancel ends the current turn; Close ends the harness process.
 
 ## Using the manager
 
@@ -22,16 +28,21 @@ when it contains changes or ignored files, or its HEAD history includes another 
 Click the folder in the session header to open it. A worktree starts from committed files.
 
 Select a session to see streaming text, titled tool calls and pending approvals, including available tool input and locations. Only requests made
-through ACP appear here. Stop closes that agent process. Resume is available for managed sessions
-whose harness advertised `loadSession` or `sessionCapabilities.resume`. Load can replay the transcript.
-Resume alone continues the conversation without requesting replay. The most recent 100 supported
-sessions are remembered across launches. Forget Session removes the local reference.
+through ACP appear here. Stop cancels the current turn; Close Session tells the harness to free the
+session and ends its process. Resume is offered for sessions with an agent session ID whose harness
+advertised `loadSession` or `sessionCapabilities.resume`: `session/load` replays the conversation
+into the restored transcript, `session/resume` continues from the stored one. When the agent no
+longer has a session (`-32002`), the session ID is dropped so Resume is not offered again. The most
+recent 100 supported sessions are remembered across launches. Forget Session removes the local
+reference and its transcript.
 
 ## Installed adapters
 
 The [ACP registry](https://github.com/agentclientprotocol/registry) describes distributions. SpeechCast
 resolves local commands and uses the [stdio protocol](https://agentclientprotocol.com/protocol/v1/transports).
-An executable path establishes presence. The initial handshake checks the protocol version and capabilities.
+An executable path establishes presence. A bounded handshake probe runs `initialize`, then
+`auth/status` and `session/options` when the harness advertises them; it never creates a session
+and never sends a prompt.
 
 | Agent | Local invocation |
 | --- | --- |
@@ -46,9 +57,10 @@ An executable path establishes presence. The initial handshake checks the protoc
 | MiniMax Code | `mcode acp` |
 
 A standalone Codex or Claude CLI without its adapter is listed separately as requiring an adapter.
-The [ZCode documentation](https://docs.z.ai/devpack/tool/zcode) and
+Discovery resolves absolute adapter commands directly and finds bare commands the way the user's
+shell does; every resolved path must be an executable file. The
 [ACP support request](https://github.com/zai-org/feedback/issues/286) did not establish a supported
-ACP entry point. Detection of the macOS app is informational. The GLM agent is independent of ZCode.
+ACP entry point for ZCode, so it is not listed. The GLM agent is independent of ZCode.
 
 ## MCP and usage
 
@@ -93,7 +105,7 @@ arguments take precedence over discovery. No additional server is saved or grant
   planning apps. No documented local MCP tool server was identified for either.
 
 The floating panel shows busy sessions with a selected backend, including waits for approval.
-Click a task to review the request or Stop to cancel the ACP turn and close its harness.
+Click a task to review the request or Stop to cancel the ACP turn.
 The indicator reflects session activity. It cannot verify whether a harness used a particular tool.
 External actions already performed or independently scheduled by tools may persist. A harness
 can use its own configured tools even when SpeechCast passes no servers. Only ACP requests
