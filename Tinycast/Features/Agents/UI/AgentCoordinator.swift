@@ -15,6 +15,14 @@ final class AgentCoordinator {
     var folder: URL?
     var worktree = false
     var selectedServers: Set<UUID> = []
+    var draft = ""
+    var computerServerID: UUID?
+    private var detected: [AgentSession.Server] = []
+    private let activity = AgentActivityPanel()
+    private(set) var voiceUnavailable = false
+    var recordingTask: Bool { core.speechVoice.recordingTask }
+    var mcpEnabled: Bool { core.mcpCoordinator.isActive }
+
     @ObservationIgnored private var scan: Task<Void, Never>?
     @ObservationIgnored private var history: Task<Void, Never>?
     @ObservationIgnored private var loaded = false
@@ -31,8 +39,24 @@ final class AgentCoordinator {
     var selected: AgentSession? { sessions.first { $0.id == selection } }
     var usageEntries: [PlanUsage.Provider: PlanUsageEntry] { core.planUsage.entries }
 
+    func toggleVoiceTask() {
+        guard ProcessRole.current == .main else { return }
+        selection = nil
+        if !window.focus() { show() }
+        voiceUnavailable = !core.speechVoice.toggleTaskDraft { [weak self] text in
+            guard let self else { return }
+            draft += (draft.isEmpty ? "" : " ") + text
+        }
+    }
+
+    func closeSetup() {
+        if recordingTask { core.speechVoice.cancel() }
+        if core.hotKeys.recordingAction == .command(.agentVoiceTask) { core.hotKeys.recordingAction = nil }
+        computerServerID = nil
+    }
+
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
-    var servers: [AgentSession.Server] {
+    private var configured: [AgentSession.Server] {
         core.mcpCoordinator.servers.compactMap { server in
             guard server.trust == .always, server.isEnabled,
                   case .stdio(let command, let arguments, let keys) = server.transport, keys.isEmpty
@@ -41,10 +65,27 @@ final class AgentCoordinator {
         }
     }
 
+    var servers: [AgentSession.Server] {
+        configured.filter { ComputerUseBackend.matching($0.command) == nil }
+    }
+
+    var computerServers: [AgentSession.Server] {
+        guard mcpEnabled else { return [] }
+        let reserved = Set(core.mcpSettings.servers.compactMap { server -> ComputerUseBackend? in
+            guard case .stdio(let command, _, _) = server.transport else { return nil }
+            return ComputerUseBackend.matching(command)
+        })
+        let trusted = configured.filter { ComputerUseBackend.matching($0.command) != nil }
+        return trusted + detected.filter { candidate in
+            guard let backend = ComputerUseBackend.matching(candidate.command) else { return false }
+            return !reserved.contains(backend) && !core.mcpCoordinator.slugs.contains(candidate.name)
+        }
+    }
+
     func revokeServers(excluding withdrawn: UUID?) {
-        guard !selectedServers.isEmpty || sessions.contains(where: { !$0.servers.isEmpty }) else { return }
-        let current = servers.filter { $0.id != withdrawn }
-        selectedServers.formIntersection(current.map(\.id))
+        let current = (servers + computerServers).filter { $0.id != withdrawn }
+        if !current.contains(where: { $0.id == computerServerID }) { computerServerID = nil }
+        selectedServers.formIntersection(servers.filter { $0.id != withdrawn }.map(\.id))
         for session in sessions where !session.servers.allSatisfy(current.contains) { session.stop() }
     }
 
@@ -54,15 +95,23 @@ final class AgentCoordinator {
         if let session { selection = session.id }
         loadHistory()
         rescan()
-        window.show { AgentWindowView().environment(self) }
+        window.show { AgentWindowView().environment(self).environment(core.hotKeys) }
     }
 
     func rescan() {
         guard !scanning else { return }
         scanning = true
         scan = Task { [weak self] in
+            async let tools = AgentDiscovery.computerTools()
             let results = await AgentDiscovery.scan()
+            let paths = await tools
             guard let self, !Task.isCancelled else { return }
+            detected = ComputerUseBackend.allCases.compactMap { backend in
+                guard let url = paths[backend] else { return nil }
+                return detected.first { $0.command == url.path } ??
+                    .init(id: UUID(), name: backend.rawValue, command: url.path, arguments: backend.arguments)
+            }
+            revokeServers(excluding: nil)
             installations = results
             if executable(harness) == nil { harness = results.first { $0.executable != nil }?.harness }
             scanning = false
@@ -84,12 +133,23 @@ final class AgentCoordinator {
 
     func run(_ prompt: String) {
         guard ProcessRole.current == .main, let harness, let executable = executable(harness), let folder else { return }
+        var granted = servers.filter { selectedServers.contains($0.id) }
+        if let computerServerID {
+            guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
+            granted.append(server)
+        }
         let session = AgentSession(harness: harness, folder: folder)
+        if computerServerID != nil {
+            session.onActivity = { [weak self] in
+                guard let self else { return }
+                activity.update(sessions.filter { $0.onActivity != nil && $0.isBusy }) { [weak self] in self?.show($0) }
+            }
+        }
         session.onBookmark = { [weak self] in self?.saveHistory() }
         sessions.insert(session, at: 0)
         selection = session.id
-        session.start(executable: executable, servers: servers.filter { selectedServers.contains($0.id) },
-                      worktree: worktree, prompt: prompt)
+        session.start(executable: executable, servers: granted, worktree: worktree, prompt: prompt)
+        computerServerID = nil
         selectedServers.removeAll()
         worktree = false
     }
@@ -97,6 +157,7 @@ final class AgentCoordinator {
     func resume(_ session: AgentSession) {
         guard ProcessRole.current == .main, session.bookmark != nil,
               let executable = executable(session.harness) else { return }
+        session.onActivity = nil
         session.start(executable: executable, servers: [], worktree: false)
     }
 

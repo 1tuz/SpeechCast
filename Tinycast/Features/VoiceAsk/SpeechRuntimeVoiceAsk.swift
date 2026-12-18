@@ -16,6 +16,22 @@ final class SpeechRuntimeVoiceAsk {
     private(set) var transcript = ""
     private(set) var level: Float = 0
     private(set) var availability = "Not checked"
+    private(set) var recordingTask = false
+    @ObservationIgnored private var deliverDraft: ((String) -> Void)?
+
+    func toggleTaskDraft(_ deliver: @escaping (String) -> Void) -> Bool {
+        if recordingTask {
+            requestFinish()
+            return true
+        }
+        guard !isActive else { return false }
+        start(fromPalette: false)
+        guard isActive else { return false }
+        recordingTask = true
+        deliverDraft = deliver
+        refreshPill()
+        return true
+    }
 
     @ObservationIgnored private unowned let core: AppCore
     @ObservationIgnored private var runTask: Task<Void, Never>?
@@ -69,6 +85,8 @@ final class SpeechRuntimeVoiceAsk {
     }
 
     private func releaseCapture() {
+        recordingTask = false
+        deliverDraft = nil
         sessionToken &+= 1
         capture.release(.voiceAsk)
     }
@@ -105,7 +123,7 @@ final class SpeechRuntimeVoiceAsk {
 
     private var pillModel: SpeechVoicePillModel {
         SpeechVoicePillModel(
-            title: phaseTitle, detail: transcript, level: level,
+            title: recordingTask ? String(localized: "Dictate Agent Task") : phaseTitle, detail: transcript, level: level,
             isListening: phase == .listening,
             onCancel: { [weak self] in self?.cancel() })
     }
@@ -300,12 +318,17 @@ final class SpeechRuntimeVoiceAsk {
                 return
             }
             let previousQuery = savedQuery
+            let deliver = deliverDraft
             savedQuery = nil
             releaseCapture()
             phase = .idle
             hotKeyDownAt = nil
             hyperHold = false
             finishTask = nil
+            if let deliver {
+                deliver(result)
+                return
+            }
             // Restore a draft before dispatching an action that may close the palette.
             // Recognition and command matching remain entirely local.
             let commandsEnabled = UserDefaults.standard.object(forKey: "speechVoice.commandsEnabled") == nil

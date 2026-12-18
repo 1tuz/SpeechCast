@@ -31,7 +31,10 @@ final class AgentSession: Identifiable {
     private(set) var usage: (used: Int, size: Int)?
     private(set) var permissions: [ACPPermission] = []
     private(set) var servers: [Server] = []
-    private(set) var isBusy = false
+    private(set) var isBusy = false {
+        didSet { if oldValue != isBusy { onActivity?() } }
+    }
+    @ObservationIgnored var onActivity: (() -> Void)?
     private(set) var isConnected = false
     var removingWorktree = false
     private(set) var bookmark: Bookmark?
