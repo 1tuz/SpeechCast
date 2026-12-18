@@ -86,9 +86,7 @@ final class AgentSession: Identifiable {
     var isConnected: Bool { connection != nil && remoteID != nil }
     var isControllingComputer: Bool { state == .controllingComputer }
 
-    // Compatibility with the old window and the widgets until their rewrites land.
-    var output: String { transcript.plainText }
-    var status: String { state.title }
+    // Compatibility with the widgets until their rewrites land.
     var isBusy: Bool { isRunning }
 
     // MARK: Starting
@@ -109,8 +107,7 @@ final class AgentSession: Identifiable {
         self.servers = servers + (computerUse.map { [$0] } ?? [])
         computerUseServer = computerUse?.name
         settledState = .connecting
-        activity = AgentActivity.make(state: state, running: nil, computerUse: computerUseServer,
-                                      planProgress: nil)
+        updateActivity()
         changed()
         do {
             let workspace = try await AgentWorkspace.prepare(folder: folder, worktree: worktree, id: id)
@@ -172,7 +169,7 @@ final class AgentSession: Identifiable {
         }
         try await open(over: transport, model: model)
         settledState = .ready
-        activity = nil
+        clearActivity()
         changed()
     }
 
@@ -322,7 +319,7 @@ final class AgentSession: Identifiable {
         computerUseServer = nil
         turnStartedAt = nil
         settledState = .idle
-        activity = nil
+        clearActivity()
         changed()
     }
 
@@ -417,7 +414,7 @@ final class AgentSession: Identifiable {
             try await open(over: transport, model: nil)
             guard connection === transport else { return }
             settledState = .ready
-            activity = nil
+            clearActivity()
             changed()
         } catch is CancellationError {
             return
@@ -520,8 +517,14 @@ final class AgentSession: Identifiable {
     }
 
     private func updateActivity() {
-        activity = AgentActivity.make(state: state, running: transcript.runningToolCalls.last,
-                                      computerUse: computerUseServer, planProgress: plans.progress)
+        let updated = AgentActivity.make(state: state, running: transcript.runningToolCalls.last,
+                                         computerUse: computerUseServer, planProgress: plans.progress)
+        // An equal write still fires Observation, so a streamed chunk must not re-render the header.
+        if updated != activity { activity = updated }
+    }
+
+    private func clearActivity() {
+        if activity != nil { activity = nil }
     }
 
     private func changed() {

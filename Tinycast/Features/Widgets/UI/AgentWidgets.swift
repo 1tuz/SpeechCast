@@ -33,10 +33,11 @@ struct AgentSessionsWidget: View {
                     if !session.permissions.isEmpty && !isExpanded {
                         Image(systemName: "hand.raised.fill")
                             .foregroundStyle(Theme.Widget.statusPending)
-                            .accessibilityLabel(session.status)
-                            .help(session.status)
+                            .accessibilityLabel(session.state.title)
+                            .help(session.state.title)
                     } else {
-                        Text(verbatim: session.status).foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+                        Text(verbatim: session.state.title)
+                            .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
                     }
                 }
                 Text(verbatim: "\(session.harness.title) · \(session.folder.lastPathComponent)")

@@ -43,19 +43,19 @@ private struct AgentActivityView: View {
         VStack(spacing: Theme.Spacing.md) {
             ForEach(sessions) { session in
                 HStack(spacing: Theme.Spacing.lg) {
-                    Button { open(session) } label: {
-                        HStack(spacing: Theme.Spacing.md) {
-                            Image(systemName: session.permissions.isEmpty ? "desktopcomputer" : "hand.raised")
-                            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                                Text(verbatim: session.title).fontWeight(.medium)
-                                Text(verbatim: session.harness.title + " · " + session.status)
-                                    .font(.caption).foregroundStyle(.secondary)
+                            Button { open(session) } label: {
+                                HStack(spacing: Theme.Spacing.md) {
+                                    Image(systemName: session.permissions.isEmpty ? "desktopcomputer" : "hand.raised")
+                                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                        Text(verbatim: session.title).fontWeight(.medium)
+                                        Text(verbatim: session.harness.title + " · " + session.state.title)
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .contentShape(Rectangle())
                             }
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .contentShape(Rectangle())
-                    }
                     .buttonStyle(.plain)
                     Button("Stop", role: .destructive) { session.cancel() }
                 }

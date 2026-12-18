@@ -14,6 +14,7 @@ struct AgentSessionTests {
         try await reconnectPaths()
         try await storedTranscriptResume()
         try await computerUseTracking()
+        try await turnEndNotification()
         print("Agent session: passed")
     }
 
@@ -273,6 +274,27 @@ struct AgentSessionTests {
         try expect(changes == 7)
         try expect(session.hasControlledComputer && !session.isControllingComputer)
         try expect(session.record?.computerUseServer == "peekaboo")
+    }
+
+    @MainActor
+    static func turnEndNotification() async throws {
+        let root = try makeRoot("session-notify")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("basic", in: root)
+        defer { session.stop() }
+        var changes = 0
+        session.onChange = { changes += 1 }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                            prompt: "plain", model: nil, mode: nil)
+        try await wait { changes >= 5 }
+        try expect(session.failure == nil && session.state == .ready)
+        // Connecting, the record, ready, the turn's start and its end: the streamed chunk between
+        // start and end never notifies, so each turn end fires exactly once.
+        try expect(changes == 5, "the first turn notified \(changes) times")
+        changes = 0
+        session.send("plain")
+        try await wait { changes >= 2 }
+        try expect(changes == 2, "the second turn notified \(changes) times")
     }
 
     @MainActor
