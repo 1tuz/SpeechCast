@@ -61,7 +61,10 @@ struct AgentHarnessEditor: View {
                         .settingsEditorTextArea(height: Theme.Size.editorTextHeight)
                     }
                 } footer: {
-                    Text("One argument per line. The command runs on this Mac with your own account.")
+                    Text("One argument per line.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Text("The command runs on this Mac with your own account.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -106,23 +109,13 @@ struct AgentHarnessEditor: View {
             error = String(localized: "Give the adapter a command to run.")
             return
         }
-        let id = target.isNew ? Self.id(for: trimmedTitle) : target.adapter.id
+        let id = target.isNew ? AgentHarnessConfiguration.Custom.id(for: trimmedTitle) : target.adapter.id
         guard !target.takenIDs.contains(id) else {
-            error = String(localized: "An adapter with this name already exists.")
+            error = String(localized: "That name is already taken.")
             return
         }
         onSave(AgentHarnessConfiguration.Custom(
             id: id, title: trimmedTitle, command: trimmedCommand, arguments: Self.arguments(argumentText)))
-    }
-
-    /// Slugged from the title, so the same name recreates the same id and old sessions follow.
-    static func id(for title: String) -> String {
-        let slugged = title.lowercased().map { character -> String in
-            character.isLetter || character.isNumber ? String(character) : "-"
-        }.joined()
-        let trimmed = slugged.replacingOccurrences(of: "-{2,}", with: "-", options: .regularExpression)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-        return trimmed.isEmpty ? "custom/adapter" : "custom/\(trimmed)"
     }
 
     private static func arguments(_ text: String) -> [String] {

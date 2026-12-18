@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 struct AgentsSettingsView: View {
@@ -6,9 +7,11 @@ struct AgentsSettingsView: View {
     @Environment(MainAppLink.self) private var mainApp
     @State private var editor: AgentHarnessEditorTarget?
     @State private var pendingRemoval: AgentHarnessConfiguration.Custom?
+    @State private var screenRecordingGranted = Permissions.hasScreenRecording()
+    @State private var accessibilityGranted = Permissions.isAccessibilityTrusted()
+    private let grantTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        @Bindable var settings = settings
         Form {
             adapters
             computerUse
@@ -17,6 +20,8 @@ struct AgentsSettingsView: View {
         }
         .formStyle(.grouped)
         .settingsScrollTarget(.agents)
+        .onAppear(perform: refreshGrants)
+        .onReceive(grantTimer) { _ in refreshGrants() }
         .settingsEditorPanel(item: $editor) { target in
             AgentHarnessEditor(
                 target: target,
@@ -36,7 +41,7 @@ struct AgentsSettingsView: View {
                 pendingRemoval = nil
             }
         } message: { _ in
-            Text("Its sessions stay in the Agents window, and nothing on disk is deleted.")
+            Text("Its sessions stay in history and come back if you add the adapter again.")
         }
     }
 
@@ -46,37 +51,32 @@ struct AgentsSettingsView: View {
 
     private var adapters: some View {
         Section {
-            let resolved = store.configuration.resolved()
-            if resolved.isEmpty {
-                Text("No adapters enabled.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(resolved) { harness in
-                    let adapter = store.configuration.custom.first { $0.id == harness.id }
-                    AdapterRow(
-                        harness: harness,
-                        status: mainApp.status.agentInstallations.first { $0.harnessID == harness.id },
-                        isEnabled: Binding(
-                            get: { store.override(for: harness.id)?.isEnabled ?? true },
-                            set: { enabled in
-                                var override =
-                                    store.override(for: harness.id)
-                                    ?? AgentHarnessConfiguration.Override()
-                                override.isEnabled = enabled
-                                store.setOverride(override, for: harness.id)
-                            }),
-                        onEdit: {
-                            guard let adapter else { return }
-                            editor = AgentHarnessEditorTarget(
-                                adapter: adapter, isNew: false,
-                                takenIDs: Set(store.configuration.custom.map(\.id))
-                                    .subtracting([adapter.id]))
-                        },
-                        onRemove: {
-                            guard let adapter else { return }
-                            pendingRemoval = adapter
-                        })
-                }
+            ForEach(store.configuration.all) { harness in
+                AdapterRow(
+                    harness: harness,
+                    status: mainApp.status.agentInstallations.first { $0.harnessID == harness.id },
+                    isEnabled: Binding(
+                        get: { store.override(for: harness.id)?.isEnabled ?? true },
+                        set: { enabled in
+                            var override =
+                                store.override(for: harness.id)
+                                ?? AgentHarnessConfiguration.Override()
+                            override.isEnabled = enabled
+                            store.setOverride(override, for: harness.id)
+                        }),
+                    onEdit: {
+                        guard let adapter = store.configuration.custom.first(where: { $0.id == harness.id })
+                        else { return }
+                        editor = AgentHarnessEditorTarget(
+                            adapter: adapter, isNew: false,
+                            takenIDs: Set(store.configuration.custom.map(\.id))
+                                .subtracting([adapter.id]))
+                    },
+                    onRemove: {
+                        guard let adapter = store.configuration.custom.first(where: { $0.id == harness.id })
+                        else { return }
+                        pendingRemoval = adapter
+                    })
             }
             Button {
                 editor = AgentHarnessEditorTarget(
@@ -93,16 +93,27 @@ struct AgentsSettingsView: View {
         } header: {
             SettingsSectionHeader(.agentsAdapters)
         } footer: {
-            Text("Adapters are the ACP commands SpeechCast offers as agents; nothing is launched to find them.")
+            Text("Adapters are the ACP commands SpeechCast offers as agents.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Nothing is launched to find them.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
     }
 
     private var computerUse: some View {
-        @Bindable var settings = settings
-        return Section {
-            Picker("Computer Use", selection: $settings.agentComputerUse) {
+        Section {
+            Picker(
+                "Computer Use",
+                selection: Binding(
+                    // An absent stored name shows as Off instead of an invisible selection.
+                    get: {
+                        let stored = settings.agentComputerUse
+                        return mainApp.status.computerUseChoices.contains { $0.name == stored } ? stored : ""
+                    },
+                    set: { settings.agentComputerUse = $0 })
+            ) {
                 Text("Off").tag("")
                 ForEach(mainApp.status.computerUseChoices) { choice in
                     Text(verbatim: choice.title).tag(choice.name)
@@ -110,7 +121,7 @@ struct AgentsSettingsView: View {
             }
             .accessibilityLabel("Preferred Computer Use server")
             permissionRow(
-                granted: Permissions.hasScreenRecording(),
+                granted: screenRecordingGranted,
                 subtitle: "Lets Computer Use read the screen.",
                 help: "Opens Privacy & Security › Screen Recording.",
                 symbol: "display", open: Permissions.openScreenRecordingSettings
@@ -118,7 +129,7 @@ struct AgentsSettingsView: View {
                 SettingsRowTitle(.agentsComputerUse, "Screen Recording")
             }
             permissionRow(
-                granted: Permissions.isAccessibilityTrusted(),
+                granted: accessibilityGranted,
                 subtitle: "Lets Computer Use click and type.",
                 help: "Opens Privacy & Security › Accessibility.",
                 symbol: "accessibility.fill", open: Permissions.openAccessibilitySettings
@@ -128,7 +139,10 @@ struct AgentsSettingsView: View {
         } header: {
             SettingsSectionHeader(.agentsComputerUse)
         } footer: {
-            Text("One server may see and control your Mac, confirmed again for each session.")
+            Text("One server may see and control your Mac.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("SpeechCast asks for permission again for every session.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -162,9 +176,16 @@ struct AgentsSettingsView: View {
         }
     }
 
+    private func refreshGrants() {
+        let recording = Permissions.hasScreenRecording()
+        if recording != screenRecordingGranted { screenRecordingGranted = recording }
+        let trusted = Permissions.isAccessibilityTrusted()
+        if trusted != accessibilityGranted { accessibilityGranted = trusted }
+    }
+
     private var diagnostics: some View {
         Section {
-            ForEach(store.configuration.resolved()) { harness in
+            ForEach(store.configuration.all) { harness in
                 DiagnosticRow(
                     harness: harness,
                     report: mainApp.status.agentHarnessReports[harness.id],
@@ -174,7 +195,10 @@ struct AgentsSettingsView: View {
         } header: {
             SettingsSectionHeader(.agentsDiagnostics)
         } footer: {
-            Text("A check starts the adapter once, creates no session and sends no prompt.")
+            Text("A check starts the adapter once.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("It creates no session and sends no prompt.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -228,6 +252,8 @@ private struct AdapterRow: View {
                     }
                 }
             }
+            // Dimmed, not disabled: the toggle has to stay reachable to re-enable the adapter.
+            .opacity(isEnabled ? 1 : 0.45)
         }
         .help(invocation)
     }

@@ -770,7 +770,10 @@ system-drawn and a pane reads exactly as macOS System Settings does.
 - **A row with a custom trailing control uses `SettingsRow`, not `LabeledContent`.** `LabeledContent`
   wraps its value in a selectable text field, which swallows the taps a `ShortcutRecorder` needs;
   the recorder renders but never starts recording. Stock `Toggle`/`Picker`/`Button` trailing content
-  is unaffected.
+  is unaffected. A row that *leads* with an icon tile and stacked title text (the Permissions pane's
+  rows, the Agents adapters) is the other shape: a `LabeledContent` whose label is that stack and
+  whose value holds the buttons or toggles — the rule guards the trailing side, which there holds no
+  recorder.
 - **`.settingsEnabled(_:)`, never a bare `.disabled(_:)`.** It dims as well as disables, so a
   switched-off row reads as unavailable rather than merely unresponsive.
 - **A segmented control that opens in a panel is a `SteadySegmentedPicker`.** The system control

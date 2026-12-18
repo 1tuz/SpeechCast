@@ -30,6 +30,10 @@ struct AgentSettingsTests {
             !store.configuration.resolved().contains { $0.id == "cursor" },
             "a disabled built-in leaves the resolution")
         check(store.configuration.resolved().count == AgentHarnessCatalog.builtIns.count - 1, "and only it")
+        check(
+            store.configuration.all.map(\.id) == AgentHarnessCatalog.builtIns.map(\.id)
+                && store.configuration.all.first { $0.id == "cursor" } != nil,
+            "but `all` keeps the disabled built-in, so its row and sessions stay reachable")
         // Re-enabling keeps the other fields an override may carry.
         var override = store.override(for: "cursor") ?? AgentHarnessConfiguration.Override()
         override.isEnabled = true

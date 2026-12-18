@@ -19293,54 +19293,54 @@
         }
       }
     },
-    "A check starts the adapter once, creates no session and sends no prompt.": {
+    "A check starts the adapter once.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Eine Prüfung startet den Adapter einmal, erzeugt keine Sitzung und sendet keinen Auftrag."
+            "value": "Eine Prüfung startet den Adapter einmal."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Una comprobación inicia el adaptador una vez, no crea ninguna sesión y no envía ningún mensaje."
+            "value": "Una comprobación inicia el adaptador una vez."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Une vérification lance l’adaptateur une fois, ne crée aucune session et n’envoie aucun message."
+            "value": "Une vérification lance l’adaptateur une fois."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "チェックはアダプタを一度起動するだけで、セッションを作成せずプロンプトも送信しません。"
+            "value": "チェックはアダプタを一度起動するだけです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "확인은 어댑터를 한 번 실행할 뿐 세션을 만들거나 프롬프트를 보내지 않습니다."
+            "value": "확인은 어댑터를 한 번 실행합니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uma verificação inicia o adaptador uma vez, não cria sessão e não envia nenhum pedido."
+            "value": "Uma verificação inicia o adaptador uma vez."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Проверка запускает адаптер один раз, не создаёт сессию и не отправляет запрос."
+            "value": "Проверка запускает адаптер один раз."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检查只会启动一次适配器，不创建会话，也不发送提示。"
+            "value": "检查只会启动一次适配器。"
           }
         }
       }
@@ -22035,54 +22035,54 @@
         }
       }
     },
-    "Adapters are the ACP commands SpeechCast offers as agents; nothing is launched to find them.": {
+    "Adapters are the ACP commands SpeechCast offers as agents.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Adapter sind die ACP-Befehle, die SpeechCast als Agenten anbietet; zu ihrer Suche wird nichts gestartet."
+            "value": "Adapter sind die ACP-Befehle, die SpeechCast als Agenten anbietet."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los adaptadores son los comandos ACP que SpeechCast ofrece como agentes; para encontrarlos no se inicia nada."
+            "value": "Los adaptadores son los comandos ACP que SpeechCast ofrece como agentes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les adaptateurs sont les commandes ACP que SpeechCast propose comme agents ; rien n’est lancé pour les trouver."
+            "value": "Les adaptateurs sont les commandes ACP que SpeechCast propose comme agents."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アダプタは、SpeechCastがエージェントとして提供するACPコマンドです。検索のために何かを起動することはありません。"
+            "value": "アダプタは、SpeechCastがエージェントとして提供するACPコマンドです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "어댑터는 SpeechCast가 에이전트로 제공하는 ACP 명령이며, 이를 찾기 위해 무언가를 실행하지는 않습니다."
+            "value": "어댑터는 SpeechCast가 에이전트로 제공하는 ACP 명령입니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os adaptadores são os comandos ACP que o SpeechCast oferece como agentes; nada é iniciado para encontrá-los."
+            "value": "Os adaptadores são os comandos ACP que o SpeechCast oferece como agentes."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Адаптеры — это команды ACP, которые SpeechCast предлагает как агентов; для их поиска ничего не запускается."
+            "value": "Адаптеры — это команды ACP, которые SpeechCast предлагает как агентов."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "适配器是 SpeechCast 作为智能体提供的 ACP 命令；查找它们不会启动任何程序。"
+            "value": "适配器是 SpeechCast 作为智能体提供的 ACP 命令。"
           }
         }
       }
@@ -27965,58 +27965,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "物质的量"
-          }
-        }
-      }
-    },
-    "An adapter with this name already exists.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ein Adapter mit diesem Namen existiert bereits."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ya existe un adaptador con este nombre."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Un adaptateur portant ce nom existe déjà."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "この名前のアダプタはすでに存在します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 이름의 어댑터가 이미 있습니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Já existe um adaptador com esse nome."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Адаптер с таким названием уже существует."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已存在同名的适配器。"
           }
         }
       }
@@ -87904,6 +87852,58 @@
         }
       }
     },
+    "It creates no session and sends no prompt.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie erzeugt keine Sitzung und sendet keinen Auftrag."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No crea ninguna sesión y no envía ningún mensaje."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elle ne crée aucune session et n’envoie aucun message."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションは作成されず、プロンプトも送信されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션을 만들거나 프롬프트를 보내지 않습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não cria sessão e não envia nenhum pedido."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Она не создаёт сессию и не отправляет запрос."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它不创建会话，也不发送提示。"
+          }
+        }
+      }
+    },
     "It’s free on this Mac, and you can change it anytime.": {
       "localizations": {
         "de": {
@@ -88414,54 +88414,54 @@
         }
       }
     },
-    "Its sessions stay in the Agents window, and nothing on disk is deleted.": {
+    "Its sessions stay in history and come back if you add the adapter again.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Seine Sitzungen bleiben im Fenster der Agenten, und auf der Festplatte wird nichts gelöscht."
+            "value": "Seine Sitzungen bleiben in der Historie und kommen zurück, wenn du den Adapter wieder hinzufügst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sus sesiones siguen en la ventana de agentes y no se borra nada del disco."
+            "value": "Sus sesiones siguen en el historial y vuelven si añades el adaptador de nuevo."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ses sessions restent dans la fenêtre Agents et rien n’est supprimé du disque."
+            "value": "Ses sessions restent dans l’historique et reviennent si vous ajoutez de nouveau l’adaptateur."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "そのセッションはエージェントウィンドウに残り、ディスク上のものは削除されません。"
+            "value": "セッションは履歴に残っており、同じアダプタを追加し直すと戻ります。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "세션은 에이전트 창에 그대로 남으며 디스크의 어떤 것도 삭제되지 않습니다."
+            "value": "세션은 기록에 남아 있으며, 어댑터를 다시 추가하면 돌아옵니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "As sessões dele continuam na janela Agentes e nada no disco é apagado."
+            "value": "As sessões dele continuam no histórico e voltam se você adicionar o adaptador de novo."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Его сессии останутся в окне агентов, и ничего на диске удалено не будет."
+            "value": "Его сессии остаются в истории и вернутся, если снова добавить адаптер."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其会话仍保留在智能体窗口中，磁盘上不会删除任何内容。"
+            "value": "其会话仍保留在历史记录中，重新添加适配器后即会恢复。"
           }
         }
       }
@@ -103711,58 +103711,6 @@
         }
       }
     },
-    "No adapters enabled.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Adapter aktiviert."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No hay adaptadores activados."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aucun adaptateur activé."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有効なアダプタはありません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "활성화된 어댑터가 없습니다."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum adaptador ativado."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Адаптеры не включены."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有已启用的适配器。"
-          }
-        }
-      }
-    },
     "No AI provider configured": {
       "localizations": {
         "de": {
@@ -112129,6 +112077,58 @@
         }
       }
     },
+    "Nothing is launched to find them.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu ihrer Suche wird nichts gestartet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para encontrarlos no se inicia nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n’est lancé pour les trouver."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索のために何かを起動することはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이를 찾기 위해 무언가를 실행하지는 않습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada é iniciado para encontrá-los."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для их поиска ничего не запускается."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找它们不会启动任何程序。"
+          }
+        }
+      }
+    },
     "Nothing is loaded or sent while it is off.": {
       "localizations": {
         "de": {
@@ -115003,106 +115003,106 @@
         }
       }
     },
-    "One argument per line. The command runs on this Mac with your own account.": {
+    "One argument per line.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Argument pro Zeile. Der Befehl läuft auf diesem Mac mit deinem eigenen Konto."
+            "value": "Ein Argument pro Zeile."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un argumento por línea. El comando se ejecuta en este Mac con tu propia cuenta."
+            "value": "Un argumento por línea."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un argument par ligne. La commande s’exécute sur ce Mac avec votre propre compte."
+            "value": "Un argument par ligne."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "引数は1行に1つです。コマンドはこのMac上であなたのアカウントで実行されます。"
+            "value": "引数は1行に1つです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "인수는 한 줄에 하나씩 입력합니다. 명령은 이 Mac에서 사용자 본인의 계정으로 실행됩니다."
+            "value": "한 줄에 하나의 인수를 입력합니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um argumento por linha. O comando é executado neste Mac com a sua própria conta."
+            "value": "Um argumento por linha."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "По одному аргументу в строке. Команда выполняется на этом Mac от вашего имени."
+            "value": "По одному аргументу в строке."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每行一个参数。命令将以你本人的账户在这台 Mac 上运行。"
+            "value": "每行一个参数。"
           }
         }
       }
     },
-    "One server may see and control your Mac, confirmed again for each session.": {
+    "One server may see and control your Mac.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ein Server darf deinen Mac sehen und steuern, und das wird für jede Sitzung erneut bestätigt."
+            "value": "Ein Server darf deinen Mac sehen und steuern."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un servidor puede ver y controlar tu Mac, y se confirma de nuevo en cada sesión."
+            "value": "Un servidor puede ver y controlar tu Mac."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Un serveur peut voir et contrôler votre Mac, à confirmer à nouveau à chaque session."
+            "value": "Un serveur peut voir et contrôler votre Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1つのサーバーがあなたのMacを確認・操作できます。セッションごとに再度確認されます。"
+            "value": "1つのサーバーがあなたのMacを確認・操作できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "한 서버가 내 Mac을 보고 제어할 수 있으며, 세션마다 다시 확인됩니다."
+            "value": "한 서버가 내 Mac을 보고 제어할 수 있습니다."
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Um servidor pode ver e controlar seu Mac, com confirmação nova a cada sessão."
+            "value": "Um servidor pode ver e controlar seu Mac."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Один сервер сможет видеть ваш Mac и управлять им; подтверждение запрашивается для каждой сессии."
+            "value": "Один сервер сможет видеть ваш Mac и управлять им."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一台服务器可以查看并控制你的 Mac，每个会话都会再次确认。"
+            "value": "一台服务器可以查看并控制你的 Mac。"
           }
         }
       }
@@ -152370,6 +152370,58 @@
         }
       }
     },
+    "SpeechCast asks for permission again for every session.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast fragt für jede Sitzung erneut um Erlaubnis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast pide permiso de nuevo en cada sesión."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast redemande l’autorisation à chaque session."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCastはセッションごとに再度許可を求めます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast는 세션마다 다시 권한을 요청합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O SpeechCast pede permissão de novo a cada sessão."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast запрашивает разрешение заново для каждой сессии."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SpeechCast 会为每个会话再次请求许可。"
+          }
+        }
+      }
+    },
     "SpeechCast can’t open this link": {
       "localizations": {
         "de": {
@@ -158713,6 +158765,58 @@
         }
       }
     },
+    "That name is already taken.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Name ist bereits vergeben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ese nombre ya está en uso."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce nom est déjà pris."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その名前はすでに使われています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 이름은 이미 사용 중입니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esse nome já está em uso."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это название уже занято."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该名称已被使用。"
+          }
+        }
+      }
+    },
     "That pair cannot be used": {
       "localizations": {
         "de": {
@@ -159971,6 +160075,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "命令已退出，状态码 %d。"
+          }
+        }
+      }
+    },
+    "The command runs on this Mac with your own account.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Befehl läuft auf diesem Mac mit deinem eigenen Konto."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El comando se ejecuta en este Mac con tu propia cuenta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La commande s’exécute sur ce Mac avec votre propre compte."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コマンドはこのMac上であなたのアカウントで実行されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "명령은 이 Mac에서 사용자 본인의 계정으로 실행됩니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O comando é executado neste Mac com a sua própria conta."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда выполняется на этом Mac от вашего имени."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令将以你本人的账户在这台 Mac 上运行。"
           }
         }
       }
