@@ -99,13 +99,19 @@ struct AgentHarnessTests {
         // A typed name wins over the title.
         precondition(ComputerUsePolicy.action(of: call(["name": .string("see"), "title": .string("click things")]))
             == .observe)
-        // Unknown tool names: a verb prefix decides, otherwise they may control.
+        // Unknown tool names: verbs matched on tokens decide, otherwise they may control.
         precondition(ComputerUsePolicy.action(of: call(["name": .string("read_file")])) == .observe)
         precondition(ComputerUsePolicy.action(of: call(["name": .string("write_file")])) == .actuate)
         precondition(ComputerUsePolicy.action(of: call(["name": .string("search_web")])) == .observe)
         precondition(ComputerUsePolicy.action(of: call(["name": .string("run_command")])) == .actuate)
         precondition(ComputerUsePolicy.action(of: call(["name": .string("delete_item")])) == .actuate)
-        precondition(ComputerUsePolicy.action(of: call(["name": .string("take_screenshot")])) == .actuate)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("take_screenshot")])) == .observe)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("get_screen")])) == .observe)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("click_element")])) == .actuate)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("ui_click")])) == .actuate)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("list_windows")])) == .observe)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("move_mouse")])) == .actuate)
+        precondition(ComputerUsePolicy.action(of: call(["name": .string("somethingelse")])) == .actuate)
         precondition(ComputerUsePolicy.action(of: call([:])) == .actuate)
 
         // MCP naming: server field, a "<server>__tool" token, or a "<server>: " title prefix.
@@ -127,8 +133,8 @@ struct AgentHarnessTests {
         precondition(!ComputerUsePolicy.isComputerUse(call(["name": .string("_peekaboo")]), server: "peekaboo"))
         let titled = call(["name": .null, "title": .string("Peekaboo: see")])
         precondition(ComputerUsePolicy.isComputerUse(titled, server: "peekaboo"))
-        // A title-only call carries no tool name, so its action is the default.
-        precondition(ComputerUsePolicy.action(of: titled) == .actuate)
+        // A title-only call classifies by the tokens of its title.
+        precondition(ComputerUsePolicy.action(of: titled) == .observe)
         precondition(!ComputerUsePolicy.isComputerUse(call(["name": .string("exec_command")]), server: "peekaboo"))
 
         // Agent activity: nil for idle, ready and failed; a running tool call titles it.

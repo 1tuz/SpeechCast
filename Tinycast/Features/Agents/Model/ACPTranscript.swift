@@ -7,7 +7,7 @@ struct ACPTranscript: Equatable, Sendable, Codable {
         case thought(Thought)
         case tool(ACPToolCall)
         case notice(ACPNotice)
-        case status(Status)
+        case status(String, Status)
 
         var id: String {
             switch self {
@@ -16,7 +16,7 @@ struct ACPTranscript: Equatable, Sendable, Codable {
             case .thought(let thought): thought.id
             case .tool(let call): call.id
             case .notice(let notice): notice.id
-            case .status: UUID().uuidString
+            case .status(let id, _): id
             }
         }
     }
@@ -77,7 +77,7 @@ struct ACPTranscript: Equatable, Sendable, Codable {
     }
 
     mutating func note(_ status: Status) {
-        open(.status(status))
+        open(.status(UUID().uuidString, status))
     }
 
     mutating func endTurn() {

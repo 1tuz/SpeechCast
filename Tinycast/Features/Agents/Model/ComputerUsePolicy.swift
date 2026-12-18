@@ -25,7 +25,7 @@ enum ComputerUsePolicy {
         "verify", "find", "search",
     ]
 
-    /// Unknown tool names may control the Mac, so an unmatched name actuates.
+    /// Unknown tool names may control the Mac, so an unmatched name actuates; an actuate match wins.
     static func action(of call: ACPToolCall) -> Action {
         let name = (call.tool ?? call.title).lowercased()
         if actuatingTools.contains(name) { return .actuate }
@@ -36,9 +36,16 @@ enum ComputerUsePolicy {
             }
             return .actuate
         }
-        if actuatingVerbs.contains(where: name.hasPrefix) { return .actuate }
-        if observingVerbs.contains(where: name.hasPrefix) { return .observe }
-        return .actuate
+        let tokens = name.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        let actuating = tokens.contains { matches(actuatingVerbs, token: $0) }
+        let observing = tokens.contains { matches(observingVerbs, token: $0) }
+        return observing && !actuating ? .observe : .actuate
+    }
+
+    // A verb matches a token on equality, or as a prefix reaching at least four characters into it
+    // (`screenshot` via `screen`); shorter overlaps fall through to the actuate default.
+    private static func matches(_ verbs: Set<String>, token: String) -> Bool {
+        verbs.contains(token) || verbs.contains { token.hasPrefix($0) && token.count - $0.count >= 4 }
     }
 
     /// The server match, a `<server>__tool`-style name token, or a `"<server>: "` title prefix.

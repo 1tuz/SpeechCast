@@ -244,6 +244,12 @@ struct ACPTranscriptTests {
         transcript.note(.info("reconnected"))
         precondition(transcript.items.count == 4)
         precondition(transcript.items[0].id.isEmpty == false && transcript.items[1].id.isEmpty == false)
+        // A noted status item keeps one stable id across reads and a Codable round trip.
+        precondition(transcript.items[0].id == transcript.items[0].id
+            && transcript.items[0].id != transcript.items[1].id)
+        let noted = try JSONDecoder().decode(ACPTranscript.Item.self,
+                                             from: try JSONEncoder().encode(transcript.items[0]))
+        precondition(noted == transcript.items[0] && noted.id == transcript.items[0].id)
         transcript.apply(textChunk("agent_message_chunk", "text"))
         transcript.note(.info("note closes the streaming message"))
         precondition(message(item(transcript, 4))?.isStreaming == false)
