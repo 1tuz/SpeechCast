@@ -102,6 +102,8 @@ struct WidgetFace: View {
         case .docker: DockerWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
         case .ssh: SSHWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
         case .cicd: CIWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .aiSessions: AgentSessionsWidget(isExpanded: isExpanded)
+        case .aiUsage: AgentUsageWidget(isExpanded: isExpanded)
         case .quicklinks: QuicklinksWidget()
         case .snippets: SnippetsWidget()
         case .favorites: FavoritesWidget(wide: isExpanded || slot.span == .wide)

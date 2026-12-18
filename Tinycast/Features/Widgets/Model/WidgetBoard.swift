@@ -45,6 +45,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case docker
     case ssh
     case cicd
+    case aiSessions
+    case aiUsage
     case quicklinks
     case snippets
     case favorites
@@ -73,6 +75,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .docker: String(localized: "Docker")
         case .ssh: String(localized: "SSH")
         case .cicd: String(localized: "CI/CD")
+        case .aiSessions: String(localized: "AI Sessions")
+        case .aiUsage: String(localized: "AI Usage")
         case .quicklinks: String(localized: "Quicklinks")
         case .snippets: String(localized: "Snippets")
         case .favorites: String(localized: "Favorites")
@@ -101,6 +105,8 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .docker: "shippingbox.fill"
         case .ssh: "terminal"
         case .cicd: "arrow.triangle.branch"
+        case .aiSessions: "bubble.left.and.bubble.right"
+        case .aiUsage: "chart.bar"
         case .quicklinks: "link"
         case .snippets: "text.quote"
         case .favorites: "star"

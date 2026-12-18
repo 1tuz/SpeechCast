@@ -7,14 +7,15 @@ and the model calls what it wants. On an API route Tinycast is the MCP client; o
 Claude routes the vendor CLI is, and Tinycast supplies the servers and answers for them. OpenCode
 runs its own model loop but calls selected tools through Tinycast's per-turn local MCP bridge.
 `Features/MCP/` owns servers and knows nothing about chat; [AI](ai.md) owns tool calling but does
-not read MCP settings. `AIChatCoordinator.send` is the one place the two meet.
+not read MCP settings. `AIChatCoordinator.send` connects the chat route to MCP.
+[SpeechCast Agents](agents.md) can pass explicitly selected trusted local servers to a new ACP session.
 
 ## Invariants
 
 - **MCP is off out of the box, and off means fully off.** `AppSettings.mcpEnabled` is the flag and
   `MCPCoordinator.applyEnabled()` is the only place that projects it: no connection opened, no local
-  process resident, no tool named to any model. `aiEnabled` off does the same, because chat is the
-  only consumer. That reaches the Codex helper too, which keeps what it was launched with until it
+  process resident, no tool named to any model. Turning off `aiEnabled` does the same, including
+  for ACP sessions using shared servers. The Codex helper keeps what it was launched with until it
   exits: when MCP goes off, or a server it runs is removed, set to Never Allow or signed out of,
   `ChatGPTSubscriptionManager.dropWithdrawnServers` stops it between turns rather than leave the
   server process and any lent token in it for its ten idle minutes; a change made mid-turn leaves it
