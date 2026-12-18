@@ -109,10 +109,12 @@ struct ACPEventTests {
 
         // A tool call update: only a tool call id is required; status null leaves the field alone.
         guard case .toolCallUpdate(let updateID, let patch) = event(["sessionUpdate": .string("tool_call_update"),
-                                                                     "toolCallId": .string("t"), "status": .null])! else {
+                                                                     "toolCallId": .string("t"), "status": .null,
+                                                                     "rawInput": .null, "rawOutput": .null])! else {
             preconditionFailure()
         }
         precondition(updateID == "t" && patch.status == nil && patch.title == nil && patch.content == nil
+            && patch.rawInput == nil && patch.rawOutput == nil
             && patch.terminalOutput == nil && patch.terminalExitCode == nil)
         let updateMeta: JSONValue = .object(["terminal_output_delta": .object(["data": .string("more")]),
                                              "terminal_exit": .object(["exit_code": .number(0)])])

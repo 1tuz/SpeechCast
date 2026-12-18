@@ -32,7 +32,8 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
         let line: Int?
     }
 
-    /// Transient view of a `tool_call_update`; present fields replace, a JSON `null` clears, deltas append.
+    /// Transient view of a `tool_call_update`; present fields replace, a JSON `null` is omission like
+    /// for every other field, deltas append.
     struct Patch: Equatable, Sendable {
         let title: String?
         let name: String?
@@ -53,8 +54,8 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
             status = object["status"]?.stringValue.flatMap(Status.init(rawValue:))
             content = object["content"]?.arrayValue.map { $0.compactMap(ACPToolCall.content) }
             locations = object["locations"]?.arrayValue.map { $0.compactMap(ACPToolCall.location) }
-            rawInput = object.keys.contains("rawInput") ? object["rawInput"] : nil
-            rawOutput = object.keys.contains("rawOutput") ? object["rawOutput"] : nil
+            rawInput = ACPToolCall.rawField("rawInput", of: object)
+            rawOutput = ACPToolCall.rawField("rawOutput", of: object)
             let meta = object["_meta"]?.objectValue
             terminalOutput = meta?["terminal_output_delta"]?.objectValue?["data"]?.stringValue
             terminalExitCode = meta?["terminal_exit"]?.objectValue?["exit_code"]?.intValue
@@ -98,8 +99,8 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
         if let status = patch.status { self.status = status }
         if let content = patch.content { self.content = content }
         if let locations = patch.locations { self.locations = locations }
-        if let rawInput = patch.rawInput { self.rawInput = rawInput == .null ? nil : rawInput }
-        if let rawOutput = patch.rawOutput { self.rawOutput = rawOutput == .null ? nil : rawOutput }
+        if let rawInput = patch.rawInput { self.rawInput = rawInput }
+        if let rawOutput = patch.rawOutput { self.rawOutput = rawOutput }
         if let delta = patch.terminalOutput { terminalOutput = (terminalOutput ?? "") + delta }
         if let code = patch.terminalExitCode { terminalExitCode = code }
     }

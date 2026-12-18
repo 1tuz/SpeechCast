@@ -137,6 +137,14 @@ struct AgentHarnessTests {
         precondition(ComputerUsePolicy.action(of: titled) == .observe)
         precondition(!ComputerUsePolicy.isComputerUse(call(["name": .string("exec_command")]), server: "peekaboo"))
 
+        // A protocol-legal no-op update (rawInput/rawOutput null) leaves the reported input alone.
+        var patched = named
+        patched.apply(ACPToolCall.Patch(.object(["toolCallId": .string("t"), "status": .string("in_progress"),
+                                                 "rawInput": .null, "rawOutput": .null])))
+        precondition(patched.rawInput == named.rawInput && patched.rawOutput == nil
+            && patched.server == "peekaboo" && patched.tool == "click" && patched.status == .inProgress)
+        precondition(ComputerUsePolicy.isComputerUse(patched, server: "peekaboo"))
+
         // Agent activity: nil for idle, ready and failed; a running tool call titles it.
         func activity(_ state: AgentSessionState, running: ACPToolCall? = nil, computerUse: String? = nil,
                       planProgress: (done: Int, total: Int)? = nil) -> AgentActivity? {
