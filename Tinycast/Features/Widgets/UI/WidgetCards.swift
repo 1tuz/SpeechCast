@@ -737,8 +737,10 @@ private struct WeatherWidget: View {
     var onConfigure: () -> Void = {}
 
     var body: some View {
-        WidgetCardChrome(title: WidgetKind.weather.title, symbol: WidgetKind.weather.symbol) {
-            if slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        let city = slot.settings.weatherPlace.trimmingCharacters(in: .whitespacesAndNewlines)
+        let title = city.isEmpty ? WidgetKind.weather.title : widgets.cache.weatherBySlot?[slot.id]?.place ?? city
+        WidgetCardChrome(title: title, symbol: WidgetKind.weather.symbol) {
+            if city.isEmpty {
                 WidgetConfigureButton(action: onConfigure)
             } else if let weather = widgets.cache.weatherBySlot?[slot.id] {
                 let layout = span == .wide
@@ -763,11 +765,12 @@ private struct WeatherWidget: View {
                 Button("Retry") { widgets.retryWeather(slot.id) }
                     .buttonStyle(WidgetActionStyle())
             } else {
-                Text("Loading \(slot.settings.weatherPlace)…")
+                Text("Loading…")
                     .font(.caption)
                     .foregroundStyle(Theme.Colors.textTertiary)
             }
         }
+        .help(title)
     }
 }
 
