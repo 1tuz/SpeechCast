@@ -1402,6 +1402,7 @@ private struct KubernetesWidget: View {
                         } else if !isExpanded, let snapshot = widgets.kubernetes[slot.id] {
                             if let health = snapshot.health, let rollout = snapshot.rollout {
                                 Text("\(health) · \(rollout)").font(.caption2).foregroundStyle(healthColor(health)).lineLimit(1)
+                                KubernetesScale(counts: snapshot.podCounts)
                             }
                             let title = (slot.settings.kubernetesResource ?? .pods).title
                             let count = "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")"
@@ -1448,6 +1449,9 @@ private struct KubernetesWidget: View {
                                                 .foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                                         }
                                     }
+                                }
+                                if let snapshot = widgets.kubernetes[slot.id], snapshot.health != nil {
+                                    KubernetesScale(counts: snapshot.podCounts)
                                 }
                                 if let error = widgets.kubernetes[slot.id]?.error {
                                     WidgetState(message: error, symbol: "exclamationmark.triangle")
@@ -1889,5 +1893,30 @@ private struct WidgetJSONToggle: View {
                 failed = true
             }
         }
+    }
+}
+
+private struct KubernetesScale: View {
+    let counts: (ready: Int, pending: Int, error: Int)
+
+    var body: some View {
+        let total = max(1, counts.ready + counts.pending + counts.error)
+        let summary = [String(localized: "Ready"), String(localized: "Pending"), String(localized: "Error")]
+        let values = [counts.ready, counts.pending, counts.error]
+        let colors = [Theme.Widget.statusSuccess, Theme.Widget.statusPending, Theme.Widget.statusFailure]
+        let description = values.indices.map { summary[$0] + " " + String(values[$0]) }.joined(separator: " · ")
+        GeometryReader { proxy in
+            HStack(spacing: 0) {
+                ForEach(values.indices, id: \.self) { index in
+                    colors[index].frame(width: proxy.size.width * CGFloat(values[index]) / CGFloat(total))
+                }
+            }
+        }
+        .frame(height: Theme.Spacing.xs)
+        .background(Theme.Colors.textSecondary.opacity(0.15))
+        .clipShape(Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(description)
+        .help(description)
     }
 }

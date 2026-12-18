@@ -101,6 +101,7 @@ struct KubernetesWidgetSnapshot: Sendable {
     var workloads: [String] = []
     var rollout: String?
     var health: String?
+    var podCounts = (ready: 0, pending: 0, error: 0)
 
     static func fetch(executable: String, profile: WidgetKubernetesProfile, resource: WidgetKubernetesResource) -> Self {
         fetch(profile: profile, resource: resource) { query in
@@ -146,6 +147,7 @@ struct KubernetesWidgetSnapshot: Sendable {
         let desired = (deployment["spec"] as? [String: Any])?["replicas"] as? Int ?? 1
         let ready = status["readyReplicas"] as? Int ?? 0
         let updated = status["updatedReplicas"] as? Int ?? 0
+        let replicas = status["replicas"] as? Int ?? 0
         let unavailable = status["unavailableReplicas"] as? Int ?? 0
         let available = status["availableReplicas"] as? Int ?? 0
         let generation = (deployment["metadata"] as? [String: Any])?["generation"] as? Int ?? 0
@@ -153,7 +155,9 @@ struct KubernetesWidgetSnapshot: Sendable {
         let conditions = status["conditions"] as? [[String: Any]] ?? []
         let failedCondition = conditions.contains { ($0["type"] as? String == "Progressing" && $0["status"] as? String == "False")
             || ($0["type"] as? String == "ReplicaFailure" && $0["status"] as? String == "True") }
-        let failedPod = pods.contains { pod in
+        let active = pods.filter { ($0["metadata"] as? [String: Any])?["deletionTimestamp"] as? String == nil }
+        var counts = (ready: 0, pending: 0, error: 0)
+        func failed(_ pod: [String: Any]) -> Bool {
             let state = pod["status"] as? [String: Any] ?? [:]
             if state["phase"] as? String == "Failed" { return true }
             let containers = state["containerStatuses"] as? [[String: Any]] ?? []
@@ -165,9 +169,20 @@ struct KubernetesWidgetSnapshot: Sendable {
                     || exitCode != 0
             }
         }
+        for pod in active {
+            let state = pod["status"] as? [String: Any] ?? [:]
+            let conditions = state["conditions"] as? [[String: Any]] ?? []
+            if failed(pod) {
+                counts.error += 1
+            } else if conditions.contains(where: { $0["type"] as? String == "Ready" && $0["status"] as? String == "True" }) {
+                counts.ready += 1
+            } else {
+                counts.pending += 1
+            }
+        }
         let complete = observed >= generation && ready == desired && updated == desired
-            && available == desired && unavailable == 0
-        let health = failedCondition || failedPod ? String(localized: "Error") :
+            && replicas == desired && available == desired && unavailable == 0
+        let health = failedCondition || counts.error > 0 ? String(localized: "Error") :
             (complete ? String(localized: "Ready") : String(localized: "Pending"))
         let result: KubernetesCommandResult
         switch resource {
@@ -195,6 +210,7 @@ struct KubernetesWidgetSnapshot: Sendable {
         var snapshot = parse(result, resource: resource)
         snapshot.workloads = names
         snapshot.health = health
+        snapshot.podCounts = counts
         snapshot.rollout = "\(ready)/\(desired) · \(updated)/\(desired)"
         return snapshot
     }
