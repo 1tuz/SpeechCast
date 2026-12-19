@@ -356,7 +356,9 @@ enum FakeACPAgent {
                             computerTurnID = nil
                         }
                     }
-                    update(session, ["sessionUpdate": "current_mode_update", "currentModeId": mode])
+                    if script != "premode" {
+                        update(session, ["sessionUpdate": "current_mode_update", "currentModeId": mode])
+                    }
                     reply(id, [String: Any]())
                 case "session/list":
                     guard script == "probe" || script == "full" else { exit(20) }

@@ -48,6 +48,7 @@ final class AgentSession: Identifiable {
     @ObservationIgnored private var connection: ACPTransport?
     @ObservationIgnored private var operation: Task<Void, Never>?
     @ObservationIgnored private var remoteID: String?
+    @ObservationIgnored private var modeRevision = 0
     // Live tool-call ids mapped to whether they actuate the Mac; emptied when the call settles.
     private var openCalls: [String: Bool] = [:]
 
@@ -430,7 +431,15 @@ final class AgentSession: Identifiable {
             guard let transport = connection, let remoteID else {
                 throw ACPTransport.TransportError.notRunning
             }
+            modeRevision += 1
+            let revision = modeRevision
             _ = try await transport.request("session/set_mode", ["sessionId": remoteID, "modeId": id])
+            guard !Task.isCancelled, connection === transport, self.remoteID == remoteID,
+                  modeRevision == revision else { return }
+            if self.options?.currentModeID != id {
+                self.options?.setCurrentModeID(id)
+                changed()
+            }
             return
         }
         guard let modeOption = options.modeOption else { throw Failure.modeUnavailable }
@@ -537,6 +546,7 @@ final class AgentSession: Identifiable {
         case .configOptions(let list):
             options?.replaceOptions(list)
         case .currentMode(let id):
+            modeRevision += 1
             options?.setCurrentModeID(id)
         case .usage(let usage):
             self.usage = usage.size > 0 ? usage : nil
