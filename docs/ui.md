@@ -431,7 +431,8 @@ harness's long choice name cannot stretch a row; the menu's own rows carry the f
 resumable session that ran with tools carries
 the reconnect bar above the composer: a `cardFill` card holding the question, one checkbox per
 offered server (the backend's wearing its "Computer Use" badge) and plain bordered buttons, with
-"Resume" prominent — the titled window's own controls, not palette chrome. Ending a turn is
+"Resume" prominent. While the bar is present, it owns both resume actions. The header and
+session menu offer plain Resume only when there are no tools to choose. Ending a turn is
 "Stop" everywhere: the sidebar and header menus, the floating panel, the composer disc's tooltip,
 and "Stop ⌘." in the toolbar's window menu, whose other item is "Agents Settings"; a session's own
 actions stay on its header and its sidebar row. "Forget Session…" asks before it deletes, like

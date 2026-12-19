@@ -564,10 +564,10 @@ final class AgentSession: Identifiable {
         let settled = call.status == .completed || call.status == .failed
         let before = state
         if settled {
+            if actuates && call.status == .completed { hasControlledComputer = true }
             openCalls.removeValue(forKey: call.id)
         } else {
             openCalls[call.id] = actuates
-            if actuates { hasControlledComputer = true }
         }
         // Only the approval and Mac-control flips notify; streamed chunks never do.
         if state != before {
@@ -594,7 +594,9 @@ final class AgentSession: Identifiable {
     private func fail(_ message: String, over transport: ACPTransport) {
         guard connection === transport else { return }
         stop()
-        let reason = String(message.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) || $0 == "\n" }.prefix(1000))
+        let reason = String(message.unicodeScalars.prefix(1000).filter {
+            !CharacterSet.controlCharacters.contains($0) || $0 == "\n"
+        })
         failure = reason
         transcript.note(.failure(reason))
         settledState = .failed

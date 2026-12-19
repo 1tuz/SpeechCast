@@ -22,7 +22,9 @@ enum AgentReconnectPolicy {
         let computerUse = record.computerUseServer.flatMap { name in
             granted.first { $0.name == name }
         }.flatMap { recorded in
-            availableComputerUse.first { $0.name == recorded.name && $0.command == recorded.command && $0.arguments == recorded.arguments }
+            availableComputerUse.first {
+                $0.name == recorded.name && $0.command == recorded.command && $0.arguments == recorded.arguments
+            }
         }
         guard !servers.isEmpty || computerUse != nil else { return nil }
         return AgentReconnectOffer(servers: servers, computerUse: computerUse)

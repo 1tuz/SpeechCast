@@ -133,8 +133,8 @@ off or missing is named on the row and header; a harness that cannot reconnect s
 Resume nor a reason. When the agent no longer has the session (`-32002`), the session id is
 dropped so Resume is not offered again. A resumable session that ever ran with tools carries the
 reconnect bar above the composer: one checkbox per offered server — the offer basis is everything
-the task has ever been granted, matched by name and command, filtered to what is still eligible
-today — plus the Computer Use backend. **"Resume Without Tools" loses nothing permanently**: the
+the task has ever been granted, matched by name, command and arguments, filtered to what is
+still eligible today — plus the Computer Use backend. **"Resume Without Tools" loses nothing permanently**: the
 offer basis only grows, so the next resume offers the tools again; what the latest run received
 is stated separately by the read-only Tools and Computer Use menus. A Computer Use choice in the
 bar confirms exactly as a new task does. Nothing is re-granted that is no longer eligible.
@@ -176,7 +176,8 @@ advertised.
 | No control | fork, delete, logout, HTTP/SSE MCP, audio and embedded-context prompts are parsed and pinned, and nothing offers them yet | `sessionCapabilities.fork`/`.delete`, `auth.logout`, `mcpCapabilities.*`, `promptCapabilities.audio`/`.embeddedContext` |
 
 A session keeps its options current: the setup answers carry them inline, `config_option_update`
-replaces them, and `current_mode_update` names the active mode. A chosen mode is a
+replaces them, and `current_mode_update` names the active mode. A successful `session/set_mode`
+reply confirms the most recent selection even when the adapter omits the update event. A chosen mode is a
 precondition — applied before the first prompt, because the mode switch is a safety choice for
 the task's main turn. When the agent refuses it, the session reports the refusal as a status row
 and does not run the turn; the new-task draft, images and choices stay, handed to the opened
@@ -252,7 +253,9 @@ session, titled "This session can see and control your Mac." and stating what th
 do, the harness, the working directory, the exact backend command, and which of the two macOS
 permissions is still missing, read through the system at the moment the dialog opens. The
 composer's Computer Use menu footer states both permissions and opens the matching pane for a
-missing one. The session header carries a "Used Mac control" note once the backend has actuated.
+missing one. The header shows "Used Mac control" after the harness reports a completed control
+call. Startup and inspection are observational. A failed call does not set the badge. Only
+independent verification can establish what changed on the desktop.
 
 "Agent is working" and "Controlling your Mac" are different states of the same turn: the state
 flips only while an open tool call from the granted backend actuates (clicks, types, and the
@@ -279,7 +282,8 @@ Two scenarios, kept apart:
   committed to the draft — the finished transcript lands in the new-task draft for review, or in
   the session draft where recording began. If that session is forgotten, the result is discarded.
   Sending is blocked until recognition finishes. It bypasses command matching, Quick AI auto-send
-  and dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
+  and dictation insertion. Leaving the new-task screen cancels a recording started there.
+  Closing the window cancels any unfinished agent recording.
 - **Voice commands open the window** — the phrase "покажи агентов" (and its variants) runs the
   `SpeechCast Agents` command, which opens the window. No phrase starts an agent task or a
   dictation. Pinned in `VoiceCommandTests`; the phrases reuse the Speech Runtime command
@@ -304,21 +308,26 @@ card starts a provider or estimates usage.
 
 ## Verified on this Mac
 
-A record of 2026-12-19 on the development Mac, from the live pass of that date — a later pass
-after the screen unlocks will extend it:
+The 2026-12-19 pass used the signed Debug app and its own preferences. The following actions ran
+through the Agents window.
 
-Verified for real: the signed Debug build compiled and launched (`com.tinycast.app.dev`), and
-the Agents window was created through the app's own Window menu (it could not be shown — the
-GUI session was locked, so no on-screen scenario ran); bounded ACP handshakes with
-`codex-acp` 2.16.1 (4 modes, a model select, `auth/status` answering `unknown` — which is why no
-account label shows) and `opencode acp` 2.4.6 (no `options` — so no model or mode menus, and its
-sign-in state only via the error path); Peekaboo serving 26 MCP tools with all three macOS
-permissions granted for its own process; `VoiceCommandTests` passing, including the agents
-phrases; and the real Speech Runtime client path executing up to its connection failure.
+- The toolbar opened Settings at Agents. A fresh Codex diagnostic reported nine models,
+  image input and session recovery. A stored session with a reconnect offer presented one
+  Resume action for its selected tools alongside Resume Without Tools.
+- Codex ACP 2.16.1 created a scratch file and read it back. In Read-only mode, Deny Once left a
+  second file absent and Allow Once produced the expected contents in a third file. Stop cancelled
+  a turn. After an app restart, Resume restored the conversation and the agent recalled the original
+  line without reading the file again. A confirmed mode change updated both menus.
+- OpenCode 2.4.6 offered no model or mode before starting. Its live session supplied both menus.
+  After Close and Resume it repeated the earlier answer from the conversation.
+- On a live Codex turn, AI Sessions displayed the task and running state. AI Usage displayed the
+  same 8% context reading. This check covered the two cards on a temporary Debug board.
+- Peekaboo received an explicit grant at start and a fresh grant on Resume. Through the MCP
+  `app` tool, the agent quit a disposable test process each time. Both processes exited normally.
+  Accessibility inspection failed in the adapter's process chain, so text entry remains unverified.
+  The background backend declined a cold launch. No macOS privacy grants were changed.
 
-Not run, with the reason: every on-screen scenario (start a task, approvals, cancel, restore,
-Computer Use through the product, widgets, the Settings pane) — the GUI session was locked;
-end-to-end transcription — the Speech Runtime daemon was stopped; microphone dictation — no
-audio input device on this Mac; GLM, Freefall and cursor-agent — not installed or broken
-(cursor-agent's bundled Node is missing). Not verified with a live installation: Freefall as a
-Computer Use backend; no claim below this line rests on it.
+A separate local test passed synthesized PCM through `SpeechRuntimeTranscriber` and Speech Runtime
+with GigaAM v3. It produced a final transcript with one word misrecognized. No input device was
+available for a microphone-to-composer test. GLM and Freefall were unavailable. Cursor's bundled
+Node executable was missing.

@@ -161,7 +161,7 @@ private struct AgentSessionDetailView: View {
                     .truncationMode(.tail)
             }
             Spacer(minLength: 0)
-            if coordinator.canResume(session) {
+            if coordinator.canResume(session), coordinator.reconnectOffer(for: session) == nil {
                 Button("Resume") {
                     Task { await coordinator.resume(session, servers: [], computerUse: nil) }
                 }

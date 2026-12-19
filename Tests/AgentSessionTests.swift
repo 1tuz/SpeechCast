@@ -14,6 +14,7 @@ struct AgentSessionTests {
         try await reconnectPaths()
         try await resumeRecordsThisRunsGrants()
         try await storedTranscriptResume()
+        try computerUseClassification()
         try await computerUseTracking()
         try await turnEndNotification()
         try await quotaStopsWithTheSession()
@@ -310,6 +311,15 @@ struct AgentSessionTests {
         try expect(session.transcript.plainText.contains("stored question"))
         // The resume response carries no options, so the snapshot's restored options survive.
         try expect(session.options?.mode?.id == "ask")
+    }
+
+    static func computerUseClassification() throws {
+        for name in ["mcp__peekaboo__startup", "peekaboo: inspect_ui", "mcp__peekaboo__inspect_ui"] {
+            let call = ACPToolCall(.object(["toolCallId": .string("test"), "title": .string(name)]))!
+            try expect(ComputerUsePolicy.action(of: call) == .observe, "\(name) is observation")
+        }
+        let call = ACPToolCall(.object(["toolCallId": .string("test"), "title": .string("peekaboo: click")]))!
+        try expect(ComputerUsePolicy.action(of: call) == .actuate)
     }
 
     @MainActor

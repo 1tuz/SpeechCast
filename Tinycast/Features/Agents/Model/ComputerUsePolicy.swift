@@ -12,7 +12,7 @@ enum ComputerUsePolicy {
         "browser",
     ]
     private static let observingTools: Set<String> = [
-        "image", "see", "inspect_ui", "verify_state", "clipboard", "permissions", "sleep", "analyze", "capture",
+        "startup", "image", "see", "inspect_ui", "verify_state", "clipboard", "permissions", "sleep", "analyze", "capture",
     ]
     private static let multiActionTools: Set<String> = ["window", "app", "menu", "dialog", "space", "dock"]
     private static let observingActions: Set<String> = ["list", "inspect", "status", "get"]
@@ -27,7 +27,9 @@ enum ComputerUsePolicy {
 
     /// Unmatched tool names may control the Mac, so they actuate; a match wins.
     static func action(of call: ACPToolCall) -> Action {
-        let name = (call.tool ?? call.title).lowercased()
+        let rawName = (call.tool ?? call.title).lowercased()
+        let name = rawName.components(separatedBy: "__").last?
+            .components(separatedBy: ": ").last ?? rawName
         if actuatingTools.contains(name) { return .actuate }
         if observingTools.contains(name) { return .observe }
         if multiActionTools.contains(name) {

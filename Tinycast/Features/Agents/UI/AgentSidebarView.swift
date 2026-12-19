@@ -121,7 +121,7 @@ struct AgentSessionActions: View {
             Divider()
         }
         // The same explicit question the header asks, so the row never offers a silent no-op.
-        if coordinator.canResume(session) {
+        if coordinator.canResume(session), coordinator.reconnectOffer(for: session) == nil {
             Button("Resume", systemImage: "play") {
                 Task { await coordinator.resume(session, servers: [], computerUse: nil) }
             }
