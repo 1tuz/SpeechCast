@@ -25,7 +25,8 @@ local speech recognition, automation, AI actions, and developer utilities.
   Speech Runtime manages the models; SpeechCast is the command and interaction client.
 - **Automate:** quicklinks, snippets, shell commands, hotkeys, Apple Shortcuts,
   workflows, and window management.
-- **Work with AI:** Quick AI, text actions, chat, and configurable providers.
+- **Work with AI:** Quick AI, text actions, chat, SpeechCast Agents (run ACP agents such as
+  Codex or OpenCode on your Mac and watch them work), and configurable providers.
   AI features are optional and are not the local transcription engine.
 - **Extend:** run compatible Raycast extensions with native SwiftUI rendering.
 - **Stay native:** Swift 6, SwiftUI and AppKit, with no Electron. macOS 26 or later.

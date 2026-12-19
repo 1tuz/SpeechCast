@@ -41,8 +41,12 @@ with its profile. SSH aliases are shared, with favorites and the terminal select
 The Kubernetes card uses read-only kubectl invocations with an explicit kubeconfig, context and
 namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. The compact card
 reads as two labelled facts: Pods — the ready/pending/error scale and "3/3 ready" in the pods' own
-tone — and Rollout — "2/3 updated" with the status word Ready, Updating or Failed. The expanded
-card repeats that word beside the workload menu and states its counts labelled: the resource's
+tone — and Rollout — "2/3 updated" with the status word Ready, Updating or Failed. Pod state and
+rollout progress are decided separately: the pods' tone is Failed when an error pod exists,
+Pending when one sits pending, otherwise success; the rollout word is derived from the deployment
+facts as an enum, never compared as text. Every status word renders as `WidgetStatus`, a dot in
+its tone colour beside the word — `Theme.Widget.statusSuccess`/`statusPending`/`statusFailure`.
+The expanded card repeats that word beside the workload menu and states its counts labelled: the resource's
 title with its row count, then "3 desired · 3/3 ready · 3/3 updated". Expand the card to
 choose a Deployment, inspect ready and updated replica counts against the desired size, list pods
 matching its selector or read their recent logs. Events are scoped to that Deployment and those
@@ -86,11 +90,13 @@ AI Sessions opens [SpeechCast Agents](agents.md) and shows what a real session i
 compact card picks the session that needs the user first — awaiting approval, then controlling the
 Mac, then a running turn, then the most recent — and draws its status word, task, harness and
 project, live activity and a context gauge captioned "Context" so its percentage cannot read as
-task progress. The expanded card lists active sessions first, then recent
+task progress. A row's status word takes the session state's tone — working reads as success,
+approval and Mac control as pending, failure as failure, idle as neutral. The expanded card lists active sessions first, then recent
 ones, and a row's menu offers Stop and Close. AI Usage shows a row per connected session's
 context, the agent's own quota meters when it reports them (label, percent, reset time), and
 current plan windows from the existing usage monitor. Failed,
-stale and expired readings are omitted. Neither card runs an agent.
+stale and expired readings are omitted: a plan window older than 15 minutes or already past its
+reset drops out. Neither card runs an agent.
 
 ## JSON widgets
 

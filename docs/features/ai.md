@@ -680,8 +680,9 @@ the menu, as a native menu's click-away does.
 Eight more `@MainActor @Observable` types join the shared state: `AISettingsStore`, `ChatPresetStore`,
 `ChatGPTSubscriptionManager`, `InstalledAIManager`, `ChatHistoryStore`, `AIChatSurfacesState` (which
 owns every live `AIChatState`), `MCPSettingsStore` and `MCPServerManager`. `AIChatCoordinator` (the
-window, and every chat action either surface sends) is the nineteenth feature coordinator,
-`MCPCoordinator` the twentieth and `QuickAICoordinator` the twenty-first.
+window, and every chat action either surface sends), `MCPCoordinator` and `QuickAICoordinator` are
+three of the feature coordinators on `AppCore`
+([architecture.md](../architecture.md#single-owner-core) counts them all).
 
 ### Manual sweep
 

@@ -32,7 +32,12 @@ Independently of the folder tree, every mature subsystem has converged on the sa
 │ MeetingLink · MeetingEvent · UpcomingWindow · MeetingDay · MenuBarSummary  │
 │ AutoJoinPolicy · EventDraft · SupportReminderSchedule ·                    │
 │ MenuSearch{Item,Shortcut,Query,TreeNode,SnapshotPolicy,Target} ·           │
-│ WindowSwitch{Entry,Order,Query}                                            │
+│ WindowSwitch{Entry,Order,Query} ·                                          │
+│ Agents' ACP model (events, tool calls, plans, permissions, transcripts,    │
+│ capabilities, session options, auth, quota) · Agent{SessionList,           │
+│ SessionRecord,SessionState,Summary,ResumePolicy,PreflightPolicy,           │
+│ ProbeQueue,ReconnectPolicy,ComposerState,ComputerUseConsent} ·             │
+│ ComputerUse{Policy,Backend,Choice}                                         │
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ consumed by
 ┌─ EFFECT ─────────────────────────▼─────────────────────────────────────────┐
@@ -52,7 +57,7 @@ Independently of the folder tree, every mature subsystem has converged on the sa
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ published through
 ┌─ OBSERVABLE STATE ───────────────▼─────────────────────────────────────────┐
-│ 40 @MainActor @Observable stores, sessions, indices and State types        │
+│ 104 @MainActor @Observable stores, sessions, indices and State types       │
 └──────────────────────────────────┬─────────────────────────────────────────┘
                                    │ rendered by
 ┌─ VIEW ───────────────────────────▼─────────────────────────────────────────┐
@@ -96,7 +101,7 @@ app: the stores (`AppIndex`, `ClipboardStore`, `SnippetsStore`, `QuicklinkStore`
 `HotKeyManager`, `HyperKeyManager`, `RunningAppsMonitor`,
 `SnippetKeywordListener`), the shared state
 (`AppSettings`, `PaletteState`, `FileSearchSession`, `MenuSearchSession`, `UninstallSession`,
-`MeetingClock`), `NotesStore`, the twenty-one feature coordinators, and the
+`MeetingClock`), `NotesStore`, `AgentSettingsStore`, the forty-two feature coordinators, and the
 window controllers.
 
 `AppDelegate.applicationDidFinishLaunching` calls `AppCore.shared.start(launchedByUser:)` and nothing
@@ -160,10 +165,18 @@ or lifecycle wiring in the core.
   Markdown over the literal source, switches among local Markdown files and stays visible on focus
   loss. The displayed string is the canonical file source; there is no source/display mapping.
   See [features/notes.md](features/notes.md).
-- **AI Chat**: a titled `AppWindowController` window owned by `AIChatCoordinator`: an
-  `NSSplitViewController` with a collapsible sidebar of saved chats beside the open conversation, as
-  Settings is built. The conversation lives on `AppCore.aiChats`, not the window, so closing it cancels
-  nothing. Quick AI is the same feature's palette screen. See [features/ai.md](features/ai.md).
+- **AI Chat**: a titled `AppWindowController` window owned by `AIChatCoordinator`: the shared
+  `SidebarSplitViewController` (`Windows/SidebarSplitViewController.swift`) with a collapsible sidebar
+  of saved chats beside the open conversation, as Settings is built. The conversation lives on
+  `AppCore.aiChats`, not the window, so closing it cancels nothing. Quick AI is the same feature's
+  palette screen. See [features/ai.md](features/ai.md).
+- **SpeechCast Agents**: the same shell again — a titled `AppWindowController` window owned by
+  `AgentCoordinator` on the shared `SidebarSplitViewController` (autosave `SpeechCastAgents`), with
+  `AgentWindowChrome` owning its toolbar and chords. The `SpeechCast Agents` command
+  (`command:speechcast-agents`), a hotkey, the app's menu-bar item and the agents voice phrase all
+  land on `AgentCoordinator.show`; the rebound ⌘Q Close Window closes it beside the AI Chat
+  window. Sessions live on the coordinator, not the window, so closing it cancels nothing. See
+  [features/agents.md](features/agents.md).
 - **The main menu**: shaped by `TinycastApp`'s `.commands`, which rebinds ⌘Q to Close Window for the AI
   Chat window. It is only ever on screen while a titled window is open, so it is those windows' menu
   bar. It must stay declarative. Settings' process declares its own, in `SettingsApp`.
@@ -216,6 +229,10 @@ Three rules decide where new work runs:
   memory used, so work with a large passing peak gets a process that exits when the work ends. A headless
   Swift process also costs about 4 MB before it does anything, so always-on work joins a process that is
   already running rather than starting one of its own.
+- **An agent adapter is work, not a role.** The Agents feature runs installed third-party ACP agents as
+  child processes of the main app over stdio. They are not `ProcessRole`s: they hold none of SpeechCast's
+  grants, Keychain items or preferences, authenticate with their own accounts, and only what the user
+  picked leaves the app. See [features/agents.md](features/agents.md).
 
 `ProcessLink.spawn` starts any executable with a typed link on its stdin and stdout, and
 `App/ProcessLink+Role.swift` starts this one as a role. A role speaks this build's `Codable` types, so
@@ -276,7 +293,7 @@ and nothing is copied.
 
 ## Observation
 
-40 types are `@MainActor @Observable`. Nothing uses `ObservableObject` or `@Published`, and views read
+104 types are `@MainActor @Observable`. Nothing uses `ObservableObject` or `@Published`, and views read
 state through `@Environment` rather than `@EnvironmentObject`.
 
 Three things about this model are easy to get wrong:
@@ -338,7 +355,7 @@ Tinycast/
     PaletteRowIndex.swift   the flat selection index, palette-owned, so it sits at the top
     Launcher/ Clipboard/ Calculator/ Calendar/ Emoji/ FileSearch/ MenuSearch/ Notes/
     Quicklinks/ Snippets/ Uninstall/ SystemActions/ CustomCommands/ HotKeys/ Backup/
-    WindowManagement/ Onboarding/ Updates/ Support/ AI/ Settings/
+    WindowManagement/ Onboarding/ Updates/ Support/ AI/ Agents/ Settings/
     Extensions/
         Model/      pure: the harness inputs
         Service/    effects: stores, monitors, runners, AppKit glue

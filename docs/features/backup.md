@@ -24,6 +24,10 @@ forgotten.
   config must not be able to grant something the user never granted. `FallbackStore` is the second
   case: its order and checkboxes live on their own `UserDefaults` keys precisely so an import cannot
   arm **Run Shell Command** in someone's launcher. This change adds _content_, never a capability.
+  The Agents feature's keys are the newest examples: `agentHarnesses` names the commands this Mac
+  launches for adapters and `agentComputerUse` names a server allowed to drive it, so both are
+  excluded with those reasons (`agentComputerUse` still mirrors into `settings.json`, which a
+  backup never reads; see [agents.md](agents.md#settings-keys)).
 - **A ticked category applies only its own fields.** Import reads every JSON file back through
   `slice(for:)`, so a crafted `settings.json` that also names custom commands cannot restore them
   unless **Custom Commands** is ticked and `confirmExecutableImport` is answered. `BackupArchiveTests`

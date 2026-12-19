@@ -56,7 +56,7 @@ These are the things that quietly break the look if changed. Preserve them unles
   animations are on. Activity indicators — spinners and `symbolEffect` loaders —
   keep running, because they report work rather than move between states.
 - **A dialog has three independent axes; never let one infer another.** The **icon** (`DialogRequest.symbol`, required) is always the _subject's_ own glyph: a command being confirmed uses its `SystemAction.sfSymbol`, so the Restart dialog shows the same icon as the Restart row. Tone never picks an icon. The **tone** (`DialogTone`: `.neutral` / `.success` / `.danger`) tints only that glyph. The **button** takes its color from `DialogAction.Role` (`.standard` white / `.destructive` red / `.cancel` secondary), so a red-glyph security warning can still carry a plain white button, as "Import executable commands?" does.
-- **Resolve every glyph through `SymbolImage`, not `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those.
+- **A glyph from the icon pack renders through `SymbolImage`/`IconTile`, never `Image(systemName:)`.** Some catalog symbols are bundled assets in `Assets.xcassets` (`toggleBluetooth`), and `Image(systemName:)` silently renders nothing for those. Plain inline SF Symbols — chevrons, checkmarks, a row's small marks — follow the shipped practice of the surface they mirror: inline `Image(systemName:)` with a theme colour, as the chat transcript and composer these views lift from already do.
 - **↵ runs the primary action, Escape cancels, and Cancel always renders leading** (the left button), matching macOS convention. A button never prints its key cap; a deliberate hover reveals its outlined `KeyCapChip` in a `Tooltip`.
   Native launcher forms save with **⌘↵**; a textarea keeps Return for line breaks.
 - **In the palette, a hover label is SpeechCast's `tooltip`, never `.help()`**: an AppKit tooltip never appears while the app sits inactive behind the non-activating panel. A Settings window activates the app, so `.help()` shows there and stays the label to use. The tooltip hangs above its control by default; a control in the palette header passes `edge: .bottom`, since above it is off the window, and a label may run to several lines: the chat's attachment pill lists every staged name.
@@ -396,13 +396,13 @@ The SpeechCast Agents window is AI Chat's sibling on the same shell: the shared
 glyph slot shared by its sidebar and transcript rows is `transcriptGlyph 16`, a tool row rests at
 `toolRowHeight 22`, and badge text — the tool row's "Mac control" badge and the plan's progress
 caption — is `Typography.badge` (`caption2` semibold). A session's plan is a `cardFill` card pinned
-above the transcript so it stays visible while the agent works, and a pending approval is a
-`cardFill` card at the transcript's bottom edge, Cancel rendered leading, then the deny-kind
-options, then the allow-kind options trailing with Allow prominent; the parser carries any
-non-empty kind, and a kind the card does not know — a custom kind or a future ACP revision —
-trails them as a plain button named from the
-option, so every request stays answerable; the card shows the tool's
-input as the agent typed it — a command with its arguments, or a path — never raw JSON. Status
+above the transcript so it stays visible while the agent works. A pending approval is a
+`cardFill` card at the transcript's bottom edge, its buttons ordered by the option's kind and
+decided by the client: Cancel rendered leading, then the deny-kind options, then the allow-kind
+options trailing with Allow prominent. The parser carries any non-empty kind, and a kind the
+card does not know — a custom kind or a future ACP revision — trails them as a plain button
+named from the option, so every request stays answerable. The card shows the tool's input as
+the agent typed it — a command with its arguments, or a path — never raw JSON. Status
 rows read by consequence: a failure keeps its card, a stop reason, a cancellation or an
 informational note is a quiet glyph and line at a tool row's weight, and `end_turn` renders no
 row at all. An expanded thought wears the chat reasoning block: proportional secondary text
