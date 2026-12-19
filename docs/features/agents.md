@@ -1,184 +1,312 @@
 # SpeechCast Agents
 
+SpeechCast Agents runs installed ACP agents — Codex, Claude Code, OpenCode, and any custom
+adapter — as child processes over stdio, in the main app. SpeechCast is the ACP client only: it
+shows the conversation, answers permission requests, and passes MCP servers the user picked. The
+agent brings its own model, authentication, tools and approval policy; a working directory or a
+Git worktree restricts nothing.
+
 ## Invariants
 
-- The main process owns sessions. Opening the window discovers executables. Showing the new-task
-  screen for a selected adapter runs one handshake (`initialize`, `auth/status`, `session/options`)
-  to learn what it can do. Nothing sends a prompt, signs in, downloads a runtime or starts a model.
-  Closing the window leaves tasks running in SpeechCast.
-- The selected harness or adapter runs as the current user, using its own authentication, tools and
-  approval policy. A working directory or a Git worktree does not restrict filesystem access.
-- SpeechCast answers ACP permission requests only after an explicit selection. It advertises no
-  filesystem or terminal capabilities. Other incoming requests receive a method-not-found error.
-- For resumable sessions the channel's Application Support directory keeps `agent-sessions.json`
-  (local ID, harness, folder, agent session ID, titles, timestamps, and the granted MCP servers —
-  names, commands and arguments only), one bounded transcript file per session: the last 400
-  transcript items with oversized tool output and media elided, and `harness-reports.json` for the
-  preflight probe cache. No approval, stderr, server environment or credential is saved by this
-  feature. Agents can keep their own history.
-- Sign-in state comes from `auth/status` when the harness advertises it, or from a `-32000` error.
-  Signing in sends `authenticate` and then reopens the session; the harness process stays alive
-  meanwhile. Stop ends the current turn; Close ends the harness process.
+- The main process owns sessions; the Settings process never starts one. Closing the window
+  leaves tasks running; opening it locates executables and shows the new-task screen for a
+  selected adapter with one cached handshake behind it. Nothing sends a prompt, signs in,
+  downloads a runtime or starts a model except through an explicit task.
+- **Nothing launches a disabled adapter.** `enabledExecutable` is the one "enabled and installed"
+  fact every start and resume asks. Sessions of a disabled adapter stay listed, with the reason
+  on the row.
+- **Adapter state never deletes history.** A disabled or removed adapter's records are kept on
+  disk and relink when the adapter returns (custom ids derive from the title, so re-adding under
+  the same name relinks). Only Forget Session deletes, and it asks first.
+- **History persists a bounded transcript and the granted server names locally, and nothing
+  else.** The channel's Application Support directory keeps `agent-sessions.json` (at most 100
+  records: local id, harness, folder, agent session id, titles, timestamps, the launch line, and
+  the granted servers — names, commands and arguments only) and one transcript file per session
+  under `Agents/`: the last 400 transcript items with tool text capped at 16 KiB and oversized
+  media elided. No approval answer, no stderr, no server environment and no credential is ever
+  written by this feature. Agents keep their own history besides.
+- **The capability grants never travel.** `agentHarnesses` (custom adapters and enable flags) is
+  defaults-only: no `settings.json` key and excluded from backups, because an import must never
+  decide which program this Mac launches. `agentComputerUse` (the preferred Computer Use server)
+  mirrors into `settings.json` as `ai.agentComputerUse` so both processes read the same name, and
+  is excluded from backups for the same reason — and the stored name alone grants nothing: every
+  session confirms with "Allow once" before anything is granted.
+- SpeechCast answers an ACP permission request only after an explicit selection, and answers
+  malformed ones cancelled at once. It advertises no filesystem or terminal capabilities; any
+  other incoming request receives method-not-found.
+- A session's header, sidebar row and menus state one session's own facts — its grants, its
+  handshake, its resume blockers — read-only; the only editable grants are a new task's.
 
-## Using the manager
+## The window
 
-Open **SpeechCast Agents** from the launcher or menu bar. The window is a split view: Active and
-Recent sessions in the sidebar — Active holds the sessions that are busy or connected, and a
-failed or sign-in session stays Recent under its own state glyph — and the selected session's
-transcript, plan, approvals and composer
-on the right; with nothing selected, the right side is the new-task screen — a short prompt, the
-composer, and the recent projects as capsules beneath it. The composer's controls row shows only
-what the selected harness can do: the agent (installed, enabled adapters), an image attachment
-(only when `promptCapabilities.image` is advertised — for a new task by the preflight report, for
-a session by its own handshake), the MCP servers a task may receive, Computer Use while an
-eligible backend exists — for a session it names the backend that session runs, read-only, and
-the Tools control lists the servers it received — the project (recent projects by name over a
-truncated path, Choose Folder…, and the separate-worktree switch only while the folder is in a
-Git repository), the model and the mode — for a new task only when the report advertises
-`sessionCapabilities.options`, so a choice made there can actually be applied when the session
-opens; a session reads its own `session/options`. The context readout shows the session's
-`usage_update` figures with a ring. The microphone starts
-dictation into the active draft on the new-task screen. Staged pictures ride the prompt as ACP
-image blocks after the text, capped like the chat attachments they reuse. The optional worktree
-starts at detached HEAD under the channel’s Application Support directory in
-`Agent Worktrees/<session UUID>/<folder>`. Stop and Forget Session keep it. Remove Worktree and
-Forget Session each ask
-for confirmation. SpeechCast refuses removal when it contains changes or ignored files, or its HEAD
-history includes another commit. Reveal in Finder opens the folder. A worktree starts from
-committed files.
+Open **SpeechCast Agents** from the launcher (`command:speechcast-agents`), a hotkey, the app's
+menu-bar item, or the voice phrase. It is a titled `AppWindowController` window on the shared
+`SidebarSplitViewController`, autosaved as `SpeechCastAgents`.
 
-A session's header repeats its model and mode menus (from the session's own options, kept current
-by `config_option_update` and `current_mode_update`), states its working folder, and names the
-agent and account. A model or mode the agent refuses is reported as a status row in that session's
-transcript, never silently dropped.
+The sidebar splits into **Active** and **Recent**: Active holds sessions that are busy or
+connected — running, connecting, awaiting approval, controlling the Mac, or a ready session
+waiting to be used — and failed and sign-in sessions stay Recent under their own state glyph.
+"Active" promises work in flight, not a crash. Rows show the state glyph (a pending approval
+turns the glyph itself into the raised hand — one mark, not two), the task title, harness,
+folder, relative last-run time, and the resume blocker ("Adapter off", "Adapter not installed")
+when there is one. A search field filters by title, harness and folder; Escape clears it and
+closes the window when it is already empty. The row's context menu and the header's actions menu
+share one list: Resume (only when `AgentResumePolicy` says the session can), Stop while running,
+Close Session while busy or connected, Forget Session… otherwise, Reveal in Finder, and Remove
+Worktree… for a managed worktree.
 
-Select a session to see streaming text, thoughts, titled tool calls and pending approvals,
-including available tool input and locations — an approval shows the input as the agent typed it,
-a command with its arguments or a path, falling back to the harness's own details. Only requests
-made through ACP appear here. Stop
-ends the current turn; Close Session tells the harness to free the session and ends its process.
-Resume is offered only when the session's adapter is enabled and installed — the sidebar row and
-the header say why when it is not ("Adapter off", "Adapter not installed") — for sessions with an
-agent session ID whose harness advertised `loadSession` or `sessionCapabilities.resume`:
-`session/load` replays the conversation into the restored transcript, `session/resume` continues
-from the stored one. When the agent no longer has a session (`-32002`), the session ID is dropped
-so Resume is not offered again. The most recent 100 records are remembered across launches,
-retained ones competing by their own recency, so the cap never prefers live sessions over retained
-ones. Forget Session… asks first and then removes the local reference and its transcript.
+With nothing selected the right side is the new-task screen: a heading, the composer, and the
+recent projects as capsules beneath it. A session's view is the header, the plan card, the
+transcript, the approval card when a request is pending, the reconnect bar when one is offered,
+and the composer.
 
-## Installed adapters
+### Transcript
 
-Adapters are configured in **Settings › Agents**. The pane lists every built-in harness and custom
-adapter with what discovery found, an editor adds a custom adapter (title, command, one argument per
-line) so any ACP-compatible harness, GLM included, can be added without a code change, and a
-built-in's switch dims its row without removing it. Adapter state never deletes history: sessions of
-a disabled built-in keep loading, and a removed custom adapter's records are retained in the history
-and relink when an adapter under the same name is added again — only Forget Session deletes. A
-diagnostic check does not require the adapter to be enabled. Diagnostics runs the bounded handshake
-probe below and reports the agent that answered, the account label when there is one, and the
-capabilities as short labels. Its footer states that a check starts the adapter once and sends no
-prompt.
+An agent reply renders as Markdown with code blocks; a thought is quiet until expanded, then
+wears the chat's reasoning treatment (proportional secondary text beside a quote bar). Tool
+calls are collapsible rows at a fixed height: kind glyph, title, a "Mac control" badge when the
+call actuated, a spinner or checkmark, and — expanded — the input and output in code font,
+file diffs, and location chips that open in Finder. A plan renders as a card pinned above the
+transcript so it stays visible while the agent works. A user message keeps its staged pictures
+as thumbnails. Statuses read by consequence: a failure keeps its card, a stop reason,
+cancellation or informational note is a quiet line, and `end_turn` renders no row at all. The
+transcript follows its tail while the reader is already there for anything the agent adds, and
+forces the tail only for a message the user sends; a jump disc returns to the bottom.
 
-The [ACP registry](https://github.com/agentclientprotocol/registry) describes distributions. SpeechCast
-resolves local commands and uses the [stdio protocol](https://agentclientprotocol.com/protocol/v1/transports).
-An executable path establishes presence. A bounded handshake probe runs `initialize`, then
-`auth/status` and `session/options` when the harness advertises them; it never creates a session
-and never sends a prompt. The window's preflight runs the same probe once per selected adapter —
-one at a time, never retried automatically after a failure until the adapter is picked again or
-Check is pressed — and caches the report in `harness-reports.json` in the Agents Application
-Support folder, fresh for 24 hours per harness ID and executable path, so what an adapter can do
-is known without starting a process on every window open.
+A pending approval is a card at the transcript's bottom edge. Its buttons are ordered by the
+option's kind, decided by the client — Cancel leading, then the deny-kind options, then the
+allow-kind options with Allow prominent — never by the harness's array order, and Return is not
+bound to Allow. A kind the card does not know — a custom kind or a future ACP revision — still
+gets a plain button named from the option, so every request stays answerable. The card shows
+the tool's input as the agent typed it — a command with its arguments, or a path — falling back
+to the harness's own details, never raw JSON. A queue is capped at 32 pending requests; beyond
+that the request is answered cancelled.
 
-| Agent | Local invocation |
-| --- | --- |
-| Codex | `codex-acp` |
-| Claude Code | `claude-agent-acp` |
-| Cursor | `cursor-agent acp` |
-| OpenCode | `opencode acp` |
-| GLM, third-party | `glm-acp-agent` |
-| Gemini CLI | `gemini --acp` |
-| GitHub Copilot CLI | `copilot --acp` |
-| Kimi Code | `kimi acp` |
-| MiniMax Code | `mcode acp` |
+### Composer
 
-A standalone Codex or Claude CLI without its adapter is listed separately as requiring an adapter.
-Discovery resolves absolute adapter commands directly and finds bare commands the way the user's
-shell does; every resolved path must be an executable file. The
-[ACP support request](https://github.com/zai-org/feedback/issues/286) did not establish a supported
-ACP entry point for ZCode, so it is not listed. The GLM agent is independent of ZCode.
+The composer's controls row shows only what the target can do, decided by the pure
+`AgentComposerState`:
 
-## MCP and usage
+- **Agent** — the installed, enabled adapters, for a new task.
+- **Attach** — pictures, only when the harness advertises `promptCapabilities.image`: for a new
+  task by the preflight report, for a session by its own handshake. Staged pictures ride the
+  prompt as ACP image blocks after the text, capped like the chat attachments they reuse.
+- **Tools** — a new task edits its server grants as toggles; a session states what its latest
+  run received, read-only, with a "runs without extra MCP servers" notice when empty.
+- **Computer Use** — while an eligible backend exists; a session names the backend that session
+  runs, read-only.
+- **Project** — recent projects by name over a truncated path, Choose Folder…, and the
+  separate-worktree switch only while the folder is in a Git repository. A session's header
+  states its folder instead.
+- **Model and mode** — see the capability table.
+- **Context** — the session's `usage_update` figures with a ring.
+- **Dictation** — the microphone starts dictation into the draft of the new task, or of
+  whichever session is selected when the finished text lands.
 
-With AI and MCP enabled, select local stdio servers explicitly for a new session. Eligible servers
-have Always Allow trust and no configured environment keys. No Keychain credentials are supplied.
-Removing or disabling a selected server stops the session that received it. Resuming a stored
-session asks what to reconnect: the bar above the composer lists the session's offer basis —
-everything its runs have ever been granted, matched by name and command and kept in the record —
-filtered to what is still eligible, with "Resume" (the offered tools) and "Resume Without Tools".
-Nothing is re-granted that is no longer eligible, and a Computer Use choice confirms exactly as a
-new task does. A run that receives servers merges them into the basis, which only grows; a run
-that receives none leaves it untouched, so a tool-less resume never withdraws the offer. The
-record also carries what the most recent run received, and a stored session's Tools and Computer
-Use menus state that; a resumed session that receives no servers says so once in a status row.
-Harnesses may independently use their own configured servers.
+`ViewThatFits` stages the row like the chat's: full labels, then the wordy menus (Tools,
+Computer Use, project) drop to glyphs, then the context figures give way to the bare ring. No
+stage drops a control. The session header stages the same way (the project menu drops to its
+glyph). Send on a new task stays dark until the pick can actually start a task; on a session,
+Send is a turn and the disc becomes Stop while one runs.
 
-AI Sessions shows the manager's sessions through the coordinator's summaries and picks the one that
-needs the user first — awaiting approval, then controlling the Mac, then a running turn, then the
-most recent — with any context usage reported through ACP `usage_update`; a row's menu stops or
-closes that session by id. AI Usage separates connected session contexts and the agent's quota
-meters from fresh ChatGPT and Claude plan windows supplied by the existing usage monitor when
-enabled.
-Neither card starts a provider or estimates usage.
+### Stop, Close, Forget, Resume
 
-## References
+One verb ends a running turn — **Stop** (⌘., the sidebar and header menus, the floating panel,
+the composer disc's tooltip). It answers pending approvals cancelled and sends `session/cancel`.
+**Close Session** is the teardown: it asks the harness to free the session when the harness
+advertises `sessionCapabilities.close` (with a 5-second deadline), then closes the process.
+**Forget Session…** asks first — "Its transcript is deleted from this Mac and cannot be
+recovered." — then removes the local record and transcript; ⌫ in the sidebar asks the same
+question. **Remove Worktree…** confirms once and then removes the worktree and forgets the
+session; removal is refused while the session is busy, and `git worktree remove` is refused by
+the policy when the worktree holds changes, ignored files or a commit beyond its starting HEAD.
 
-The separate project and task flow follows [Raycast Agents](https://www.raycast.com/changelog/macos/2-18).
-[Nemo](https://github.com/Baral-Labs/Nemo) separates native presentation, agent services and MCP.
-SpeechCast keeps its own session transport and delegates model and tool execution to installed agents.
+Resume is offered only for sessions with an agent session id whose harness advertised
+`loadSession` (replays the conversation) or `sessionCapabilities.resume` (continues from the
+stored one), and only while the adapter is enabled and installed — otherwise the row and header
+say why. When the agent no longer has the session (`-32002`), the session id is dropped so
+Resume is not offered again. A resumable session that ever ran with tools carries the reconnect
+bar above the composer: one checkbox per offered server — the offer basis is everything the
+task has ever been granted, matched by name and command, filtered to what is still eligible
+today — plus the Computer Use backend. **"Resume Without Tools" loses nothing permanently**: the
+offer basis only grows, so the next resume offers the tools again; what the latest run received
+is stated separately by the read-only Tools and Computer Use menus. A Computer Use choice in the
+bar confirms exactly as a new task does. Nothing is re-granted that is no longer eligible.
 
-## Voice tasks and Computer Use
+Keyboard chords: ⌘N selects the new-task screen, ⌘. stops the selected running session, and the
+app's ⌘Q is rebound to Close Window, which closes this window when it is key, as it does AI
+Chat's; Escape in the sidebar clears the search or closes the window, ⌫ on a selected
+row forgets it (after asking). The toolbar holds the sidebar toggle, New Task and the Agents
+menu (Stop while a session is running, Agents Settings).
 
-Choose **Dictate Agent Task** in the launcher or set its shortcut in Settings › Agents › Shortcuts.
-Press once to record and again to finish. The microphone button uses the same flow and turns into
-Stop while recording. Enable AI and Voice Ask and configure Speech Runtime first. Recognition uses
-the existing capture owner and microphone permissions. While recording, the composer shows the
-interim transcript in a listening strip above the field; the interim text is never sent, staged or
-committed to the draft — the finished transcript goes to the new-task draft for review, or to the
-selected session's draft when one is selected. It bypasses command matching, Quick AI auto-send
-and dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
-No voice phrase starts a task or a dictation; the phrase "покажи агентов" only opens the Agents
-window, like any other built-in voice command.
+### The floating activity panel
 
-Computer Use is the feature's name everywhere SpeechCast offers it; "Mac control" is only the
-per-call badge marking an action a backend took. With AI and MCP enabled, choose one Computer Use
-server in Settings › Agents › Computer Use. The default is Off, and the pane lists the permissions a backend needs (Screen Recording and
-Accessibility) with buttons that open the system panes. Only the preferred server name is
-remembered (ai.agentComputerUse in settings.json). Toggling Mac Control on never prompts by
-itself: the confirmation happens at Send. Each new
-session requires a separate confirmation titled "This session can see and control your Mac."
-whose message states what the session can do, the harness, the working directory, the backend
-command, and which of the two macOS permissions are still missing, read through the system at the
-moment the dialog opens. The Computer Use menu's footer states both permissions and opens the
-matching System Settings pane for a missing one. A session header carries a "Used Mac control" note once the backend
-has actuated. Discovery finds local executables without launching them. Review the displayed command before
-sending. If a matching stdio command already exists in MCP settings, its trust, enablement and
-arguments take precedence over discovery. No additional server is saved on resume; reconnecting a
-recorded backend asks for the same confirmation again.
+One row per busy session, connecting ones included, in a panel dressed in the HUD glass recipe
+(its own controller — see [ui.md](../ui.md#the-floating-activity-panel)). A working row carries
+a spinner and the harness name with "Working"; "Waiting for approval" a raised hand and
+"Controlling your Mac" a Mac glyph, both in the attention colour, so working and Mac control
+read apart at a glance. Click a row to open the session; Stop ends that session's ACP turn. The
+panel reflects ACP session activity — it cannot verify whether a harness used a particular tool,
+and a harness can use its own configured tools even when SpeechCast passed no servers. Treat
+screenshots and tool input as sensitive.
 
-- [Peekaboo](https://github.com/openclaw/Peekaboo/blob/main/docs/MCP.md) uses
-  `peekaboo mcp serve --transport stdio`. The ACP harness launches the server. Screen capture and
-  interaction require the appropriate macOS permissions for the responsible process.
-- [Freefall](https://github.com/walidboulanouar/freefall#use-it-from-other-agents-mcp) documents
-  `freefall mcp`. This optional command is unverified with a live installation.
-- [Spacedive](https://github.com/abuzar0013/spacedive) and
-  [Open-Skydive](https://github.com/Steelman-Labs/open-skydive) describe standalone voice and
-  planning apps. No documented local MCP tool server was identified for either.
+## What each harness can do
 
-The floating activity panel shows one row per busy session, connecting ones included, dressed in
-the same glass as the HUDs. A working row carries a spinner, "Waiting for approval" a raised hand
-and "Controlling your Mac" a Mac glyph in the attention colour, so working and Mac control read
-apart at a glance. Click a row to open the session, or Stop to end the ACP turn.
-The panel reflects session activity. It cannot verify whether a harness used a particular tool.
-External actions already performed or independently scheduled by tools may persist. A harness
-can use its own configured tools even when SpeechCast passes no servers. Only ACP requests
-forwarded by the harness are shown for approval. Treat screenshots and tool input as sensitive.
+The composer never re-derives a capability; every control answers one field the harness
+advertised.
+
+| Control | Shows when | Source field |
+| --- | --- | --- |
+| Attach images | the harness accepts image prompts | `promptCapabilities.image` |
+| Model menu | the options list a `model` config option; a new task additionally requires a fresh reachable report | `sessionCapabilities.options`, `configOptions[category=model]` |
+| Mode menu | the options list modes or a `mode` config option; same new-task gate | `sessionCapabilities.options`, `modes` / `configOptions[category=mode]` |
+| Resume | the harness can reconnect and the adapter is enabled and installed | `loadSession` or `sessionCapabilities.resume` |
+| Close asks the agent | teardown sends `session/close` | `sessionCapabilities.close` |
+| Rename reaches the agent | renaming sends `session/set_title` | `sessionCapabilities.title` |
+| Account label | the report's or session's `auth/status` names an account; `unknown` shows none — the harness's own answer | `auth.status` |
+| Quota meters | `quota/status_update` updates are applied | `quota` |
+| "Lists sessions" in Diagnostics | label only | `sessionCapabilities.list` |
+| No control | fork, delete, logout, HTTP/SSE MCP, audio and embedded-context prompts are parsed and pinned, and nothing offers them yet | `sessionCapabilities.fork`/`.delete`, `auth.logout`, `mcpCapabilities.*`, `promptCapabilities.audio`/`.embeddedContext` |
+
+A session keeps its options current: the setup answers carry them inline, `config_option_update`
+replaces them, and `current_mode_update` names the active mode. A chosen mode is a
+precondition — applied before the first prompt, because the mode switch is a safety choice for
+the task's main turn. When the agent refuses it, the session reports the refusal as a status row
+and does not run the turn; the new-task draft, images and choices stay, handed to the opened
+session so the task can be sent again. A refused model or mode change mid-session is told the
+same way, in that session's transcript.
+
+## The handshake probe
+
+One bounded handshake — `initialize`, then `auth/status` and `session/options` when the harness
+advertises them — answers what an adapter can do. It never creates a session and never sends a
+prompt. It runs when the new-task screen shows a selected adapter (a successful report is fresh
+for 24 hours per harness id and executable path; a stale one is re-probed on the next open, a
+failed one is never retried until the adapter is picked again or Check is pressed), and when
+Diagnostics runs a Check. All probes go through one pure serial queue with one worker: one
+handshake at a time, later requests wait their turn, a preflight supersedes other preflights, a
+Settings Check waits and cancels nothing, and stop cancels everything and closes the running
+transport. The report — the agent that answered, its capabilities, sign-in state and starting
+options, or the first failure — is cached in `harness-reports.json` in the Agents Application
+Support folder, bounded to the adapters that exist. A probe's working folder is a temporary
+directory that is removed afterwards.
+
+## Adapters
+
+Adapters are configured in **Settings › Agents**. The pane lists every built-in and custom
+adapter regardless of enabled state — a disabled built-in's row dims and its toggle stays
+reachable — with what discovery found, an editor adds a custom adapter (title, command, one
+argument per line) so any ACP v1 agent over stdio can be added without a code change, GLM
+through `glm-acp-agent` included, and a diagnostics Check per adapter runs the probe above and
+reports the agent that answered, the account label when there is one, and the capabilities as
+short labels. A check does not require the adapter to be enabled; its footer states that a check
+starts the adapter once and sends no prompt. Discovery resolves absolute commands directly and
+bare commands the way the user's shell does; locating an executable launches nothing, so it
+covers disabled adapters too. An executable path establishes presence, so an adapter whose
+binary exists but is broken still counts as found until a probe talks to it.
+
+| Agent | Invocation | Install |
+| --- | --- | --- |
+| Codex | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp` |
+| Claude Code | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp` |
+| Cursor | `cursor-agent acp` | — |
+| OpenCode | `opencode acp` | — |
+| GLM (third-party) | `glm-acp-agent` | `npm install -g glm-acp-agent` |
+| Gemini CLI | `gemini --acp` | `npm install -g @google/gemini-cli` |
+| GitHub Copilot | `copilot --acp` | `npm install -g @github/copilot` |
+| Kimi Code | `kimi acp` | `npm install -g @moonshot-ai/kimi-code` |
+| MiniMax Code | `mcode acp` | `npm install -g @minimax-ai/code-acp` |
+
+A standalone Codex or Claude CLI without its adapter is listed separately as requiring one. The
+[ACP registry](https://github.com/agentclientprotocol/registry) describes the distributions;
+SpeechCast uses the [stdio transport](https://agentclientprotocol.com/protocol/v1/transports).
+The [ACP support request](https://github.com/zai-org/feedback/issues/286) did not establish a
+supported ACP entry point for ZCode, so it is not listed; a custom adapter covers it. The GLM
+agent is independent of ZCode.
+
+## Computer Use
+
+Computer Use is MCP servers granted to a session so the agent can act on this Mac — the shipped
+example is Peekaboo, `peekaboo mcp serve --transport stdio`; Freefall (`freefall mcp`) or any
+compatible local stdio server is just another entry. SpeechCast has no engine of its own: it
+classifies a backend's tool calls as observing or actuating to label them ("Mac control" badge,
+"Controlling your Mac" state) and to time the permissions statement, nothing more. Eligible
+backends are trusted local stdio servers matching a known command that the user has not already
+configured in MCP settings; where one is configured, its trust, enablement and arguments take
+precedence over discovery. Discovery finds executables without launching them.
+
+With AI and MCP enabled, choose one Computer Use server in **Settings › Agents › Computer Use**
+alongside the Screen Recording and Accessibility rows with their Open… buttons; the rows refresh
+each second, so a grant appears without a rescan. The default is Off, and only the preferred
+server's name is remembered (`agentComputerUse`, mirrored as `ai.agentComputerUse` — see the
+invariants). Toggling it never prompts by itself; the confirmation happens at Send, once per
+session, titled "This session can see and control your Mac." and stating what the backend may
+do, the harness, the working directory, the exact backend command, and which of the two macOS
+permissions is still missing, read through the system at the moment the dialog opens. The
+composer's Computer Use menu footer states both permissions and opens the matching pane for a
+missing one. The session header carries a "Used Mac control" note once the backend has actuated.
+
+"Agent is working" and "Controlling your Mac" are different states of the same turn: the state
+flips only while an open tool call from the granted backend actuates (clicks, types, and the
+like — an unmatched tool name may control the Mac, so it reads as actuating), and returns to
+working when the call settles. Screen capture and interaction require the macOS permissions of
+the **responsible process** — the harness chain the agent launches, not SpeechCast — which is
+what the confirmation dialog states. Live grants read-only: a session's Tools and Computer Use
+menus state what that session received; removing or disabling a granted server stops the session
+that received it. No additional server is saved on resume; reconnecting a recorded backend asks
+for the same confirmation again.
+
+## Voice
+
+Two scenarios, kept apart:
+
+- **Dictation into the composer** — the **Dictate Agent Task** command (`command:agent-voice-task`)
+  or the composer's microphone. Press once to record and again to finish. Recognition uses the
+  Speech Runtime client, the existing capture owner and microphone permissions; enable AI and
+  Voice Ask and configure Speech Runtime first. While recording, the composer shows the interim
+  transcript in a listening strip above the field; the interim text is never sent, staged or
+  committed to the draft — the finished transcript lands in the new-task draft for review, or in
+  the selected session's draft. It bypasses command matching, Quick AI auto-send and dictation
+  insertion. Switching away from the new-task screen cancels an unfinished recording.
+- **Voice commands open the window** — the phrase "покажи агентов" (and its variants) runs the
+  `SpeechCast Agents` command, which opens the window. No phrase starts an agent task or a
+  dictation. Pinned in `VoiceCommandTests`; the phrases reuse the Speech Runtime command
+  pipeline, they do not add a second one.
+
+## Settings keys
+
+| Key | Where it lives | Mirrored to settings.json | In backups |
+| --- | --- | --- | --- |
+| `agentHarnesses` | defaults, owned by `AgentSettingsStore` (enable overrides per built-in, custom adapters) | no key — an import must never decide which program runs here | excluded |
+| `agentComputerUse` | defaults (`AppSettings.agentComputerUse`), the preferred Computer Use server's name | yes, as `ai.agentComputerUse` | excluded — an import must not grant it |
+| Agents commands | the launcher's command shortcut records for `command:speechcast-agents` and `command:agent-voice-task`, edited in Settings › Agents | the launcher file's command section | carried, like every command shortcut |
+
+The Agents pane itself holds no switch for the feature: the commands appear in the launcher
+catalog like every other built-in command.
+
+## Widgets
+
+AI Sessions and AI Usage are launcher cards fed by the coordinator's summaries — what each row
+shows, the pick order and the stale-meter rules are [widgets.md](widgets.md)'s to say. Neither
+card starts a provider or estimates usage.
+
+## Verified on this Mac
+
+A record of 2026-12-19 on the development Mac, from the live pass of that date — a later pass
+after the screen unlocks will extend it:
+
+Verified for real: the signed Debug build compiled and launched (`com.tinycast.app.dev`), and
+the Agents window was created through the app's own Window menu (it could not be shown — the
+GUI session was locked, so no on-screen scenario ran); bounded ACP handshakes with
+`codex-acp` 2.16.1 (4 modes, a model select, `auth/status` answering `unknown` — which is why no
+account label shows) and `opencode acp` 2.4.6 (no `options` — so no model or mode menus, and its
+sign-in state only via the error path); Peekaboo serving 26 MCP tools with all three macOS
+permissions granted for its own process; `VoiceCommandTests` passing, including the agents
+phrases; and the real Speech Runtime client path executing up to its connection failure.
+
+Not run, with the reason: every on-screen scenario (start a task, approvals, cancel, restore,
+Computer Use through the product, widgets, the Settings pane) — the GUI session was locked;
+end-to-end transcription — the Speech Runtime daemon was stopped; microphone dictation — no
+audio input device on this Mac; GLM, Freefall and cursor-agent — not installed or broken
+(cursor-agent's bundled Node is missing). Not verified with a live installation: Freefall as a
+Computer Use backend; no claim below this line rests on it.
