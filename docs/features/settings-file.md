@@ -23,6 +23,10 @@ in `Features/Settings/` (`Model/`, `Service/`, `SettingsFileSchema.swift`), the 
   each session confirms with "Allow once" — while agent adapters (`agentHarnesses`) have no key
   here at all, and both are excluded from backups. See
   [agents.md](agents.md#settings-keys).
+  Live follows the same line: its agent, working folder, MCP servers and Computer Use are one
+  defaults value with no key, and only the screen scope mirrors (`live.targetBundleID`,
+  `live.allowApps`, `live.denyApps`), because it narrows what Live may read and grants nothing
+  by itself. See [live.md](live.md#settings).
 - **Removing a key ships a migration that strips it.** The import reports a key it no longer knows on
   every launch, until a change made in the app rewrites the file. See [migrations.md](../migrations.md).
 - **`SettingsFileSchema`'s switch is exhaustive.** A new `SettingsFileKey` case fails to build until it
@@ -132,6 +136,7 @@ Where a number has a special case, the case is a word:
 | `ai.newChatAfterMinutes`                | 2, 5, 10, 30, `"never"`                                                     |
 | `ai.toolRounds`                         | 10, 25, 50, 100, `"unlimited"`                                              |
 | `ai.opensTo`                            | `"recent"`, `"newConversation"`                                             |
+| `live.controlMode`                      | `"ask"`, `"guide"`, `"dry-run"`, `"background"`                            |
 | `calendar.launcherLimit`                | 1, 3, 5, `"all"`                                                            |
 | `calendar.span`                         | `"today"`, `"todayAndTomorrow"`, `"nextSevenDays"`                          |
 | `calendar.menuBar`                      | `"disabled"`, `"meetingIcon"`, `"meetingTitle"`                             |

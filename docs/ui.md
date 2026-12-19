@@ -457,6 +457,25 @@ row opens the session.
 
 ---
 
+## Live panel
+
+Source: `Features/Live/UI/LivePanelController.swift`, `LivePanelView.swift`,
+`LiveGuideController.swift`.
+
+One non-activating panel with the HUD recipe — `panelScrim` → `GlassEffectView()` → one
+`dialog`-radius continuous clip → `.panelEntrance()` — kept at the top of the screen. Its
+header is a status mark: a symbol per state, tinted `progress` for everything ordinary,
+`statusPending` for Controlling Mac and Waiting for Approval, secondary for Paused and
+destructive for Error. The
+body shows the last transcription and the current action; the footer holds Open Agents, Live
+Settings and — only when no agent is configured — Draft in Agents. Help is `.tooltip()`, never
+`.help()`, because the panel does not activate. The panel owns one more surface: the Guide
+outline, a borderless transparent panel that ignores mouse events and closes after five
+seconds. Every question Live asks is a `DialogController` dialog. See
+[features/live.md](features/live.md#the-panel).
+
+---
+
 ## Widget cards
 
 Source: `Features/Widgets/UI/WidgetFaces.swift` (the shared faces), `WidgetCarousel.swift` (the strip).

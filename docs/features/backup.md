@@ -27,7 +27,11 @@ forgotten.
   The Agents feature's keys are the newest examples: `agentHarnesses` names the commands this Mac
   launches for adapters and `agentComputerUse` names a server allowed to drive it, so both are
   excluded with those reasons (`agentComputerUse` still mirrors into `settings.json`, which a
-  backup never reads; see [agents.md](agents.md#settings-keys)).
+  backup never reads; see [agents.md](agents.md#settings-keys)). Live's `livePreferences` is
+  excluded for the same reason: in one value it names the adapter a session starts, its folder,
+  its servers and whether Computer Use is on. The screen scope inside it mirrors into
+  `settings.json` as three `live.*` keys that grant nothing by themselves. See
+  [live.md](live.md#settings).
 - **A ticked category applies only its own fields.** Import reads every JSON file back through
   `slice(for:)`, so a crafted `settings.json` that also names custom commands cannot restore them
   unless **Custom Commands** is ticked and `confirmExecutableImport` is answered. `BackupArchiveTests`

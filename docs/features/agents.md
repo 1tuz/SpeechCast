@@ -289,6 +289,17 @@ Two scenarios, kept apart:
   dictation. Pinned in `VoiceCommandTests`; the phrases reuse the Speech Runtime command
   pipeline, they do not add a second one.
 
+## Live-driven sessions
+
+A Live session is an ordinary session with one difference: `AgentCoordinator.startLiveAgent`
+creates and starts it from Settings › Live — adapter, folder, granted MCP servers and Computer
+Use — with no prompt, inserts it at the top of the list and keeps its id in `liveDriven`. It is
+listed and readable like any session; the activity panel skips it, because the Live panel
+reports its state, and Live answers nothing on its behalf: a permission request is announced
+and waits for the user in the Agents window. A phrase spoken while the session runs cancels the
+turn and is sent as the next prompt, so a correction keeps the agent's context. Live closes the
+session when it stops and the turn has ended. See [live.md](live.md).
+
 ## Settings keys
 
 | Key | Where it lives | Mirrored to settings.json | In backups |

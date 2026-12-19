@@ -26,6 +26,7 @@ open with an `## Invariants` section; read it before changing anything in that a
 [launcher](features/launcher.md) ·
 [AI providers and chat](features/ai.md) ·
 [SpeechCast Agents](features/agents.md) ·
+[SpeechCast Live](features/live.md) ·
 [quick actions](features/quick-actions.md) ·
 [clipboard](features/clipboard.md) ·
 [calculator](features/calculator.md) ·
