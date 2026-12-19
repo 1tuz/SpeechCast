@@ -19,7 +19,7 @@ struct AgentSidebarView: View {
             return haystack.range(of: query, options: [.caseInsensitive, .diacriticInsensitive]) != nil
         }
         let active = coordinator.activeSessions.filter(matches)
-        let recent = coordinator.sessions.filter { $0.state == .idle }.filter(matches)
+        let recent = coordinator.sessions.filter { !$0.state.isActive }.filter(matches)
         var sections: [AgentSection] = []
         if !active.isEmpty { sections.append(AgentSection(title: String(localized: "Active"), sessions: active)) }
         if !recent.isEmpty { sections.append(AgentSection(title: String(localized: "Recent"), sessions: recent)) }

@@ -7,6 +7,7 @@ struct AgentSessionListTests {
         relativeTime()
         resumePolicy()
         busyPredicate()
+        activePredicate()
         preflightDecision()
         probeQueue()
         print("Agent session list: passed")
@@ -19,6 +20,18 @@ struct AgentSessionListTests {
         tryExpect(AgentSessionState.controllingComputer.isBusy, "Mac control keeps the turn busy")
         for state in [AgentSessionState.idle, .connecting, .ready, .needsSignIn, .failed] {
             tryExpect(!state.isBusy, "\(state) is not busy")
+        }
+    }
+
+    /// The sidebar's Active section: busy or connected; failed, idle and sign-in stay Recent.
+    static func activePredicate() {
+        tryExpect(AgentSessionState.running.isActive, "a running turn is active")
+        tryExpect(AgentSessionState.connecting.isActive, "a connecting session is active")
+        tryExpect(AgentSessionState.awaitingApproval.isActive, "a held approval is active")
+        tryExpect(AgentSessionState.controllingComputer.isActive, "Mac control is active")
+        tryExpect(AgentSessionState.ready.isActive, "a live ready connection is active")
+        for state in [AgentSessionState.idle, .needsSignIn, .failed] {
+            tryExpect(!state.isActive, "\(state) is Recent, not Active")
         }
     }
 
@@ -117,6 +130,16 @@ struct AgentSessionListTests {
         tryExpect(ids[5] == UUID(3), "undated idle last, got \(ids[5])")
         tryExpect(AgentSessionList.activeFirst([]).isEmpty)
         tryExpect(AgentSessionList.activeFirst([entry(7, .idle, nil)]).map(\.id) == [UUID(7)])
+
+        // Active is busy or connected: a failed or sign-in session stays Recent at any recency.
+        let mixed = [
+            entry(11, .failed, now),
+            entry(12, .ready, now.addingTimeInterval(-7_200)),
+            entry(13, .needsSignIn, now.addingTimeInterval(-1)),
+        ]
+        tryExpect(
+            AgentSessionList.activeFirst(mixed).map(\.id) == [UUID(12), UUID(13), UUID(11)],
+            "ready leads as Active, then the recent sign-in and failed sessions")
     }
 
     static func relativeTime() {

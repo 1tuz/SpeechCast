@@ -8,11 +8,11 @@ enum AgentSessionList {
         let updatedAt: Date?
     }
 
-    /// Active first (any state but idle), then `updatedAt` descending, undated entries last.
+    /// Active first (`AgentSessionState.isActive`), then `updatedAt` descending, undated last.
     static func activeFirst(_ entries: [Entry]) -> [Entry] {
         entries.enumerated().sorted { lhs, rhs in
-            let lhsActive = lhs.element.state != .idle
-            let rhsActive = rhs.element.state != .idle
+            let lhsActive = lhs.element.state.isActive
+            let rhsActive = rhs.element.state.isActive
             if lhsActive != rhsActive { return lhsActive }
             switch (lhs.element.updatedAt, rhs.element.updatedAt) {
             case (let lhsDate?, let rhsDate?) where lhsDate != rhsDate:

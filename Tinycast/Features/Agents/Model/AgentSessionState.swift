@@ -25,6 +25,12 @@ enum AgentSessionState: Equatable, Sendable, Codable {
         }
     }
 
+    /// The sidebar's Active section: busy, or a live connection waiting to be used. `ready` only
+    /// exists while the transport is open, so the state alone decides without the session.
+    var isActive: Bool {
+        isBusy || self == .ready
+    }
+
     var title: String {
         switch self {
         case .idle: String(localized: "Not connected")

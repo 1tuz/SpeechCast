@@ -93,7 +93,7 @@ final class AgentCoordinator {
     // MARK: - Derived
 
     var selected: AgentSession? { sessions.first { $0.id == selection } }
-    var activeSessions: [AgentSession] { sessions.filter { $0.state != .idle } }
+    var activeSessions: [AgentSession] { sessions.filter { $0.state.isActive } }
     var usageEntries: [PlanUsage.Provider: PlanUsageEntry] { core.planUsage.entries }
 
     /// The widget cards' view of the sessions: plain values, read in the list's own order.
