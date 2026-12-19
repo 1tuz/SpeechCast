@@ -104,9 +104,7 @@ private struct AgentSessionDetailView: View {
                     .foregroundStyle(Theme.Widget.statusPending)
             }
             Spacer(minLength: 0)
-            if coordinator.resumeBlocker(for: session) == nil,
-                session.record?.sessionID != nil, !session.isConnected, !session.isRunning
-            {
+            if coordinator.canResume(session) {
                 Button("Resume") {
                     Task { await coordinator.resume(session, servers: [], computerUse: nil) }
                 }
@@ -176,10 +174,10 @@ private struct AgentSessionDetailView: View {
         .help("Switch this session's mode")
     }
 
-    /// Harness facts the handshake learned: the agent's own title and version, and the account.
+    /// Harness facts this session's own handshake learned: the agent's title and version, the account.
     private var factsMenu: some View {
         Menu {
-            if let agent = coordinator.selectedReport?.agent {
+            if let agent = sessionReport?.agent {
                 Text(verbatim: [agent.title ?? agent.name, agent.version].compactMap { $0 }.joined(separator: " · "))
             } else {
                 Text(verbatim: session.harness.title)
@@ -196,8 +194,13 @@ private struct AgentSessionDetailView: View {
         .help("This agent")
     }
 
+    /// The report of the session's own harness — never the new-task picker's `selectedReport`.
+    private var sessionReport: AgentHarnessReport? {
+        coordinator.harnessReports[session.harness.id]
+    }
+
     private var accountLabel: String? {
-        let status = session.auth ?? coordinator.selectedReport?.auth
+        let status = session.auth ?? sessionReport?.auth
         let accounts = status?.accounts ?? []
         return accounts.first { $0.isActive == true }?.label ?? accounts.first?.label
     }
