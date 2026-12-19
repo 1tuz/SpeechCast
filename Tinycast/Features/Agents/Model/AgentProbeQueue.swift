@@ -1,8 +1,6 @@
 import Foundation
 
-/// The probe serial queue: at most one handshake runs, later requests wait their turn, and
-/// preflights supersede each other while Settings checks never cancel anything. Pure, so tests
-/// pin every path the window and Settings can drive.
+/// At most one handshake runs; preflights supersede each other, checks wait. Pure.
 struct AgentProbeQueue: Equatable, Sendable {
     struct Request: Equatable, Sendable, Identifiable {
         let harnessID: String
@@ -13,8 +11,7 @@ struct AgentProbeQueue: Equatable, Sendable {
     private(set) var running: Request?
     private(set) var pending: [Request] = []
 
-    /// One request per harness id; a preflight supersedes other preflights (pending ones removed,
-    /// a running one reported so its transport can be closed), a Check waits and cancels nothing.
+    /// One request per harness id; a superseded preflight reports the running one.
     @discardableResult
     mutating func enqueue(_ request: Request) -> [Request] {
         if running?.harnessID == request.harnessID
@@ -34,8 +31,7 @@ struct AgentProbeQueue: Equatable, Sendable {
         return cancelled
     }
 
-    /// Nil while anything is running — a second handshake can never be handed out — otherwise the
-    /// head, which becomes the running request.
+    /// Nil while anything runs; otherwise the head, which becomes the running request.
     mutating func dequeue() -> Request? {
         guard running == nil, let head = pending.first else { return nil }
         pending.removeFirst()
@@ -47,8 +43,7 @@ struct AgentProbeQueue: Equatable, Sendable {
         running = nil
     }
 
-    /// Removes matching pending requests and the running one when it matches, returning what was
-    /// cancelled so the caller can close the right transport.
+    /// Removes matching requests; returns the cancelled ones so the caller closes their transport.
     @discardableResult
     mutating func cancel(where belongs: (Request) -> Bool) -> [Request] {
         var cancelled: [Request] = []

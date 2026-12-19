@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The Computer Use backend a task may actuate: one choice on the new task, the session's own
-/// backend stated read-only, with the command the confirmation shows and the macOS permissions
-/// the backend needs as the footer.
+/// The backend a task may actuate, stated read-only with its command and permissions.
 struct AgentComputerUseMenu: View {
     struct Row: Identifiable {
         let server: AgentToolsMenu.Server
@@ -13,8 +11,7 @@ struct AgentComputerUseMenu: View {
         var id: UUID { server.id }
     }
 
-    /// The facts and the single-choice actions, built by the coordinator from the composer state.
-    /// The two permissions are read when the facts are built, not by this menu itself.
+    /// Facts and actions built by the coordinator; the permissions are read there, not here.
     struct Facts {
         let rows: [Row]
         let screenRecording: Bool

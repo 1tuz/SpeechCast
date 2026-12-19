@@ -1,7 +1,6 @@
 import Foundation
 
-/// The Computer Use confirmation's wording: what will be granted and what macOS still needs.
-/// The permission facts arrive as parameters, read by the caller the moment the dialog opens.
+/// The Computer Use confirmation's wording; permission facts arrive as parameters.
 enum AgentComputerUseConsent {
     static func message(
         harness: String, folder: String, server: AgentMCPServer,

@@ -1,7 +1,6 @@
 import Foundation
 
-/// What the composer may show for one target — a live session or the new task — decided in one
-/// place from what the harness advertised, so no view re-derives a capability.
+/// What the composer may show for one target, decided from what the harness advertised.
 struct AgentComposerState: Equatable {
     var isSendEnabled = false
     var isStopEnabled = false
@@ -13,10 +12,7 @@ struct AgentComposerState: Equatable {
     /// A new task edits its server grants; a session only states what it received.
     var grantsAreEditable = false
 
-    /// `report` and `options`/`capabilities` are the new task's and the session's answers
-    /// respectively: a session reads its own handshake, the new task the preflight report.
-    /// `hasComputerServers` is the target's own fact: the session carries a Computer Use backend,
-    /// or an eligible one exists for the new task.
+    /// A session reads its own handshake, the new task the preflight report.
     static func make(
         report: AgentHarnessReport?, state: AgentSessionState?, options: ACPSessionOptions?,
         capabilities: ACPCapabilities?, hasComputerServers: Bool, isGitRepository: Bool,
@@ -35,8 +31,7 @@ struct AgentComposerState: Equatable {
         } else {
             composer.isSendEnabled = written
             composer.grantsAreEditable = true
-            // A choice made here has to be applicable when the session opens, so the report must
-            // advertise `sessionCapabilities.options` and still list the choice.
+            // A choice must apply when the session opens, so the options capability must hold.
             let applicable = report?.isReachable == true && report?.capabilities?.sessionOptions == true
             composer.canAttachImages = report?.capabilities?.promptImages == true
             composer.showsModelMenu = applicable && report?.options?.model != nil

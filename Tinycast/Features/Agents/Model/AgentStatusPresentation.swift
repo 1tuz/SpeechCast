@@ -1,8 +1,6 @@
 import Foundation
 
-/// How one transcript status renders, by consequence: a failure is a card, a cancellation or a
-/// note from the agent is a quiet line, and a completed turn says nothing at all. Pure, so the
-/// tests pin every known stop reason and the verbatim fallback for an unknown one.
+/// How one status renders: a failure keeps its card, everything else is quiet or hidden.
 enum AgentStatusPresentation: Equatable, Sendable {
     case hidden
     case quiet(String)

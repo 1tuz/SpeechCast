@@ -64,8 +64,7 @@ enum AgentWorkspace {
         AppPaths.applicationSupport().appendingPathComponent("Agent Worktrees", isDirectory: true)
     }
 
-    /// A `.git` entry in the folder or an ancestor; for a folder under home the walk stops at home.
-    /// String paths, because `URL.deletingLastPathComponent` climbs into `/..` at the root.
+    /// A `.git` entry here or an ancestor, walking no further than home.
     static func isGitRepository(_ folder: URL) -> Bool {
         let home = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
         var current = folder.standardizedFileURL.path

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// One sidebar row: the state's glyph, the task title, and where and when it last ran. An approval
-/// pending turns the state glyph itself into the raised hand, so there is one mark, not two.
+/// One sidebar row: state glyph, title, folder and last run; approval is the glyph itself.
 struct AgentSessionRow: View {
     let session: AgentSession
     let now: Date

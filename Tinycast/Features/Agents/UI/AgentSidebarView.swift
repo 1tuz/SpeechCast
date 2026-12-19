@@ -36,7 +36,7 @@ struct AgentSidebarView: View {
                     .padding(.bottom, Theme.Spacing.md)
                 list(now: timeline.date)
             }
-            // The field sits under the toolbar's material, so it needs its own clearance from the top.
+            // The field sits under the toolbar's material; it needs its own top clearance.
             .padding(.top, Theme.Spacing.md)
             .onExitCommand {
                 if query.isEmpty {

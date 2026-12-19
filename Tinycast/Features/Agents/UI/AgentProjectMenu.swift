@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The project picker: recents by name over a truncated path, Choose Folder…, and the worktree
-/// switch only while the folder is in a Git repository. Without actions it states the folder.
+/// The project picker: recents, Choose Folder…, the worktree switch, or a stated folder.
 struct AgentProjectMenu: View {
     struct Facts {
         let folderName: String

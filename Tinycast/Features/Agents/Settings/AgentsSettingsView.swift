@@ -207,8 +207,7 @@ struct AgentsSettingsView: View {
     }
 }
 
-/// The row shell is local on purpose: its subtitle pairs a monospaced command line with a status,
-/// which `SettingsRow`'s fixed subtitle cannot carry and shared components should not grow for.
+/// Local row shell: a monospaced command with a status, beyond `SettingsRow`'s subtitle.
 private struct AdapterRow: View {
     let harness: AgentHarness
     let status: AgentInstallationStatus?

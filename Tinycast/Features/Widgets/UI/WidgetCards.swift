@@ -1464,7 +1464,7 @@ private struct KubernetesWidget: View {
                                         }
                                     }.menuStyle(.borderlessButton).fixedSize()
                                     if let snapshot = widgets.kubernetes[slot.id], snapshot.error == nil {
-                                        // Labelled like the compact card's facts; bare digits read as noise.
+                                        // Labelled like the compact facts; bare digits are noise.
                                         Text("\(resourceTitle(slot)): \(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")")
                                             .font(.caption2.monospacedDigit()).foregroundStyle(Theme.Colors.textSecondary)
                                             .lineLimit(1)

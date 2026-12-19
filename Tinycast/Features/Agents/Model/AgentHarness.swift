@@ -1,6 +1,6 @@
 import Foundation
 
-/// One launchable agent: a built-in harness or a custom adapter (`custom/<uuid>`); identity is the id.
+/// One launchable agent: built-in or custom (`custom/<uuid>`); identity is the id.
 struct AgentHarness: Identifiable, Hashable, Codable, Sendable {
     let id: String
     var title: String

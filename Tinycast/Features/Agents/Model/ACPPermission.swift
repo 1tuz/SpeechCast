@@ -34,8 +34,7 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
         var options: [Option] = []
         var ids: Set<String> = []
         for raw in rawOptions {
-            // Any non-empty kind is carried: ACP's kind list grows, and rejecting here would
-            // auto-cancel a request the card could have shown.
+            // Any non-empty kind is carried: rejecting would auto-cancel an answerable request.
             guard let object = raw.objectValue,
                   let id = nonempty(object["optionId"]?.stringValue), ids.insert(id).inserted,
                   let name = nonempty(object["name"]?.stringValue),
@@ -60,9 +59,7 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
 }
 
 extension ACPPermission {
-    /// The approval card's order: the ruled kinds, then any kind the card does not know — a
-    /// custom kind or a future ACP revision — appended in the harness's order, so every option
-    /// stays answerable and the card can never sit there unanswerable.
+    /// Ruled kinds first, then unknown kinds in the harness's order; nothing sits unanswerable.
     static func ordered(_ options: [Option]) -> [Option] {
         Self.knownOrder.flatMap { kind in options.filter { $0.kind == kind } }
             + options.filter { !Self.knownOrder.contains($0.kind) }
@@ -72,8 +69,7 @@ extension ACPPermission {
 }
 
 extension ACPPermission.Option {
-    /// Only the two known allow kinds are the affirmative: an unknown "allow_…"-prefixed kind
-    /// is not one, so it can never wear the prominent button.
+    /// Only the two known allow kinds are the affirmative; an allow_-prefixed stranger is not.
     var isAllowing: Bool {
         kind == "allow_once" || kind == "allow_always"
     }
@@ -83,8 +79,7 @@ extension ACPPermission.Option {
         kind == "reject_once" || kind == "reject_always"
     }
 
-    /// The button's word: the ruled label for a known kind, else the option's own name,
-    /// shortened, with the kind itself when the name is empty. Pure, so the tests pin it.
+    /// The button's word: the ruled label, else the option's name, or the kind when unnamed.
     var buttonLabel: String {
         switch kind {
         case "allow_once": return String(localized: "Allow once")

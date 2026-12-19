@@ -9,9 +9,7 @@ struct AgentOptionMenu: View {
         var isCurrent = false
     }
 
-    /// The facts one menu renders, built by the coordinator for a session or the new task.
-    /// The title is capped here, so a harness's long choice name can never stretch a row
-    /// wherever the facts are built; the menu's own rows carry the full name.
+    /// The facts one menu renders; its title is capped, its rows carry the full names.
     struct Facts {
         let symbol: String
         let title: String?

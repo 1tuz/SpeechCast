@@ -104,8 +104,7 @@ final class AgentSessionStore {
         directory.appending(path: id.uuidString + ".json")
     }
 
-    /// The record bound is by recency, so the oldest records overall are dropped — never the
-    /// retained records that only ride the write because their adapter is gone.
+    /// The bound drops by recency; retained records riding the write are never dropped.
     private static func bounded(_ records: [AgentSessionRecord]) -> [AgentSessionRecord] {
         guard records.count > maximumRecords else { return records }
         let ranked = records.enumerated().sorted { lhs, rhs in

@@ -70,8 +70,7 @@ struct AgentReconnectPolicyTests {
             for: nil, availableServers: [docs], availableComputerUse: [peekaboo]) == nil,
                   "a missing record offers nothing", line: #line)
 
-        // The offer reads the offer basis, never the latest run: even a run that received
-        // nothing leaves the ever-granted servers on offer.
+        // The offer reads the basis, never the latest run: an empty run still offers.
         var basisOnly = record
         basisOnly.lastRunServers = []
         basisOnly.lastRunComputerUseServer = nil

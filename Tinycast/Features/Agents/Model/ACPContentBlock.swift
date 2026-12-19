@@ -1,6 +1,6 @@
 import Foundation
 
-/// One ACP content block; unknown block types parse as nil so a sender's extension is never guessed at.
+/// One ACP content block; unknown types parse as nil, never guessed at.
 enum ACPContentBlock: Equatable, Sendable, Codable {
     case text(String)
     case image(data: String, mimeType: String)

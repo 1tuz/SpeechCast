@@ -1,7 +1,6 @@
 import Foundation
 
-/// One bounded handshake against an installed harness: initialize, then auth status and session
-/// options when advertised. Never creates a session and never sends a prompt.
+/// One bounded handshake: initialize, then auth status and options when advertised.
 @MainActor
 enum AgentHarnessProbe {
     static func inspect(

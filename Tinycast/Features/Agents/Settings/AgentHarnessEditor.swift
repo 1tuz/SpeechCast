@@ -8,8 +8,7 @@ struct AgentHarnessEditorTarget: Identifiable {
     var id: String { adapter.id }
 }
 
-/// Adds or edits one custom adapter; its id is derived from the title once and never changes, so
-/// sessions keep pointing at it across renames.
+/// Adds or edits one custom adapter; the title derives a stable id.
 struct AgentHarnessEditor: View {
     let target: AgentHarnessEditorTarget
     let onSave: (AgentHarnessConfiguration.Custom) -> Void

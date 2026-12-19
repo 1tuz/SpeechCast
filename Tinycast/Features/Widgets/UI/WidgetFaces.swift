@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The widget cards' shared faces: chrome, progress, status and lists, plus the plain-value
-/// faces the Kubernetes and AI cards compose. Plain so offscreen renders can host them.
+/// The widget cards' shared faces, plain so offscreen renders can host them.
 
 private struct WidgetProfileNameKey: EnvironmentKey {
     static let defaultValue: String? = nil

@@ -1,9 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The floating activity panel: one row per busy session, so "working" and "controlling your Mac"
-/// stay readable at a glance. It wears the HUD glass recipe but keeps its own controller, since it
-/// lists sessions rather than replacing one readout. Like the Agents window, it does not scale.
+/// The floating activity panel: one row per busy session, in the HUD glass recipe.
 @MainActor
 final class AgentActivityController {
     private var panel: HUDPanel?

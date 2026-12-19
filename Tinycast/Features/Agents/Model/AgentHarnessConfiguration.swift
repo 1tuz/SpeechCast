@@ -14,8 +14,7 @@ struct AgentHarnessConfiguration: Equatable, Codable, Sendable {
         var command: String
         var arguments: [String]
 
-        /// The id an adapter is created with: slugged from the title once and never changed, so a
-        /// re-added adapter with the same title relinks its sessions.
+        /// Slugged from the title once and never changed, so a re-added adapter relinks.
         static func id(for title: String) -> String {
             let slugged = title.lowercased().map { character -> String in
                 character.isLetter || character.isNumber ? String(character) : "-"
@@ -31,7 +30,7 @@ struct AgentHarnessConfiguration: Equatable, Codable, Sendable {
 
     static let empty = AgentHarnessConfiguration()
 
-    /// Every adapter SpeechCast knows, enabled or not: built-ins in catalog order, then the customs.
+    /// Every adapter, enabled or not: built-ins in catalog order, then the customs.
     var all: [AgentHarness] {
         var adapters: [AgentHarness] = []
         for harness in AgentHarnessCatalog.builtIns {

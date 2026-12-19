@@ -1,7 +1,7 @@
 import Foundation
 
 enum AgentHarnessCatalog {
-    // Distribution commands and install hints follow the ACP registry (github.com/agentclientprotocol/registry).
+    // Commands and install hints follow the ACP registry.
     static let builtIns: [AgentHarness] = [
         AgentHarness(id: "codex", title: "Codex", command: "codex-acp", arguments: [],
                                baseCommand: "codex",

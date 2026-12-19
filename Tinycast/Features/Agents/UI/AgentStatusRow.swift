@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// How a turn ended: a failure keeps its card; a stop reason, a cancellation or an informational
-/// note reads as a quiet glyph and line, at the weight of a tool row.
+/// How a turn ended: a failure keeps its card, the rest read quiet.
 struct AgentStatusRow: View {
     let status: ACPTranscript.Status
 

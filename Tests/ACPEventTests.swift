@@ -15,7 +15,7 @@ struct ACPEventTests {
             .object(["type": .string("text"), "text": .string(value)])
         }
 
-        // Message chunks of any content type are delivered, with the chunk's message id when present.
+        // Message chunks of any type are delivered, with the chunk's message id when present.
         precondition(chunk("agent_message_chunk", text(" hi ")) == .agentMessage(id: nil, .text(" hi ")))
         precondition(chunk("agent_message_chunk", text(" hi "), messageID: .string("m1"))
             == .agentMessage(id: "m1", .text(" hi ")))

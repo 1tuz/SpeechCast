@@ -1,7 +1,6 @@
 import Foundation
 
-/// Pools of usage meters, from the agent-initiated `quota/status_update` notification (an unstable
-/// extension consumed only when the agent advertised a `quota` capability).
+/// Usage meter pools from `quota/status_update`, read only when the agent advertised `quota`.
 struct ACPQuota: Equatable, Sendable, Codable {
     struct Pool: Equatable, Sendable, Codable {
         let id: String

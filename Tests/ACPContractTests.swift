@@ -172,7 +172,7 @@ struct ACPContractTests {
         replaceable.replaceOptions([])
         precondition(replaceable.configOptions.isEmpty)
 
-        // Auth: the codex status result and notification from §2; email and organization are never stored.
+        // The codex auth/status result from §2; email and organization are never stored.
         let authenticated = ACPAuthStatus(.object(["state": .string("authenticated"), "accounts": .array([
             .object(["label": .string("ChatGPT Team"), "active": .bool(true), "email": .string("user@example.com"),
                      "organization": .string("Example Inc.")]),

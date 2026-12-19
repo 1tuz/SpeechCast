@@ -58,8 +58,7 @@ struct AgentTranscriptView: View {
                 }
             }
             .onChange(of: session.transcript.items.count) {
-                // Only the reader's own send yanks the tail; agent items follow only while the
-                // reader is already there, so studying an earlier call is never interrupted.
+                // Only the reader's send yanks the tail; studying history is never interrupted.
                 if isUserSend {
                     followsTail = true
                     follow(proxy, always: true)

@@ -47,7 +47,7 @@ struct ACPAuthStatus: Equatable, Sendable, Codable {
         accounts = Self.parseAccounts(object)
     }
 
-    /// Parses the `auth/status_update` notification; the legacy `_auth/status_update` is not handed over.
+    /// Parses an `auth/status_update` notification; the legacy `_auth/…` spelling is ignored.
     static func parseUpdate(_ params: JSONValue) -> ACPAuthStatus? {
         guard let object = params.objectValue, let state = Self.parseState(object) else { return nil }
         return ACPAuthStatus(state: state, accounts: Self.parseAccounts(object))

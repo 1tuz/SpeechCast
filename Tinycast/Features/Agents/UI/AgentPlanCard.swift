@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The session's current plan, pinned above the transcript so it stays visible while the agent works.
+/// The session's current plan, pinned above the transcript while the agent works.
 struct AgentPlanCard: View {
     let plan: ACPPlan
 

@@ -24,15 +24,13 @@ struct AgentComposerStateTests {
         "sessionCapabilities": .object(["resume": .object([:]), "options": .object([:])]),
     ]))
 
-    /// opencode: pictures yes, `sessionCapabilities.options` absent — so a session/new answer
-    /// still carries config options, but nothing may be asked of it before the session opens.
+    /// opencode: pictures yes, options absent — config options come inline, none askable yet.
     static let opencodeCapabilities = ACPCapabilities(.object([
         "promptCapabilities": .object(["embeddedContext": .bool(true), "image": .bool(true)]),
         "sessionCapabilities": .object(["resume": .object([:])]),
     ]))
 
-    /// codex-acp's `session/options`: `modes` plus `model`, `reasoning_effort`, `fast-mode`,
-    /// `mode` and `collaboration_mode`.
+    /// codex-acp options: modes plus model, reasoning_effort, fast-mode, mode, collaboration_mode.
     static let codexOptions = ACPSessionOptions(.object([
         "modes": .object([
             "currentModeId": .string("agent"),
@@ -195,9 +193,7 @@ struct AgentComposerStateTests {
     }
 
     static func initialChoicesForNewTask() {
-        // The row that rules the new task: a choice applies at session/new only with
-        // `sessionCapabilities.options`, so opencode's report offers no menus however rich
-        // its config options are.
+        // Only the options capability gates a choice, so opencode's rich report offers no menus.
         expect(
             !make(report: opencodeReport(), state: nil, options: nil, capabilities: nil, draft: "x")
                 .showsModelMenu, "opencode advertises no initial model")

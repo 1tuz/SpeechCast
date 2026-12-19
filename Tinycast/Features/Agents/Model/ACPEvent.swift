@@ -20,7 +20,7 @@ enum ACPEvent: Equatable, Sendable {
         let updatedAt: String?
     }
 
-    /// Nil for another session, a malformed update, or a `sessionUpdate` this model does not consume.
+    /// Nil for another session, a malformed update, or an unknown `sessionUpdate`.
     static func parse(_ params: JSONValue, sessionID: String) -> ACPEvent? {
         guard !sessionID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let object = params.objectValue, object["sessionId"]?.stringValue == sessionID,

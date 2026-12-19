@@ -1,7 +1,6 @@
 import Foundation
 
-/// What one handshake probe learned about an installed harness: the agent that answered, what it
-/// can do, how it signs in and which options a session would start with — or the first failure.
+/// What one handshake probe learned: the agent, its capabilities, sign-in, options, or failure.
 struct AgentHarnessReport: Codable, Equatable, Sendable {
     let harnessID: String
     let executable: String

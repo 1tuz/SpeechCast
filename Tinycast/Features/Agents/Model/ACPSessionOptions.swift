@@ -11,8 +11,7 @@ struct ACPSessionOptions: Equatable, Sendable, Codable {
     private(set) var currentModeID: String?
     private(set) var configOptions: [ACPConfigOption] = []
 
-    /// Reads the `modes`/`configOptions` of a `session/new`, `session/load`, `session/resume` or
-    /// `session/options` result; nil when neither key is present.
+    /// Reads the inline `modes`/`configOptions` of an open or options answer; nil without either.
     init?(_ json: JSONValue) {
         guard let object = json.objectValue, object["modes"] != nil || object["configOptions"] != nil else {
             return nil

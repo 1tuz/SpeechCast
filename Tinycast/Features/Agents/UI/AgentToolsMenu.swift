@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The MCP servers a task may receive, or the ones a session holds: editable rows on the new
-/// task, a session's grants stated read-only, and the disabled row that explains an empty list.
+/// The servers a task may receive, or a session's grants, read-only when stored.
 struct AgentToolsMenu: View {
     /// A server's plain facts: the name a row shows and the command its help names.
     struct Server: Identifiable, Equatable {

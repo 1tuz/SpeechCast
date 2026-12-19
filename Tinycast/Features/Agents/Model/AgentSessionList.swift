@@ -1,6 +1,6 @@
 import Foundation
 
-/// The sidebar's order: sessions still doing something first, then by recency; pure so tests pin it.
+/// The sidebar's order: sessions still doing something first, then by recency.
 enum AgentSessionList {
     struct Entry: Equatable, Sendable {
         let id: UUID

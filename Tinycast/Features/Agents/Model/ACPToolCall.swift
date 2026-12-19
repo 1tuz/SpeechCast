@@ -32,8 +32,7 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
         let line: Int?
     }
 
-    /// Transient view of a `tool_call_update`; present fields replace, a JSON `null` is omission like
-    /// for every other field, deltas append.
+    /// A `tool_call_update`: present fields replace, `null` omits, deltas append.
     struct Patch: Equatable, Sendable {
         let title: String?
         let name: String?
@@ -167,8 +166,7 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
 }
 
 extension ACPToolCall {
-    /// The approval card's evidence: the command with its arguments, or a path — never raw JSON.
-    /// Nil when the input names neither, so the caller falls back to the request's own details.
+    /// The approval card's evidence: command with arguments, or a path — never raw JSON.
     var inputSummary: String? {
         guard let input = rawInput, input != .null else { return nil }
         guard let object = input.objectValue else { return nonempty(input.stringValue) }

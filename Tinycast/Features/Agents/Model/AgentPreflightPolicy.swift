@@ -1,8 +1,6 @@
 import Foundation
 
-/// Whether the new-task screen runs its one handshake for a pick: a day-fresh report is skipped, a
-/// stale one is re-asked on the next open, and a failure this pick is never retried on its own.
-/// (The queueing rules themselves live in `AgentProbeQueue`.)
+/// When the new-task screen re-runs its one handshake for a pick.
 enum AgentPreflightPolicy {
     enum Decision: Equatable {
         case probe

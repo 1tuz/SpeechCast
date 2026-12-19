@@ -57,8 +57,7 @@ struct AgentHarnessTests {
         // Equality and hashing are on the id only.
         precondition(resolved.first { $0.id == "glm" } == AgentHarnessCatalog.builtIns[4]
             && Set(resolved).count == resolved.count)
-        // `all` keeps a disabled built-in, with its overrides applied: adapter state hides a row,
-        // never deletes the adapter or its sessions.
+        // `all` keeps a disabled built-in with overrides: state hides a row, deletes nothing.
         let every = configuration.all
         precondition(every.map(\.id) == AgentHarnessCatalog.builtIns.map(\.id) + ["custom/1"])
         precondition(every.first { $0.id == "cursor" }?.command == "cursor-agent"
@@ -78,8 +77,7 @@ struct AgentHarnessTests {
         precondition(AgentHarnessConfiguration.Custom.id(for: "中文标题") == "custom/中文标题")
         precondition(AgentHarnessConfiguration.Custom.id(for: "!!!") == "custom/adapter")
 
-        // Adapter state never deletes history: records restore against every adapter that exists,
-        // enabled or not, and the rest ride every save until their adapter returns.
+        // History survives adapter state: records restore against any adapter, the rest ride along.
         let codexRecord = AgentSessionRecord(
             id: UUID(), harness: "codex", folder: URL(fileURLWithPath: "/tmp/work"), sessionID: "s1",
             title: "Codex", createdAt: nil, updatedAt: nil, harnessTitle: nil, launchCommand: nil,

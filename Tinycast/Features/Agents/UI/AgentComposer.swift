@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The glass composer under the transcript; for a session it sends, for the new task it starts one.
-/// The actions are handed in, so the field stays a pure input surface its parents wire up, and
-/// `AgentComposerState` decides which controls the row holds at all.
+/// The glass composer under the transcript; its parents hand in the actions.
 struct AgentComposer: View {
     /// Nil on the new-task screen, where Send starts the session instead of a turn.
     let session: AgentSession?
@@ -68,7 +66,7 @@ struct AgentComposer: View {
         state.isStopEnabled || state.isSendEnabled && (session != nil || canStart)
     }
 
-    /// Recognition lives in the strip while it runs; the draft only ever receives the finished text.
+    /// Recognition lives in the strip; the draft receives only the finished text.
     private var listeningStrip: some View {
         HStack(spacing: Theme.Spacing.sm) {
             SymbolImage(name: "waveform", size: Theme.Size.transcriptGlyph)
@@ -105,8 +103,7 @@ struct AgentComposer: View {
         .scrollIndicators(.never)
     }
 
-    /// The chat row's staging: full labels, then the wordy menus drop to glyphs, then the
-    /// context figures give way to the bare ring. No stage drops a control.
+    /// The chat row's staging: full labels, glyphs, then the bare ring; no stage drops a control.
     @ViewBuilder private var controlsRow: some View {
         ViewThatFits(in: .horizontal) {
             controlRow(isCompact: false, bareContext: false)
@@ -178,8 +175,7 @@ struct AgentComposer: View {
     }
 }
 
-/// The session's context: the chat gauge's ring beside the used and size figures, which the
-/// narrow stage of the row drops to the bare ring.
+/// The session's context: the chat ring beside the figures, or the bare ring when narrow.
 struct AgentContextReadout: View {
     let usage: ACPUsage
     var showsFigures = true

@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// The one composer control face AI Chat and the Agents window share: a bare label at rest, a
-/// `controlSurface` fill under the pointer, and Send as the row's one strong mark.
+/// The one composer control face AI Chat and Agents share: bare at rest, a fill under the pointer.
 
-/// The composers' shared Send disc, which becomes the Stop square while a reply is streaming.
-/// The busy label travels with the surface: the Agents window stops a turn, chat stops a response.
+/// The composers' shared Send disc, the Stop square while a reply streams.
 struct ComposerSendButton: View {
     let isBusy: Bool
     let isEnabled: Bool
@@ -60,7 +58,7 @@ struct ComposerControlLabel<Icon: View>: View {
         .frame(minWidth: Theme.Size.aiChatComposerControl)
         .frame(height: Theme.Size.aiChatComposerControl)
         .contentShape(Rectangle())
-        // One element: VoiceOver would otherwise read the mark and the chevron as menus of their own.
+        // One element: VoiceOver would read the mark and chevron as menus of their own.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title ?? "")
     }

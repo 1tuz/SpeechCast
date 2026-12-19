@@ -1,7 +1,6 @@
 import Foundation
 
-/// The persisted copy of a session's live state: a bounded transcript, the plans and the session
-/// options, saved beside the history index so a resumed session keeps its conversation.
+/// The persisted copy of a session's live state, saved beside the history index.
 struct ACPTranscriptSnapshot: Codable, Equatable, Sendable {
     var transcript: ACPTranscript
     var plans: ACPPlans

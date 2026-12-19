@@ -20,7 +20,7 @@ struct ACPCapabilities: Equatable, Sendable, Codable {
 
     init() {}
 
-    /// Reads `agentCapabilities`; a key is on when its value is `true` or a non-null object (`{}` counts).
+    /// Reads `agentCapabilities`; a key is on when `true` or a non-null object (`{}` counts).
     init(_ json: JSONValue?) {
         loadSession = Self.enabled("loadSession", in: json)
         let prompt = json?.objectValue?["promptCapabilities"]

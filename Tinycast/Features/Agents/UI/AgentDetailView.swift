@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The right-hand pane: the selected session's header, transcript and composer, or the new-task screen.
+/// The right-hand pane: a session's header, transcript and composer, or the new task.
 struct AgentDetailView: View {
     @Environment(AgentCoordinator.self) private var coordinator
 
@@ -91,7 +91,7 @@ private struct AgentSessionDetailView: View {
     private var header: some View {
         let state = coordinator.composerState(in: session)
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            // The composer row's staging: the project menu drops to its glyph before anything clips.
+            // The row's staging: the project menu drops to its glyph before anything clips.
             ViewThatFits(in: .horizontal) {
                 headerRow(state: state, showsProjectTitle: true)
                 headerRow(state: state, showsProjectTitle: false)
@@ -176,7 +176,7 @@ private struct AgentSessionDetailView: View {
         return Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
     }
 
-    /// Harness facts this session's own handshake learned: the agent's title and version, the account.
+    /// Facts this session's handshake learned: agent, version, account.
     private var facts: String? {
         var parts: [String] = []
         if let agent = sessionReport?.agent {

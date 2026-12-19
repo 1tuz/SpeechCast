@@ -25,8 +25,7 @@ enum AgentSessionState: Equatable, Sendable, Codable {
         }
     }
 
-    /// The sidebar's Active section: busy, connecting, or a live connection waiting to be used.
-    /// `ready` only exists while the transport is open, so the state alone decides.
+    /// Active: busy, connecting, or a live connection waiting to be used.
     var isActive: Bool {
         isBusy || self == .connecting || self == .ready
     }
