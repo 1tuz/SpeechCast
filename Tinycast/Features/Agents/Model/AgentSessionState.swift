@@ -17,6 +17,14 @@ enum AgentSessionState: Equatable, Sendable, Codable {
         case danger
     }
 
+    /// A turn is in flight: working, or held where only the user can release it.
+    var isBusy: Bool {
+        switch self {
+        case .running, .awaitingApproval, .controllingComputer: true
+        default: false
+        }
+    }
+
     var title: String {
         switch self {
         case .idle: String(localized: "Not connected")

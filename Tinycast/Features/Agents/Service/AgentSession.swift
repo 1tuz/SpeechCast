@@ -86,9 +86,6 @@ final class AgentSession: Identifiable {
     var isConnected: Bool { connection != nil && remoteID != nil }
     var isControllingComputer: Bool { state == .controllingComputer }
 
-    // Compatibility with the widgets until their rewrites land.
-    var isBusy: Bool { isRunning }
-
     // MARK: Starting
 
     /// Opens the session and, when a prompt was given, runs the first turn. True only when that

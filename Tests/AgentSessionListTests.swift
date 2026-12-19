@@ -6,9 +6,20 @@ struct AgentSessionListTests {
         activeFirst()
         relativeTime()
         resumePolicy()
+        busyPredicate()
         preflightDecision()
         probeQueue()
         print("Agent session list: passed")
+    }
+
+    /// The one busyness fact the guards, sidebar, panel and widgets share: a turn is in flight.
+    static func busyPredicate() {
+        tryExpect(AgentSessionState.running.isBusy, "a running turn is busy")
+        tryExpect(AgentSessionState.awaitingApproval.isBusy, "a held approval keeps the turn busy")
+        tryExpect(AgentSessionState.controllingComputer.isBusy, "Mac control keeps the turn busy")
+        for state in [AgentSessionState.idle, .connecting, .ready, .needsSignIn, .failed] {
+            tryExpect(!state.isBusy, "\(state) is not busy")
+        }
     }
 
     /// The probe serial queue: one running request, latest preflight wins, checks never cancel.

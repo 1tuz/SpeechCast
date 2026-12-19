@@ -130,7 +130,7 @@ struct AgentSessionActions: View {
         if session.isRunning {
             Button("Cancel", systemImage: "stop.fill") { coordinator.cancel(session) }
         }
-        if session.isBusy || session.isConnected {
+        if session.state.isBusy || session.isConnected {
             Button("Close Session", systemImage: "xmark.circle") {
                 Task { await coordinator.close(session) }
             }
@@ -142,7 +142,7 @@ struct AgentSessionActions: View {
         Button("Reveal in Finder", systemImage: "folder") {
             NSWorkspace.shared.activateFileViewerSelecting([session.folder])
         }
-        if !session.isBusy, !session.isConnected, !session.removingWorktree,
+        if !session.state.isBusy, !session.isConnected, !session.removingWorktree,
             AgentWorkspace.isManaged(session.folder, id: session.id, root: AgentWorkspace.root())
         {
             Button("Remove Worktree…", systemImage: "folder.badge.minus") {

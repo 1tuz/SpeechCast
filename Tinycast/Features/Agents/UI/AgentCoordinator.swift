@@ -994,7 +994,7 @@ final class AgentCoordinator {
     }
 
     func removeWorktree(_ session: AgentSession) {
-        guard !session.isBusy, !session.isConnected, !session.removingWorktree else { return }
+        guard !session.state.isBusy, !session.isConnected, !session.removingWorktree else { return }
         session.removingWorktree = true
         Task {
             defer { session.removingWorktree = false }
@@ -1003,7 +1003,7 @@ final class AgentCoordinator {
                 message: String(
                     localized: "Git will remove this worktree only if it has no changes, ignored files, or new commits."),
                 symbol: "folder.badge.minus", confirmTitle: String(localized: "Remove Worktree")) else { return }
-            guard !session.isBusy, !session.isConnected, sessions.contains(where: { $0 === session }) else { return }
+            guard !session.state.isBusy, !session.isConnected, sessions.contains(where: { $0 === session }) else { return }
             do {
                 try await AgentWorkspace.remove(folder: session.folder, id: session.id)
                 await forget(session)
@@ -1082,7 +1082,7 @@ final class AgentCoordinator {
             scheduleSave(of: session)
             // Connecting counts: a session is out of the user's hands from the first handshake.
             activity.update(
-                sessions.filter { $0.isBusy || $0.isConnecting },
+                sessions.filter { $0.state.isBusy || $0.isConnecting },
                 open: { [weak self] in self?.show($0) },
                 cancel: { [weak self] in self?.cancel($0) })
         }
