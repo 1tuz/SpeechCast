@@ -58,6 +58,7 @@ struct AgentProjectMenu: View {
             }
         }
         .composerMenu()
+        .fixedSize()
         .help("The folder the agent works in")
         .accessibilityLabel("Project")
     }

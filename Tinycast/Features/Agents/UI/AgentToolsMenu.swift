@@ -52,6 +52,7 @@ struct AgentToolsMenu: View {
             }
         }
         .composerMenu()
+        .fixedSize()
         .help("Choose the MCP servers this task receives")
         .accessibilityLabel("Tools")
     }

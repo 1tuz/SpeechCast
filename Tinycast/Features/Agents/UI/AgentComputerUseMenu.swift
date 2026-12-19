@@ -50,6 +50,7 @@ struct AgentComputerUseMenu: View {
             }
         }
         .composerMenu()
+        .fixedSize()
         .help("Choose the backend that can control your Mac")
         .accessibilityLabel("Computer Use")
     }

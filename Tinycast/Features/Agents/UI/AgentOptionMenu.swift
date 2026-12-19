@@ -38,7 +38,6 @@ struct AgentOptionMenu: View {
         }
         .composerMenu()
         .help(facts.help)
-        .frame(maxWidth: Theme.Size.agentChoiceTitle)
     }
 
     @ViewBuilder private func rows(_ choices: [Choice]) -> some View {
