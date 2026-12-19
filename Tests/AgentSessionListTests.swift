@@ -53,6 +53,12 @@ struct AgentSessionListTests {
         queue.finishRunning()
         tryExpect(queue.dequeue() == preflightB, "the superseding preflight follows")
 
+        // A preflight over the RUNNING preflight reports it cancelled and frees the slot at once.
+        let superseded = queue.enqueue(preflightC)
+        tryExpect(superseded == [preflightB] && queue.running == nil && queue.pending == [preflightC],
+                  "the running preflight is reported cancelled, its slot freed")
+        tryExpect(queue.dequeue() == preflightC, "the next dequeue hands out the new request")
+
         // A check never cancels anything.
         queue = AgentProbeQueue()
         queue.enqueue(preflightB)

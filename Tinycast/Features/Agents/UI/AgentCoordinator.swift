@@ -302,8 +302,8 @@ final class AgentCoordinator {
         }
     }
 
-    /// One handshake for the new-task screen: the fresh/failed decision is asked here, the request
-    /// then queues, and the screen's `.task` cancellation (or the selection changing) withdraws it.
+    /// One handshake for the new-task screen: the fresh/failed decision is asked here, then the
+    /// request queues; a later pick supersedes it and a screen that goes away cancels the rest.
     func preflight() async {
         guard ProcessRole.current == .main, let harness = selectedHarness,
             let executable = enabledExecutable(harness)
@@ -315,16 +315,7 @@ final class AgentCoordinator {
             failedThisPick: failedPicks.contains(harness.id),
             isProbing: probesInFlight.contains(harness.id))
         guard decision == .probe else { return }
-        let request = AgentProbeQueue.Request(harnessID: harness.id, isPreflight: true, id: UUID())
-        enqueue(request)
-        // Parked so the `.task`'s cancellation reaches the queue; a second pick supersedes.
-        await withTaskCancellationHandler {
-            while queue.ids.contains(request.harnessID), !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-        } onCancel: {
-            Task { @MainActor [weak self] in self?.withdrawPreflight(request) }
-        }
+        enqueue(AgentProbeQueue.Request(harnessID: harness.id, isPreflight: true, id: UUID()))
     }
 
     /// The whole new-task screen went away: no preflight of it can matter any more.
@@ -351,10 +342,6 @@ final class AgentCoordinator {
         startProbeWorkerIfNeeded()
     }
 
-    private func withdrawPreflight(_ request: AgentProbeQueue.Request) {
-        cancel(where: { $0.id == request.id })
-    }
-
     private func cancel(where belongs: (AgentProbeQueue.Request) -> Bool) {
         let running = queue.running
         let cancelled = queue.cancel(where: belongs)
@@ -366,7 +353,7 @@ final class AgentCoordinator {
         }
     }
 
-    /// The queue's one worker: dequeues while there is anything to run, then parks until asked.
+    /// The queue's one worker: it drains the queue and exits; the next enqueue starts another.
     private func startProbeWorkerIfNeeded() {
         guard probeWorker == nil else { return }
         probeWorker = Task { [weak self] in
@@ -412,12 +399,10 @@ final class AgentCoordinator {
             return
         }
         defer { try? FileManager.default.removeItem(at: folder) }
-        let handshake: Task<AgentHarnessReport, Never> = Task { [harness] in
-            await AgentHarnessProbe.inspect(
-                harnessID: request.harnessID, executable: executable, arguments: harness.arguments,
-                folder: folder, onStart: { [weak self] in self?.probeTransport = $0 })
-        }
-        let report = await handshake.value
+        // Awaited directly so this worker's cancellation reaches the handshake's own close handler.
+        let report = await AgentHarnessProbe.inspect(
+            harnessID: request.harnessID, executable: executable, arguments: harness.arguments,
+            folder: folder, onStart: { [weak self] in self?.probeTransport = $0 })
         // Revalidated after the handshake: a superseded or stopped request discards its answer.
         guard queue.running == request else { return }
         record(report, for: request.harnessID)
