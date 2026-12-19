@@ -4,9 +4,11 @@ import SwiftUI
 /// `controlSurface` fill under the pointer, and Send as the row's one strong mark.
 
 /// The composers' shared Send disc, which becomes the Stop square while a reply is streaming.
+/// The busy label travels with the surface: the Agents window stops a turn, chat stops a response.
 struct ComposerSendButton: View {
     let isBusy: Bool
     let isEnabled: Bool
+    var busyLabel: LocalizedStringResource = "Stop Response"
     let action: () -> Void
 
     var body: some View {
@@ -25,8 +27,8 @@ struct ComposerSendButton: View {
         .buttonStyle(.plain)
         .disabled(!isEnabled)
         .animation(.easeOut(duration: Theme.Duration.hover), value: isEnabled)
-        .help(isBusy ? "Stop Response" : "Send  ↵")
-        .accessibilityLabel(isBusy ? "Stop Response" : "Send")
+        .help(isBusy ? Text(busyLabel) : Text("Send  ↵"))
+        .accessibilityLabel(isBusy ? Text(busyLabel) : Text("Send"))
     }
 }
 

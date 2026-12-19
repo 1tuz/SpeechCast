@@ -128,7 +128,7 @@ struct AgentSessionActions: View {
             Divider()
         }
         if session.isRunning {
-            Button("Cancel", systemImage: "stop.fill") { coordinator.cancel(session) }
+            Button("Stop", systemImage: "stop.fill") { coordinator.cancel(session) }
         }
         if session.state.isBusy || session.isConnected {
             Button("Close Session", systemImage: "xmark.circle") {

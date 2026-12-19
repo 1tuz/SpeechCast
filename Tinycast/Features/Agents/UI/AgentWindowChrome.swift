@@ -17,8 +17,8 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
         self.coordinator = coordinator
         actionsButton = NSButton(
             image: NSImage(
-                systemSymbolName: "ellipsis.circle",
-                accessibilityDescription: String(localized: "Actions"))
+                systemSymbolName: "gearshape",
+                accessibilityDescription: String(localized: "Window Menu"))
                 ?? NSImage(),
             target: nil, action: nil)
         super.init()
@@ -82,7 +82,7 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
         case Self.actions:
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = actionsButton
-            item.label = String(localized: "Actions")
+            item.label = String(localized: "Window Menu")
             return item
         default:
             return nil
@@ -119,16 +119,13 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
             in: actionsButton)
     }
 
+    /// Window level only: a session's own actions stay on its header and its sidebar row.
     private func menu() -> NSMenu {
         let menu = NSMenu()
-        if let session = coordinator.selected {
+        if let session = coordinator.selected, session.isRunning {
             menu.addItem(
-                ClosureMenuItem(String(localized: "Close Session"), symbol: "xmark.circle") {
-                    Task { await self.coordinator.close(session) }
-                })
-            menu.addItem(
-                ClosureMenuItem(String(localized: "Reveal in Finder"), symbol: "folder") {
-                    NSWorkspace.shared.activateFileViewerSelecting([session.folder])
+                ClosureMenuItem(String(localized: "Stop"), symbol: "stop.fill", key: ".") {
+                    self.coordinator.cancel(session)
                 })
             menu.addItem(.separator())
         }

@@ -37,7 +37,7 @@ struct AgentSessionsWidget: View {
         .buttonStyle(WidgetActionStyle())
         .contextMenu {
             if model.state.isBusy {
-                Button("Cancel") { agents.cancel(id: model.id) }
+                Button("Stop") { agents.cancel(id: model.id) }
             }
             if model.state.isBusy || agents.summaries.contains(where: { $0.id == model.id && $0.isConnected }) {
                 Button("Close Session") { Task { await agents.close(id: model.id) } }

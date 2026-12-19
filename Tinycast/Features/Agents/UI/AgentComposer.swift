@@ -145,7 +145,7 @@ struct AgentComposer: View {
             if onDictate != nil {
                 micButton
             }
-            ComposerSendButton(isBusy: state.isStopEnabled, isEnabled: sendEnabled) {
+            ComposerSendButton(isBusy: state.isStopEnabled, isEnabled: sendEnabled, busyLabel: "Stop") {
                 submit()
             }
             .padding(.leading, Theme.Spacing.xs)
