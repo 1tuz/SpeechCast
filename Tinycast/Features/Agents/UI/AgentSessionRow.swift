@@ -23,9 +23,11 @@ struct AgentSessionRow: View {
                         .truncationMode(.tail)
                     Spacer(minLength: 0)
                     if let blocker {
+                        // The blocker reads whole; the subtitle is the side that yields.
                         Text(blocker)
                             .foregroundStyle(Theme.Widget.statusPending)
                             .lineLimit(1)
+                            .layoutPriority(1)
                     }
                 }
                 .font(.caption)
