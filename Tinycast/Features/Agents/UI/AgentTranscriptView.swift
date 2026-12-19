@@ -58,8 +58,14 @@ struct AgentTranscriptView: View {
                 }
             }
             .onChange(of: session.transcript.items.count) {
-                followsTail = true
-                follow(proxy, always: true)
+                // Only the reader's own send yanks the tail; agent items follow only while the
+                // reader is already there, so studying an earlier call is never interrupted.
+                if isUserSend {
+                    followsTail = true
+                    follow(proxy, always: true)
+                } else {
+                    follow(proxy, always: false)
+                }
             }
             .onChange(of: session.transcript.items) { follow(proxy, always: false) }
             .overlay(alignment: .bottom) {
@@ -79,6 +85,12 @@ struct AgentTranscriptView: View {
     private func follow(_ proxy: ScrollViewProxy, always: Bool) {
         guard always || followsTail else { return }
         proxy.scrollTo("agent-transcript-tail", anchor: .bottom)
+    }
+
+    /// Items only ever append in a live transcript, so the tail is the newest item.
+    private var isUserSend: Bool {
+        if case .user? = session.transcript.items.last { return true }
+        return false
     }
 }
 
