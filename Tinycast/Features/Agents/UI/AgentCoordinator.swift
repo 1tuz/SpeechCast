@@ -211,7 +211,7 @@ final class AgentCoordinator {
                 let options = session.options
                 if let modes = options?.modes, !modes.isEmpty {
                     return AgentOptionMenu.Facts(
-                        symbol: "switch.2", title: Self.capped(options?.mode?.name),
+                        symbol: "switch.2", title: options?.mode?.name,
                     choices: modes.map {
                         AgentOptionMenu.Choice(
                             id: $0.id, name: $0.name, isCurrent: $0.id == options?.currentModeID)
@@ -231,7 +231,7 @@ final class AgentCoordinator {
             let current = chosenMode ?? options.currentModeID
             return AgentOptionMenu.Facts(
                 symbol: "switch.2",
-                title: Self.capped(options.modes.first { $0.id == current }?.name),
+                title: options.modes.first { $0.id == current }?.name,
                 choices: options.modes.map {
                     AgentOptionMenu.Choice(id: $0.id, name: $0.name, isCurrent: $0.id == current)
                 },
@@ -361,14 +361,7 @@ final class AgentCoordinator {
     }
 
     private static func choiceTitle(of option: ACPConfigOption, current: String?) -> String {
-        capped(option.choices.first { $0.value == current }?.name ?? current) ?? option.name
-    }
-
-    /// A menu label stays short so a harness's long choice name cannot stretch a row; the
-    /// menu's own rows carry the full name.
-    static func capped(_ name: String?) -> String? {
-        guard let name, name.count > 28 else { return name }
-        return name.prefix(16) + "…" + name.suffix(11)
+        option.choices.first { $0.value == current }?.name ?? current ?? option.name
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.

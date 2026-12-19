@@ -10,12 +10,30 @@ struct AgentOptionMenu: View {
     }
 
     /// The facts one menu renders, built by the coordinator for a session or the new task.
+    /// The title is capped here, so a harness's long choice name can never stretch a row
+    /// wherever the facts are built; the menu's own rows carry the full name.
     struct Facts {
         let symbol: String
         let title: String?
         let choices: [Choice]
         let onSelect: (String) -> Void
         let help: String
+
+        init(
+            symbol: String, title: String?, choices: [Choice],
+            onSelect: @escaping (String) -> Void, help: String
+        ) {
+            self.symbol = symbol
+            self.title = Self.capped(title)
+            self.choices = choices
+            self.onSelect = onSelect
+            self.help = help
+        }
+
+        static func capped(_ name: String?) -> String? {
+            guard let name, name.count > 28 else { return name }
+            return name.prefix(16) + "…" + name.suffix(11)
+        }
     }
 
     let facts: Facts

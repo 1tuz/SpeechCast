@@ -18,7 +18,7 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
         actionsButton = NSButton(
             image: NSImage(
                 systemSymbolName: "gearshape",
-                accessibilityDescription: String(localized: "Window Menu"))
+                accessibilityDescription: String(localized: "Agents"))
                 ?? NSImage(),
             target: nil, action: nil)
         super.init()
@@ -82,7 +82,7 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
         case Self.actions:
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = actionsButton
-            item.label = String(localized: "Window Menu")
+            item.label = String(localized: "Agents")
             return item
         default:
             return nil

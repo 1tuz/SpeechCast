@@ -165,8 +165,8 @@ struct AgentComposer: View {
         }
         .buttonStyle(.plain)
         .composerControl()
-        .help(isRecording ? "Stop" : "Dictate Agent Task")
-        .accessibilityLabel(isRecording ? "Stop" : "Dictate Agent Task")
+        .help(isRecording ? "Stop Recording" : "Dictate Agent Task")
+        .accessibilityLabel(isRecording ? "Stop Recording" : "Dictate Agent Task")
     }
 
     private func submit() {
