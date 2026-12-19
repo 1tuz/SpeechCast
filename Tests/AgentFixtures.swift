@@ -91,6 +91,8 @@ enum FakeACPAgent {
                         reply(id, capabilities(["sessionCapabilities": ["resume": [String: Any]()]]))
                     case "basic":
                         reply(id, capabilities([String: Any]()))
+                    case "image":
+                        reply(id, capabilities([String: Any]()))
                     case "stuck":
                         reply(id, capabilities(["loadSession": true, "sessionCapabilities": [
                             "close": [String: Any]()]]))
@@ -135,7 +137,7 @@ enum FakeACPAgent {
                     }
                     let sessionID = ["full": "session-1", "nomodel": "session-n", "auth": "session-a",
                                      "load": "session-l", "resume": "session-r", "basic": "session-b",
-                                     "stuck": "session-s"][script]
+                                     "stuck": "session-s", "image": "session-i"][script]
                     guard let sessionID else { exit(1) }
                     var result: [String: Any] = ["sessionId": sessionID]
                     if script == "full" {
@@ -174,8 +176,19 @@ enum FakeACPAgent {
                     }
                 case "session/prompt":
                     guard let session, let blocks = params["prompt"] as? [[String: Any]],
-                          blocks.count == 1, blocks[0]["type"] as? String == "text",
-                          let text = blocks[0]["text"] as? String, let id else { exit(6) }
+                          let id else { exit(6) }
+                    if script == "image" {
+                        guard blocks.count == 2,
+                              blocks[0]["type"] as? String == "text",
+                              blocks[0]["text"] as? String == "look",
+                              let image = blocks[1]["data"] as? String, !image.isEmpty,
+                              blocks[1]["mimeType"] as? String == "image/png" else { exit(6) }
+                        chunk(session, "agent_message_chunk", "i1", "seen")
+                        finishTurn("end_turn", id)
+                        continue
+                    }
+                    guard blocks.count == 1, blocks[0]["type"] as? String == "text",
+                          let text = blocks[0]["text"] as? String else { exit(6) }
                     switch (script, text) {
                     case ("full", "hello"):
                         chunk(session, "agent_message_chunk", "m1", "response")

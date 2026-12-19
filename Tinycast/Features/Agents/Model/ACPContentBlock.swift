@@ -57,4 +57,30 @@ enum ACPContentBlock: Equatable, Sendable, Codable {
         guard case .text(let value) = self else { return nil }
         return value
     }
+
+    /// The `session/prompt` JSON shape; a block the sender advertised is the block that goes out.
+    var params: [String: Any] {
+        switch self {
+        case .text(let text):
+            return ["type": "text", "text": text]
+        case .image(let data, let mimeType):
+            return ["type": "image", "data": data, "mimeType": mimeType]
+        case .audio(let data, let mimeType):
+            return ["type": "audio", "data": data, "mimeType": mimeType]
+        case .resourceLink(let link):
+            var block: [String: Any] = ["type": "resource_link", "uri": link.uri, "name": link.name]
+            if let title = link.title { block["title"] = title }
+            if let description = link.description { block["description"] = description }
+            if let mimeType = link.mimeType { block["mimeType"] = mimeType }
+            return block
+        case .embeddedResource(let uri, let mimeType, let text):
+            var resource: [String: Any] = ["uri": uri, "text": text]
+            if let mimeType { resource["mimeType"] = mimeType }
+            return ["type": "resource", "resource": resource]
+        case .embeddedBlob(let uri, let mimeType, let blob):
+            var resource: [String: Any] = ["uri": uri, "blob": blob]
+            if let mimeType { resource["mimeType"] = mimeType }
+            return ["type": "resource", "resource": resource]
+        }
+    }
 }

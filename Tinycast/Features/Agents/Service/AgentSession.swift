@@ -92,7 +92,7 @@ final class AgentSession: Identifiable {
     // MARK: Starting
 
     func start(executable: URL, servers: [AgentMCPServer], computerUse: AgentMCPServer?, worktree: Bool,
-               prompt: String?, model: String?, mode: String?) async {
+               prompt: [ACPContentBlock]?, model: String?, mode: String?) async {
         guard connection == nil, !removingWorktree, !harness.command.isEmpty,
               !worktree || record == nil else { return }
         let transport = ACPTransport()
@@ -103,7 +103,8 @@ final class AgentSession: Identifiable {
         openCalls.removeAll()
         quota.removeAll()
         isWorktree = worktree
-        if let prompt { title = String(prompt.prefix(80)) }
+        let openingText = prompt?.compactMap(\.text).joined() ?? ""
+        if !openingText.isEmpty { title = String(openingText.prefix(80)) }
         self.servers = servers + (computerUse.map { [$0] } ?? [])
         computerUseServer = computerUse?.name
         settledState = .connecting
@@ -244,9 +245,13 @@ final class AgentSession: Identifiable {
     // MARK: Turns
 
     func send(_ text: String) {
-        guard isConnected, !isRunning, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let transport = connection else { return }
-        operation = Task { await runTurn(text, over: transport) }
+        send([.text(text)])
+    }
+
+    /// The one `session/prompt` shape: text plus whatever the prompt capabilities allow.
+    func send(_ blocks: [ACPContentBlock]) {
+        guard isConnected, !isRunning, blocks.isEmpty == false, let transport = connection else { return }
+        operation = Task { await runTurn(blocks, over: transport) }
     }
 
     func cancel() {
@@ -254,16 +259,16 @@ final class AgentSession: Identifiable {
         try? connection?.notify("session/cancel", ["sessionId": remoteID])
     }
 
-    private func runTurn(_ text: String, over transport: ACPTransport) async {
+    private func runTurn(_ blocks: [ACPContentBlock], over transport: ACPTransport) async {
         guard let remoteID else { return }
-        transcript.userDidSend(text)
+        transcript.userDidSend(blocks)
         turnStartedAt = Date()
         settledState = .running
         updateActivity()
         changed()
         do {
             let response = try await transport.request("session/prompt", [
-                "sessionId": remoteID, "prompt": [["type": "text", "text": text]]
+                "sessionId": remoteID, "prompt": blocks.map(\.params)
             ])
             guard connection === transport, self.remoteID == remoteID else { return }
             guard let reason = response.objectValue?["stopReason"]?.stringValue else {
@@ -396,6 +401,12 @@ final class AgentSession: Identifiable {
         }
         guard let modeOption = options.modeOption else { throw Failure.modeUnavailable }
         try await select(option: modeOption.id, value: id)
+    }
+
+    /// A refused model or mode choice is told here, where this session's transcript reads.
+    func noteSelectionFailure(_ message: String) {
+        transcript.note(.failure(message))
+        changed()
     }
 
     func signIn(methodID: String) async throws {

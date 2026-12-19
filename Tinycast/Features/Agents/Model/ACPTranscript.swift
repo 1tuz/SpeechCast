@@ -73,7 +73,11 @@ struct ACPTranscript: Equatable, Sendable, Codable {
     }
 
     mutating func userDidSend(_ text: String) {
-        items.append(.user(Message(id: UUID().uuidString, blocks: [.text(text)], isStreaming: false)))
+        userDidSend([.text(text)])
+    }
+
+    mutating func userDidSend(_ blocks: [ACPContentBlock]) {
+        items.append(.user(Message(id: UUID().uuidString, blocks: blocks, isStreaming: false)))
     }
 
     mutating func note(_ status: Status) {

@@ -15,6 +15,7 @@ struct AgentSessionTests {
         try await storedTranscriptResume()
         try await computerUseTracking()
         try await turnEndNotification()
+        try await imageBlocks()
         print("Agent session: passed")
     }
 
@@ -47,7 +48,7 @@ struct AgentSessionTests {
         var changes = 0
         session.onChange = { changes += 1 }
         await session.start(executable: executable, servers: [server], computerUse: nil, worktree: false,
-                                prompt: "hello", model: "m1", mode: nil)
+                                prompt: [.text("hello")], model: "m1", mode: nil)
         try expect(session.failure == nil)
         try expect(session.isConnected)
         // The first turn runs in the session's own task: no further test action starts it.
@@ -127,7 +128,7 @@ struct AgentSessionTests {
         let session = makeSession("basic", in: root)
         defer { session.stop() }
         await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                                prompt: "plain", model: nil, mode: nil)
+                                prompt: [.text("plain")], model: nil, mode: nil)
         try expect(session.failure == nil && session.state == .ready)
         try expect(session.record?.sessionID == "session-b" && session.record?.createdAt == nil)
         await session.rename("Local name")
@@ -252,7 +253,7 @@ struct AgentSessionTests {
         var changes = 0
         session.onChange = { changes += 1 }
         await session.start(executable: executable, servers: [], computerUse: backend, worktree: false,
-                                prompt: "computer", model: nil, mode: nil)
+                                prompt: [.text("computer")], model: nil, mode: nil)
         try expect(session.failure == nil)
         try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])
         // The fixture holds cu-1 pending and advances the ladder on each mode change, so no timing
@@ -285,7 +286,7 @@ struct AgentSessionTests {
         var changes = 0
         session.onChange = { changes += 1 }
         await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                            prompt: "plain", model: nil, mode: nil)
+                            prompt: [.text("plain")], model: nil, mode: nil)
         try await wait { changes >= 5 }
         try expect(session.failure == nil && session.state == .ready)
         // Connecting, the record, ready, the turn's start and its end: the streamed chunk between
@@ -295,6 +296,33 @@ struct AgentSessionTests {
         session.send("plain")
         try await wait { changes >= 2 }
         try expect(changes == 2, "the second turn notified \(changes) times")
+    }
+
+    /// A prompt with content blocks reaches the agent whole and echoes back as the user sent it.
+    @MainActor
+    static func imageBlocks() async throws {
+        let root = try makeRoot("session-image")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("image", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                            prompt: nil, model: nil, mode: nil)
+        try expect(session.isConnected)
+        let blocks: [ACPContentBlock] = [.text("look"), .image(data: "00", mimeType: "image/png")]
+        session.send(blocks)
+        try await wait { !session.transcript.items.isEmpty }
+        try await wait { session.state == .ready || session.failure != nil }
+        try expect(session.failure == nil)
+        guard case .user(let sent)? = session.transcript.items.first else {
+            fputs("imageBlocks: no user item, items \(session.transcript.items.count)\n", stderr)
+            throw TestFailure.assertion
+        }
+        try expect(sent.blocks == blocks, "the transcript echoed \(sent.blocks)")
+        guard case .message(let reply)? = session.transcript.items.last else {
+            fputs("imageBlocks: no reply item\n", stderr)
+            throw TestFailure.assertion
+        }
+        try expect(reply.text == "seen")
     }
 
     @MainActor

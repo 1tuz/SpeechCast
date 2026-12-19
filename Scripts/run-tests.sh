@@ -879,6 +879,11 @@ run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "
                            "$agents/Service/ACPTransport.swift" "$agents/Service/AgentHarnessProbe.swift" \
                            Tests/AgentFixtures.swift
 run ACPTranscriptTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPTranscript.swift"
+run AgentComposerStateTests Tinycast/Features/AI/Model/JSONValue.swift \
+                            "$model/ACPConfigOption.swift" "$model/ACPSessionOptions.swift" \
+                            "$model/ACPCapabilities.swift" "$model/ACPInitializeResponse.swift" \
+                            "$model/ACPAuth.swift" "$model/AgentHarnessReport.swift" \
+                            "$model/AgentSessionState.swift" "$model/AgentComposerState.swift"
 run ACPContractTests   Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPPlans.swift" \
                        "$model/ACPSessionOptions.swift" "$model/ACPQuota.swift" "$model/ACPCapabilities.swift" \
                        "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift"
@@ -1055,6 +1060,7 @@ run AIChatTests Tinycast/Features/AI/Model/AIRequest.swift \
                  Tinycast/Features/AI/Service/ChatHistoryStore.swift \
                  Tinycast/Features/AI/Service/AIToolLoopProvider.swift \
                  Tinycast/Features/AI/UI/AIChatState.swift \
+                 Tinycast/Features/AI/UI/ChatAttachment.swift \
                  Tinycast/Features/AI/UI/AIChatSurfacesState.swift \
                  Tinycast/Features/AI/UI/ChatFindState.swift
 run AIResponsesTests       Tinycast/Features/AI/Model/AIConnection.swift \
