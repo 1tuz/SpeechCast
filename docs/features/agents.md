@@ -9,8 +9,9 @@ Git worktree restricts nothing.
 ## Invariants
 
 - The main process owns sessions; the Settings process never starts one. Closing the window
-  leaves tasks running; opening it locates executables and shows the new-task screen for a
-  selected adapter with one cached handshake behind it. Nothing sends a prompt, signs in,
+  leaves tasks running; reopening it restores where you were — the previously selected session,
+  with the new-task screen only when nothing was selected — and locates executables with one
+  cached handshake behind the new-task screen. Nothing sends a prompt, signs in,
   downloads a runtime or starts a model except through an explicit task.
 - **Nothing launches a disabled adapter.** `enabledExecutable` is the one "enabled and installed"
   fact every start and resume asks. Sessions of a disabled adapter stay listed, with the reason
@@ -22,8 +23,9 @@ Git worktree restricts nothing.
   else.** The channel's Application Support directory keeps `agent-sessions.json` (at most 100
   records: local id, harness, folder, agent session id, titles, timestamps, the launch line, and
   the granted servers — names, commands and arguments only) and one transcript file per session
-  under `Agents/`: the last 400 transcript items with tool text capped at 16 KiB and oversized
-  media elided. No approval answer, no stderr, no server environment and no credential is ever
+  under `Agents/`: the last 400 transcript items with tool text — input, content and output —
+  capped at 16 KiB and oversized media elided. No approval answer, no stderr, no server
+  environment and no credential is ever
   written by this feature. Agents keep their own history besides.
 - **The capability grants never travel.** `agentHarnesses` (custom adapters and enable flags) is
   defaults-only: no `settings.json` key and excluded from backups, because an import must never
@@ -121,11 +123,15 @@ question. **Remove Worktree…** confirms once and then removes the worktree and
 session; removal is refused while the session is busy, and `git worktree remove` is refused by
 the policy when the worktree holds changes, ignored files or a commit beyond its starting HEAD.
 
-Resume is offered only for sessions with an agent session id whose harness advertised
-`loadSession` (replays the conversation) or `sessionCapabilities.resume` (continues from the
-stored one), and only while the adapter is enabled and installed — otherwise the row and header
-say why. When the agent no longer has the session (`-32002`), the session id is dropped so
-Resume is not offered again. A resumable session that ever ran with tools carries the reconnect
+Resume is offered only for sessions with an agent session id whose harness can reconnect, and
+only while the adapter is enabled and installed. "Can reconnect" is a fact the session's record
+keeps from the handshake at its last adopt — `loadSession` (replays the conversation) or
+`sessionCapabilities.resume` (continues from the stored one) — and a record written before the
+fact existed falls back to the cached handshake report; with no fact anywhere the offer stands
+and the handshake refuses by name ("This agent cannot resume the session."). An adapter that is
+off or missing is named on the row and header; a harness that cannot reconnect shows neither
+Resume nor a reason. When the agent no longer has the session (`-32002`), the session id is
+dropped so Resume is not offered again. A resumable session that ever ran with tools carries the reconnect
 bar above the composer: one checkbox per offered server — the offer basis is everything the
 task has ever been granted, matched by name and command, filtered to what is still eligible
 today — plus the Computer Use backend. **"Resume Without Tools" loses nothing permanently**: the
@@ -133,8 +139,9 @@ offer basis only grows, so the next resume offers the tools again; what the late
 is stated separately by the read-only Tools and Computer Use menus. A Computer Use choice in the
 bar confirms exactly as a new task does. Nothing is re-granted that is no longer eligible.
 
-Keyboard chords: ⌘N selects the new-task screen, ⌘. stops the selected running session, and the
-app's ⌘Q is rebound to Close Window, which closes this window when it is key, as it does AI
+Keyboard chords: ⌘N selects the new-task screen, ⌘. stops the selected running session, ⌘B
+toggles the sidebar, ⌥⌘, opens Agents Settings, and the app's ⌘Q is rebound to Close Window,
+which closes this window when it is key, as it does AI
 Chat's; Escape in the sidebar clears the search or closes the window, ⌫ on a selected
 row forgets it (after asking). The toolbar holds the sidebar toggle, New Task and the Agents
 menu (Stop while a session is running, Agents Settings).
@@ -211,7 +218,7 @@ binary exists but is broken still counts as found until a probe talks to it.
 | Claude Code | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp` |
 | Cursor | `cursor-agent acp` | — |
 | OpenCode | `opencode acp` | — |
-| GLM (third-party) | `glm-acp-agent` | `npm install -g glm-acp-agent` |
+| GLM (Third-party) | `glm-acp-agent` | `npm install -g glm-acp-agent` |
 | Gemini CLI | `gemini --acp` | `npm install -g @google/gemini-cli` |
 | GitHub Copilot | `copilot --acp` | `npm install -g @github/copilot` |
 | Kimi Code | `kimi acp` | `npm install -g @moonshot-ai/kimi-code` |
@@ -249,9 +256,12 @@ missing one. The session header carries a "Used Mac control" note once the backe
 "Agent is working" and "Controlling your Mac" are different states of the same turn: the state
 flips only while an open tool call from the granted backend actuates (clicks, types, and the
 like — an unmatched tool name may control the Mac, so it reads as actuating), and returns to
-working when the call settles. Screen capture and interaction require the macOS permissions of
-the **responsible process** — the harness chain the agent launches, not SpeechCast — which is
-what the confirmation dialog states. Live grants read-only: a session's Tools and Computer Use
+working when the call settles. Screen capture and interaction need the macOS Screen Recording
+and Accessibility permissions, and macOS checks them for whichever process it holds responsible
+for the backend's chain; the confirmation dialog does not claim where that attribution falls —
+it states the capability, the harness, the working directory, the exact backend command, and
+which of the two permissions SpeechCast itself still lacks at the moment it opens. Live grants
+read-only: a session's Tools and Computer Use
 menus state what that session received; removing or disabling a granted server stops the session
 that received it. No additional server is saved on resume; reconnecting a recorded backend asks
 for the same confirmation again.
