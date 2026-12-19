@@ -9,6 +9,8 @@ struct AgentComposer: View {
     @Binding var draft: String
     let isRecording: Bool
     let maximumTextHeight: CGFloat
+    /// New task only: Send stays dark until the pick can actually start a task.
+    var canStart = false
     /// New task only: Send hands the prompt here instead of `session.send`.
     var onStart: ((String) -> Void)?
     var onDictate: (() -> Void)?
@@ -56,7 +58,7 @@ struct AgentComposer: View {
 
     private var ready: Bool {
         if let session { return session.isRunning || canSend && session.isConnected }
-        return canSend && !isRecording
+        return canStart && canSend && !isRecording
     }
 
     private var micButton: some View {
