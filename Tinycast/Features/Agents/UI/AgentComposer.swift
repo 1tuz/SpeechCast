@@ -24,6 +24,8 @@ struct AgentComposer: View {
     var onAttachImages: (() -> Void)?
     var onRemoveImage: ((ChatAttachment) -> Void)?
     var isRecording = false
+    /// The interim transcript while recording; never sent, staged or committed to the draft.
+    var listeningTranscript = ""
     var onDictate: (() -> Void)?
     var onSend: (() -> Void)?
     /// A stable key for the new-task screen, whose text view has no session id to focus by.
@@ -31,6 +33,9 @@ struct AgentComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            if isRecording {
+                listeningStrip
+            }
             if !images.isEmpty {
                 chips
             }
@@ -61,6 +66,30 @@ struct AgentComposer: View {
 
     private var sendEnabled: Bool {
         state.isStopEnabled || state.isSendEnabled && (session != nil || canStart)
+    }
+
+    /// Recognition lives in the strip while it runs; the draft only ever receives the finished text.
+    private var listeningStrip: some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            SymbolImage(name: "waveform", size: Theme.Size.transcriptGlyph)
+                .foregroundStyle(Theme.Colors.progress)
+            if listeningTranscript.isEmpty {
+                Text("Listening…")
+                    .foregroundStyle(.tertiary)
+            } else {
+                Text(verbatim: listeningTranscript)
+                    .foregroundStyle(Theme.Colors.textSecondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.caption)
+        .lineLimit(2)
+        .padding(.horizontal, Theme.Spacing.sm)
+        .padding(.vertical, Theme.Spacing.xs)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
+                .fill(Theme.Colors.cardFill)
+        )
     }
 
     @ViewBuilder private var chips: some View {

@@ -133,6 +133,13 @@ struct VoiceCommandTest {
         expect("Режим фокусировки", .action(.system("focus-mode")))
         expect("Начни запись экрана", .action(.system("screen-recording")))
         expect("Переведи буфер", .action(.builtIn("translateClipboard")))
+        // The Agents window opens by voice; a task itself and dictation never start by phrase.
+        expect("Покажи агентов", .action(.builtIn("speechCastAgents")))
+        expect("Открой агентов", .action(.builtIn("speechCastAgents")))
+        expect("Покажи задачи агентов", .action(.builtIn("speechCastAgents")))
+        expect("Надиктуй задачу агенту", .notCommand)
+        expect("Запусти задачу для агента", .unknown("Не найдено: задачу для агента"))
+        expect("Продиктуй агенту почини сборку", .notCommand)
         // Conservative ASR typo correction: verb or one fixed-phrase token, not arbitrary prose.
         expect("Отрой Telegram", .action(.target(.application, "telegram")))
         expect("Поствь окно справа", .action(.window("right-half")))

@@ -161,6 +161,7 @@ enum SpeechVoiceCommandRouter {
             case "settings": core.launcherCoordinator.runCommand(.settings)
             case "search": core.paletteCoordinator.showPalette(mode: .launcher, seeding: query)
             case "windows": core.launcherCoordinator.runCommand(.switchWindows)
+            case "speechCastAgents": core.launcherCoordinator.runCommand(.speechCastAgents)
             case "files": core.fileSearchCoordinator.show(query: query ?? "")
             case "searchNotes": core.notesCoordinator.searchNotes(query: query)
             case "voiceCatalog": core.voiceCommandCatalogWindow.show()

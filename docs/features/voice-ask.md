@@ -92,7 +92,10 @@ target; `.unknown` shows the message and falls back to composing the raw prompt 
 `.ambiguous` opens the choice window; `.notCommand` returns false and the phrase follows the
 ordinary Quick AI delivery policy — `speechVoice.autoSend` sends it, otherwise it is composed for
 review. An `aiPrompt` routes the rest of the phrase to Quick AI pinned to the trigger's model, when
-the trigger entry chose one.
+the trigger entry chose one. Among the built-in surfaces is the Agents window
+("покажи агентов"), the only agent-related voice action: no phrase starts an agent task or a
+dictation, and an agent draft in progress keeps riding the Voice Ask capture owner without
+passing through command matching.
 
 ## Key files
 

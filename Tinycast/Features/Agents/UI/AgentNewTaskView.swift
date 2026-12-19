@@ -54,6 +54,7 @@ struct AgentNewTaskView: View {
             onAttachImages: { coordinator.chooseImages(in: nil) },
             onRemoveImage: { coordinator.removeImage($0, in: nil) },
             isRecording: coordinator.recordingTask,
+            listeningTranscript: coordinator.voiceTranscript,
             onDictate: { coordinator.startDictation() },
             onSend: {
                 Task {

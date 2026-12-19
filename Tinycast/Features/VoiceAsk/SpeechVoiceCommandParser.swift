@@ -179,6 +179,9 @@ enum SpeechVoiceCommandParser {
         .init(section: "Поиск и данные", title: "Поиск заметок", phrases: [
             "найди заметку", "найди заметки", "поиск заметок"
         ], intent: .builtIn("searchNotes"), feature: "notes"),
+        .init(section: "Поиск и данные", title: "Агенты SpeechCast", phrases: [
+            "покажи агентов", "открой агентов", "покажи задачи агентов"
+        ], intent: .builtIn("speechCastAgents")),
         .init(section: "Справка", title: "Каталог голосовых команд", phrases: [
             "покажи голосовые команды", "открой голосовые команды",
             "какие голосовые команды доступны"
