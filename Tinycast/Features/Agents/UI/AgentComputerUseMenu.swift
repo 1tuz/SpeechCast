@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The backend a task may actuate, stated read-only with its command and permissions.
+/// The backend a task may actuate: the new task chooses it; a session states the command.
 struct AgentComputerUseMenu: View {
     struct Row: Identifiable {
         let server: AgentToolsMenu.Server

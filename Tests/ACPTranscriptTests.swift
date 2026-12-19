@@ -302,6 +302,34 @@ struct ACPTranscriptTests {
         let boundedDecoded = try JSONDecoder().decode(ACPTranscript.self, from: boundedData)
         precondition(boundedDecoded == bound)
 
+        // Diff texts follow the text cap; oversized media in tool content is elided.
+        transcript = ACPTranscript()
+        transcript.apply(toolCall("d1", "Edit file", body: [
+            "content": .array([
+                .object(["type": .string("diff"), "path": .string("/tmp/a"),
+                         "oldText": .string(String(repeating: "o", count: 20_000)),
+                         "newText": .string(String(repeating: "n", count: 20_000))]),
+                .object(["type": .string("content"),
+                         "content": .object(["type": .string("image"),
+                                             "data": .string(String(repeating: "x", count: 40_000)),
+                                             "mimeType": .string("image/png")])]),
+                .object(["type": .string("content"),
+                         "content": .object(["type": .string("audio"),
+                                             "data": .string(String(repeating: "y", count: 40_000)),
+                                             "mimeType": .string("audio/wav")])]),
+            ]),
+        ]))
+        let bounded2 = transcript.bounded(itemCount: 400, textLimit: 16_384, mediaLimit: 32_768)
+        guard case .tool(let stored2) = bounded2.items[0] else { preconditionFailure("not a tool call") }
+        precondition(stored2.content[0] == .diff(path: "/tmp/a",
+                                                 oldText: String(repeating: "o", count: 16_384),
+                                                 newText: String(repeating: "n", count: 16_384)),
+                     "both sides of a long diff are prefix-capped")
+        precondition(stored2.content[1] == .content(.image(data: "", mimeType: "image/png")),
+                     "an oversized tool-content image is elided")
+        precondition(stored2.content[2] == .content(.audio(data: "", mimeType: "audio/wav")),
+                     "an oversized tool-content audio is elided")
+
         // Statuses render by consequence: known stop reasons translate, failures keep the card.
         precondition(AgentStatusPresentation(status: .stopReason("end_turn")) == .hidden)
         precondition(

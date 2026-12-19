@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// How a turn ended: a failure keeps its card, the rest read quiet.
+/// How a turn ended: a failure keeps its card, `end_turn` no row, the rest quiet.
 struct AgentStatusRow: View {
     let status: ACPTranscript.Status
 

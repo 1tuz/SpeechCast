@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A notice the agent raised mid-turn: warnings keep the card, info reads quiet.
+/// A notice the agent raised mid-turn: warnings and errors keep the card, info reads quiet.
 struct AgentNoticeRow: View {
     let notice: ACPNotice
 
