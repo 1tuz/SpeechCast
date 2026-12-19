@@ -35,7 +35,7 @@ struct AgentNewTaskView: View {
         }
         .onChange(of: preflightKey, initial: true) { coordinator.preflight() }
         .onDisappear {
-            coordinator.cancelDictation()
+            coordinator.cancelNewTaskDictation()
             coordinator.cancelPreflight()
         }
     }

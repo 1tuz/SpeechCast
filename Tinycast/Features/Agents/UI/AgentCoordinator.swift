@@ -46,6 +46,7 @@ final class AgentCoordinator {
     var newTaskImages: [ChatAttachment] = []
     var draft = ""
     private(set) var voiceUnavailable = false
+    private var voiceStartedInNewTask = false
     /// While the Computer Use confirmation is up, so Send cannot stack a second start.
     private(set) var isConfirming = false
     var recordingTask: Bool { core.speechVoice.recordingTask }
@@ -1053,6 +1054,7 @@ final class AgentCoordinator {
         guard ProcessRole.current == .main else { return }
         if !window.focus() { show() }
         let destination = selection
+        if !recordingTask { voiceStartedInNewTask = destination == nil }
         voiceUnavailable = !core.speechVoice.toggleTaskDraft { [weak self] text in
             guard let self else { return }
             if let id = destination {
@@ -1062,6 +1064,11 @@ final class AgentCoordinator {
                 draft += (draft.isEmpty ? "" : " ") + text
             }
         }
+    }
+
+    func cancelNewTaskDictation() {
+        guard voiceStartedInNewTask else { return }
+        cancelDictation()
     }
 
     func cancelDictation() {

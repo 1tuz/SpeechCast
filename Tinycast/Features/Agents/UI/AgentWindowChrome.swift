@@ -28,6 +28,7 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
     }
 
     isolated deinit {
+        if window != nil { coordinator.cancelDictation() }
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
     }
 
