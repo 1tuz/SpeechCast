@@ -33,7 +33,10 @@ struct AgentNewTaskView: View {
             Spacer(minLength: 0)
         }
         .task(id: preflightKey) { await coordinator.preflight() }
-        .onDisappear { coordinator.cancelDictation() }
+        .onDisappear {
+            coordinator.cancelDictation()
+            coordinator.cancelPreflight()
+        }
     }
 
     @ViewBuilder private var controls: some View {

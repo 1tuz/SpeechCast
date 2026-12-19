@@ -11,6 +11,72 @@ struct AgentSessionListTests {
         print("Agent session list: passed")
     }
 
+    /// The probe serial queue: one running request, latest preflight wins, checks never cancel.
+    static func probeQueue() {
+        func request(_ number: Int, harnessID: String, preflight: Bool) -> AgentProbeQueue.Request {
+            AgentProbeQueue.Request(
+                harnessID: harnessID, isPreflight: preflight, id: UUID(number))
+        }
+        let checkA = request(1, harnessID: "a", preflight: false)
+        let checkA2 = request(2, harnessID: "a", preflight: false)
+        let checkB = request(3, harnessID: "b", preflight: false)
+        let preflightB = request(4, harnessID: "c", preflight: true)
+        let preflightC = request(5, harnessID: "d", preflight: true)
+
+        // A request runs alone: dequeue hands out nothing while one runs (the Critical hole).
+        var queue = AgentProbeQueue()
+        tryExpect(queue.dequeue() == nil, "an empty queue hands out nothing")
+        queue.enqueue(checkA)
+        tryExpect(queue.dequeue() == checkA, "the only request runs")
+        queue.enqueue(checkB)
+        tryExpect(queue.running == checkA && queue.pending == [checkB], "a busy request queues")
+        tryExpect(queue.dequeue() == nil, "dequeue never starts a second while one runs")
+        tryExpect(queue.ids == ["a", "b"], "ids track running and pending")
+
+        // One request per harness id, running or pending.
+        queue.enqueue(checkA2)
+        tryExpect(queue.pending == [checkB] && queue.running == checkA, "the running id is deduped")
+        queue.enqueue(checkB)
+        tryExpect(queue.pending == [checkB], "a pending id is deduped")
+
+        // A preflight supersedes other preflights: pending removed, running reported cancelled.
+        queue.enqueue(preflightB)
+        tryExpect(queue.pending == [checkB, preflightB], "a check stays and waits its turn")
+        queue.enqueue(preflightC)
+        tryExpect(queue.pending == [checkB, preflightC] && queue.running == checkA,
+                  "the queued preflight is superseded, the check stays")
+        let cancelled = queue.enqueue(preflightB)
+        tryExpect(cancelled.isEmpty && queue.pending == [checkB, preflightB],
+                  "a queued preflight is superseded by the newest pick")
+        queue.finishRunning()
+        tryExpect(queue.dequeue() == checkB, "the earlier check keeps its turn")
+        queue.finishRunning()
+        tryExpect(queue.dequeue() == preflightB, "the superseding preflight follows")
+
+        // A check never cancels anything.
+        queue = AgentProbeQueue()
+        queue.enqueue(preflightB)
+        tryExpect(queue.dequeue() == preflightB, "a preflight runs when free")
+        queue.enqueue(checkA)
+        tryExpect(queue.running == preflightB && queue.pending == [checkA],
+                  "a check never cancels a running preflight")
+
+        // finishRunning frees the slot for the queued head.
+        queue.finishRunning()
+        tryExpect(queue.running == nil && queue.dequeue() == checkA, "finish frees the slot")
+
+        // cancel(where:) and cancelAll remove pending and running matches and report them.
+        queue = AgentProbeQueue()
+        queue.enqueue(preflightB)
+        queue.enqueue(checkA)
+        tryExpect(queue.dequeue() == preflightB, "preflight runs first for the cancel pin")
+        let withdrawn = queue.cancel(where: \.isPreflight)
+        tryExpect(withdrawn == [preflightB] && queue.running == nil && queue.pending == [checkA],
+                  "cancel(where:) removes the running match and leaves checks")
+        let all = queue.cancelAll()
+        tryExpect(all == [checkA] && queue.ids.isEmpty, "cancelAll clears everything")
+    }
+
     static func activeFirst() {
         let now = Date()
         let entry = { (id: Int, state: AgentSessionState, updatedAt: Date?) in
@@ -112,20 +178,6 @@ struct AgentSessionListTests {
         tryExpect(
             AgentPreflightPolicy.decision(isFresh: true, failedThisPick: true, isProbing: false)
                 == .skip, "fresh answers even over a stale failure mark")
-    }
-
-    /// One handshake at a time: run when free, queue latest-wins, never duplicate the running one.
-    static func probeQueue() {
-        tryExpect(AgentPreflightPolicy.queue(id: "a", running: nil, pending: nil) == .run,
-                  "a free slot runs the request")
-        tryExpect(AgentPreflightPolicy.queue(id: "b", running: "a", pending: nil) == .enqueue,
-                  "a request while one runs queues behind it")
-        tryExpect(AgentPreflightPolicy.queue(id: "a", running: "a", pending: nil) == .drop,
-                  "a repeat of the running id is one handshake, not two")
-        tryExpect(AgentPreflightPolicy.queue(id: "c", running: "a", pending: "b") == .enqueue,
-                  "a third request replaces the queued one: a then c runs")
-        tryExpect(AgentPreflightPolicy.queue(id: "b", running: "a", pending: "b") == .enqueue,
-                  "re-queueing the pending id changes nothing that runs")
     }
 
     static func tryExpect(

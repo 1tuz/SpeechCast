@@ -58,28 +58,13 @@ final class AgentCoordinator {
     @ObservationIgnored private var transcriptSaves: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
     /// Harnesses whose handshake failed since this pick, so the failure is never retried on its own.
     @ObservationIgnored private var failedPicks: Set<String> = []
-    /// The probe queue: one running handshake, one queued request (latest wins), their waiters.
-    @ObservationIgnored private var probeRun: ProbeRun?
-    @ObservationIgnored private var probePending: (id: String, token: UUID)?
-    @ObservationIgnored private var probeWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
-    @ObservationIgnored private var cancelledRequests: Set<UUID> = []
+    /// The pure probe queue plus its one worker task; `probesInFlight` mirrors the queue's ids.
+    @ObservationIgnored private var queue = AgentProbeQueue()
+    @ObservationIgnored private var probeWorker: Task<Void, Never>?
     @ObservationIgnored private var probeTransport: ACPTransport?
     @ObservationIgnored private var gitCheck: (path: String, isRepository: Bool)?
     @ObservationIgnored private var detected: [AgentMCPServer] = []
     @ObservationIgnored private static let saveDelay = Duration.milliseconds(500)
-
-    /// One running handshake and everything teardown needs to reach it from any path.
-    private final class ProbeRun {
-        let token: UUID
-        let id: String
-        var handshake: Task<AgentHarnessReport, Never>?
-        var abandoned = false
-
-        init(token: UUID, id: String) {
-            self.token = token
-            self.id = id
-        }
-    }
 
     init(core: AppCore) {
         self.core = core
@@ -317,82 +302,104 @@ final class AgentCoordinator {
         }
     }
 
-    /// One handshake for the new-task screen. The fresh/failed question belongs to the turn the
-    /// request actually runs, so preflight only queues and waits like any other probe caller.
+    /// One handshake for the new-task screen: the fresh/failed decision is asked here, the request
+    /// then queues, and the screen's `.task` cancellation (or the selection changing) withdraws it.
     func preflight() async {
         guard ProcessRole.current == .main, let harness = selectedHarness,
-            enabledExecutable(harness) != nil
+            let executable = enabledExecutable(harness)
         else { return }
         loadReportsIfNeeded()
-        await probe(harness.id)
-    }
-
-    /// One bounded handshake, one at a time: the slot is claimed synchronously at entry, a request
-    /// arriving while it is taken queues latest-wins, and a superseded preflight is abandoned with
-    /// its harness process. The executable and a scratch folder stay ours.
-    func probe(_ harnessID: String) async {
-        guard ProcessRole.current == .main else { return }
-        let token = UUID()
-        switch AgentPreflightPolicy.queue(
-            id: harnessID, running: probeRun?.id, pending: probePending?.id)
-        {
-        case .drop:
-            return
-        case .run, .enqueue:
-            if let old = probePending { withdrawPending(old) }
-            probePending = (id: harnessID, token: token)
-            probesInFlight.insert(harnessID)
-        }
+        let decision = AgentPreflightPolicy.decision(
+            isFresh: AgentHarnessReport.isFresh(
+                harnessReports[harness.id], for: harness.id, executable: executable.path, now: Date()),
+            failedThisPick: failedPicks.contains(harness.id),
+            isProbing: probesInFlight.contains(harness.id))
+        guard decision == .probe else { return }
+        let request = AgentProbeQueue.Request(harnessID: harness.id, isPreflight: true, id: UUID())
+        enqueue(request)
+        // Parked so the `.task`'s cancellation reaches the queue; a second pick supersedes.
         await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                // Abandonment can win the race against registration; the release is idempotent.
-                if cancelledRequests.contains(token) {
-                    continuation.resume()
-                    return
-                }
-                probeWaiters[token] = continuation
-                drainPending()
+            while queue.ids.contains(request.harnessID), !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(100))
             }
         } onCancel: {
-            Task { @MainActor [weak self] in self?.abandon(token) }
+            Task { @MainActor [weak self] in self?.withdrawPreflight(request) }
         }
     }
 
-    /// Ask the fresh/failed question for the turn a queued request actually runs.
-    private func dequeueDecision(for harnessID: String) -> AgentPreflightPolicy.Decision {
-        let executable = installations.first(where: { $0.harness.id == harnessID })?.executable
-        let fresh = executable.map {
-            AgentHarnessReport.isFresh(
-                harnessReports[harnessID], for: harnessID, executable: $0.path, now: Date())
-        } ?? false
-        return AgentPreflightPolicy.decision(
-            isFresh: fresh, failedThisPick: failedPicks.contains(harnessID), isProbing: false)
+    /// The whole new-task screen went away: no preflight of it can matter any more.
+    func cancelPreflight() {
+        cancel(where: \.isPreflight)
     }
 
-    /// Start what is queued, unless its fresh/failed answer says this turn is not worth asking.
-    private func drainPending() {
-        guard let pending = probePending else { return }
-        probePending = nil
-        guard dequeueDecision(for: pending.id) == .probe else {
-            probesInFlight.remove(pending.id)
-            resolveRequest(pending.token)
-            return
+    /// One bounded handshake for the Settings pane; it waits its turn and cancels nothing.
+    func probe(_ harnessID: String) async {
+        guard ProcessRole.current == .main else { return }
+        enqueue(AgentProbeQueue.Request(harnessID: harnessID, isPreflight: false, id: UUID()))
+    }
+
+    // MARK: - The probe queue
+
+    private func enqueue(_ request: AgentProbeQueue.Request) {
+        // A preflight superseding a RUNNING preflight is reported cancelled: close its process.
+        let superseded = queue.enqueue(request)
+        syncProbesInFlight()
+        if !superseded.isEmpty {
+            probeTransport?.close()
+            probeTransport = nil
         }
-        probesInFlight.insert(pending.id)
-        let run = ProbeRun(token: pending.token, id: pending.id)
-        probeRun = run
-        Task { await self.runProbe(run) }
+        startProbeWorkerIfNeeded()
     }
 
-    /// The handshake's whole life: rescan wait, scratch folder, one cancellable handshake.
-    private func runProbe(_ run: ProbeRun) async {
-        defer { finishProbe(run.token, id: run.id) }
-        if !installations.contains(where: { $0.harness.id == run.id }) { rescan() }
+    private func withdrawPreflight(_ request: AgentProbeQueue.Request) {
+        cancel(where: { $0.id == request.id })
+    }
+
+    private func cancel(where belongs: (AgentProbeQueue.Request) -> Bool) {
+        let running = queue.running
+        let cancelled = queue.cancel(where: belongs)
+        syncProbesInFlight()
+        // The transport is the running handshake's, so it closes only when that one was cancelled.
+        if let running, cancelled.contains(running) {
+            probeTransport?.close()
+            probeTransport = nil
+        }
+    }
+
+    /// The queue's one worker: dequeues while there is anything to run, then parks until asked.
+    private func startProbeWorkerIfNeeded() {
+        guard probeWorker == nil else { return }
+        probeWorker = Task { [weak self] in
+            await self?.workQueue()
+        }
+    }
+
+    private func workQueue() async {
+        while let request = queue.dequeue() {
+            syncProbesInFlight()
+            await run(request)
+        }
+        probeWorker = nil
+    }
+
+    /// One handshake's whole life; revalidated after every suspension, so a superseded or stopped
+    /// request spawns nothing and records nothing.
+    private func run(_ request: AgentProbeQueue.Request) async {
+        defer {
+            queue.finishRunning()
+            probeTransport = nil
+            syncProbesInFlight()
+        }
+        if !installations.contains(where: { $0.harness.id == request.harnessID }) { rescan() }
         while let scan = scan { await scan.value }
-        guard let harness = core.agentSettings.configuration.all.first(where: { $0.id == run.id })
+        guard queue.running == request,
+            let harness = core.agentSettings.configuration.all.first(where: { $0.id == request.harnessID })
         else { return }
-        guard let executable = installations.first(where: { $0.harness.id == run.id })?.executable else {
-            record(Self.report(harnessID: run.id, failure: String(localized: "Not installed")), for: run.id)
+        guard let executable = installations.first(where: { $0.harness.id == request.harnessID })?
+            .executable
+        else {
+            record(Self.report(harnessID: request.harnessID, failure: String(localized: "Not installed")),
+                   for: request.harnessID)
             return
         }
         let folder = FileManager.default.temporaryDirectory
@@ -400,58 +407,24 @@ final class AgentCoordinator {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         } catch {
-            record(Self.report(harnessID: run.id, failure: error.localizedDescription), for: run.id)
+            record(Self.report(harnessID: request.harnessID, failure: error.localizedDescription),
+                   for: request.harnessID)
             return
         }
         defer { try? FileManager.default.removeItem(at: folder) }
         let handshake: Task<AgentHarnessReport, Never> = Task { [harness] in
             await AgentHarnessProbe.inspect(
-                harnessID: run.id, executable: executable, arguments: harness.arguments,
+                harnessID: request.harnessID, executable: executable, arguments: harness.arguments,
                 folder: folder, onStart: { [weak self] in self?.probeTransport = $0 })
         }
-        run.handshake = handshake
         let report = await handshake.value
-        // An abandoned pick's report is of its own demise; it is never recorded.
-        guard !run.abandoned else { return }
-        record(report, for: run.id)
+        // Revalidated after the handshake: a superseded or stopped request discards its answer.
+        guard queue.running == request else { return }
+        record(report, for: request.harnessID)
     }
 
-    /// A superseded pick lets its queued successor go; a running one is cancelled at the process.
-    private func abandon(_ token: UUID) {
-        cancelledRequests.insert(token)
-        if let pending = probePending, pending.token == token {
-            withdrawPending(pending)
-        }
-        if let run = probeRun, run.token == token {
-            run.abandoned = true
-            run.handshake?.cancel()
-            probeTransport = nil
-            probeRun = nil
-            probesInFlight.remove(run.id)
-        }
-        resolveRequest(token)
-        drainPending()
-    }
-
-    /// The slot frees on every path — success, failure, cancellation, early return — and the
-    /// queue drains, so a queued request always runs after the one it queued behind.
-    private func finishProbe(_ token: UUID, id: String) {
-        if probeRun?.token == token { probeRun = nil }
-        probeTransport = nil
-        probesInFlight.remove(id)
-        cancelledRequests.remove(token)
-        resolveRequest(token)
-        drainPending()
-    }
-
-    private func withdrawPending(_ pending: (id: String, token: UUID)) {
-        probePending = nil
-        probesInFlight.remove(pending.id)
-        resolveRequest(pending.token)
-    }
-
-    private func resolveRequest(_ token: UUID) {
-        if let waiter = probeWaiters.removeValue(forKey: token) { waiter.resume() }
+    private func syncProbesInFlight() {
+        probesInFlight = queue.ids
     }
 
     /// One landing place for handshake outcomes: the cache, the disk and the retry rule agree.
@@ -636,15 +609,16 @@ final class AgentCoordinator {
     func stop() {
         scan?.cancel()
         history?.cancel()
-        // The running handshake dies here, not briefly after the process is gone: closing the
-        // transport on this actor makes the in-flight request throw and the harness exit.
-        probeRun?.handshake?.cancel()
-        probeTransport?.close()
-        probeTransport = nil
-        probeRun = nil
-        if let pending = probePending {
-            withdrawPending(pending)
+        // Nothing recorded afterwards: the running request is no longer queue.running, so the
+        // discarded handshake's report never reaches the cache. No continuation to resume.
+        let cancelled = queue.cancelAll()
+        syncProbesInFlight()
+        if !cancelled.isEmpty {
+            probeTransport?.close()
+            probeTransport = nil
         }
+        probeWorker?.cancel()
+        probeWorker = nil
         indexSave?.cancel()
         for save in transcriptSaves.values { save.task.cancel() }
         transcriptSaves.removeAll()
