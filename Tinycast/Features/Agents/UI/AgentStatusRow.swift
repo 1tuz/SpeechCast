@@ -1,10 +1,27 @@
 import SwiftUI
 
-/// How a turn ended: a stop reason, a cancellation, or a failure in the destructive colour.
+/// How a turn ended: a failure keeps its card; a stop reason, a cancellation or an informational
+/// note reads as a quiet glyph and line, at the weight of a tool row.
 struct AgentStatusRow: View {
     let status: ACPTranscript.Status
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        switch AgentStatusPresentation(status: status) {
+        case .hidden:
+            EmptyView()
+        case .quiet(let message):
+            line(message)
+        case .card(let message):
+            line(message)
+                .padding(Theme.Spacing.md)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+                        .fill(Theme.Colors.cardFill)
+                )
+        }
+    }
+
+    private func line(_ message: String) -> some View {
         HStack(alignment: .top, spacing: Theme.Spacing.md) {
             Image(systemName: glyph)
                 .font(.callout)
@@ -16,11 +33,6 @@ struct AgentStatusRow: View {
                 .textSelection(.enabled)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Theme.Spacing.md)
-        .background(
-            RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                .fill(Theme.Colors.cardFill)
-        )
     }
 
     private var glyph: String {
@@ -37,15 +49,6 @@ struct AgentStatusRow: View {
         case .failure: Theme.Colors.destructive
         case .info: Theme.Colors.textSecondary
         default: Theme.Colors.textTertiary
-        }
-    }
-
-    private var message: String {
-        switch status {
-        case .stopReason(let reason): String(localized: "Stopped: \(reason)")
-        case .cancelled: String(localized: "Cancelled")
-        case .failure(let message): message
-        case .info(let message): message
         }
     }
 }

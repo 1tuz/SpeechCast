@@ -283,6 +283,25 @@ struct ACPTranscriptTests {
         precondition(rawCall(["rawInput": .null]).inputSummary == nil)
         precondition(rawCall([:]).inputSummary == nil)
 
+        // Statuses render by consequence: known stop reasons translate, failures keep the card.
+        precondition(AgentStatusPresentation(status: .stopReason("end_turn")) == .hidden)
+        precondition(
+            AgentStatusPresentation(status: .stopReason("max_tokens"))
+                == .quiet(String(localized: "Stopped: the output limit was reached.")))
+        precondition(
+            AgentStatusPresentation(status: .stopReason("max_turn_requests"))
+                == .quiet(String(localized: "Stopped: the turn limit was reached.")))
+        precondition(
+            AgentStatusPresentation(status: .stopReason("refusal"))
+                == .quiet(String(localized: "Stopped: the agent declined to continue.")))
+        precondition(
+            AgentStatusPresentation(status: .stopReason("something_new"))
+                == .quiet(String(localized: "Stopped: something_new")),
+            "an unknown reason prints verbatim")
+        precondition(AgentStatusPresentation(status: .cancelled) == .quiet(String(localized: "Cancelled")))
+        precondition(AgentStatusPresentation(status: .info("note")) == .quiet("note"))
+        precondition(AgentStatusPresentation(status: .failure("boom")) == .card("boom"))
+
         print("ACP transcript: passed")
     }
 }

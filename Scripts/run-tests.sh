@@ -882,7 +882,8 @@ run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "
                            "$model/ACPSessionOptions.swift" "$model/AgentHarnessReport.swift" \
                            "$agents/Service/ACPTransport.swift" "$agents/Service/AgentHarnessProbe.swift" \
                            Tests/AgentFixtures.swift
-run ACPTranscriptTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPTranscript.swift"
+run ACPTranscriptTests Tinycast/Features/AI/Model/JSONValue.swift "${acpModel[@]}" "$model/ACPTranscript.swift" \
+                       "$model/AgentStatusPresentation.swift"
 run AgentComposerStateTests Tinycast/Features/AI/Model/JSONValue.swift \
                             "$model/ACPConfigOption.swift" "$model/ACPSessionOptions.swift" \
                             "$model/ACPCapabilities.swift" "$model/ACPInitializeResponse.swift" \
