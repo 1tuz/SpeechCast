@@ -156,10 +156,14 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
         let key = (ASCIIKeyboardLayout.character(for: event) ?? event.charactersIgnoringModifiers)?
             .lowercased()
         switch (modifiers, key) {
+        case ([.command], "b"):
+            toggleSidebar()
         case ([.command], "n"):
             coordinator.selection = nil
         case ([.command], "."):
             if let session = coordinator.selected, session.isRunning { coordinator.cancel(session) }
+        case ([.command, .option], ","):
+            coordinator.showSettings()
         default:
             return false
         }

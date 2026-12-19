@@ -31,28 +31,14 @@ struct AgentApprovalCard: View {
                 }
                 .frame(maxHeight: Theme.Size.toolRowHeight * 6)
             }
-            HStack(spacing: Theme.Spacing.sm) {
-                Button {
-                    onAnswer(nil)
-                } label: {
-                    Text("Cancel")
-                        .frame(maxWidth: .infinity)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Theme.Spacing.sm) {
+                    cancelButton
+                    answerOptions
                 }
-                .buttonStyle(.bordered)
-                ForEach(ACPPermission.ordered(request.options)) { option in
-                    if option.isAllowing {
-                        answerButton(option)
-                            .buttonStyle(.borderedProminent)
-                            .tint(Theme.Colors.primaryAction)
-                    } else if option.isDenying {
-                        answerButton(option)
-                            .buttonStyle(.bordered)
-                            .tint(Theme.Colors.destructive)
-                    } else {
-                        // A kind the card does not know takes no side: plain, but still answerable.
-                        answerButton(option)
-                            .buttonStyle(.bordered)
-                    }
+                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+                    cancelButton
+                    HStack(spacing: Theme.Spacing.sm) { answerOptions }
                 }
             }
         }
@@ -70,6 +56,34 @@ struct AgentApprovalCard: View {
     /// The tool's input as the agent itself would have typed it, else the request's own details.
     private var evidence: String? {
         tool?.inputSummary ?? request.details
+    }
+
+    private var cancelButton: some View {
+        Button {
+            onAnswer(nil)
+        } label: {
+            Text("Cancel")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+    }
+
+    @ViewBuilder private var answerOptions: some View {
+        ForEach(ACPPermission.ordered(request.options)) { option in
+            if option.isAllowing {
+                answerButton(option)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.Colors.primaryAction)
+            } else if option.isDenying {
+                answerButton(option)
+                    .buttonStyle(.bordered)
+                    .tint(Theme.Colors.destructive)
+            } else {
+                // A kind the card does not know takes no side: plain, but still answerable.
+                answerButton(option)
+                    .buttonStyle(.bordered)
+            }
+        }
     }
 
     private func answerButton(_ option: ACPPermission.Option) -> some View {

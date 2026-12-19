@@ -1,8 +1,6 @@
 import SwiftUI
 
-/// The reconnect decision on Resume: which of the recorded grants to ask for again, in the window,
-/// where plain controls are the native face. The resume action is handed in like the composer's;
-/// the coordinator confirms Computer Use after the choice, never before.
+/// The reconnect decision on Resume: which recorded grants to ask for again.
 struct AgentReconnectBar: View {
     let offer: AgentReconnectOffer
     /// The chosen servers and, when its toggle is on, the Computer Use backend.
@@ -81,10 +79,9 @@ struct AgentReconnectBar: View {
                         if added { withdrawnServers.remove(server.id) }
                         else { withdrawnServers.insert(server.id) }
                     })) {
-                    // Ideal width, so a candidate only fits when the names truly do.
                     Text(verbatim: server.name)
-                        .fixedSize(horizontal: true, vertical: false)
                         .lineLimit(1)
+                        .truncationMode(.middle)
                 }
                 .controlSize(.small)
                 .help(server.command)
@@ -95,6 +92,7 @@ struct AgentReconnectBar: View {
                     HStack(spacing: Theme.Spacing.md) {
                         Text(verbatim: computerUse.name)
                             .lineLimit(1)
+                            .truncationMode(.middle)
                         Text("Computer Use")
                             .font(Theme.Typography.badge)
                             .foregroundStyle(Theme.Widget.statusPending)
@@ -103,7 +101,6 @@ struct AgentReconnectBar: View {
                             .background(Capsule().fill(Theme.Colors.controlSurface))
                             .lineLimit(1)
                     }
-                    .fixedSize(horizontal: true, vertical: false)
                 }
                 .controlSize(.small)
                 .help(computerUse.command)
