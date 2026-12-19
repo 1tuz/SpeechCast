@@ -1,28 +1,39 @@
-import AppKit
 import SwiftUI
 
 /// The glass composer under the transcript; for a session it sends, for the new task it starts one.
-/// The actions are handed in, so the field stays a pure input surface its parents wire up.
+/// The actions are handed in, so the field stays a pure input surface its parents wire up, and
+/// `AgentComposerState` decides which controls the row holds at all.
 struct AgentComposer: View {
     /// Nil on the new-task screen, where Send starts the session instead of a turn.
     let session: AgentSession?
+    let state: AgentComposerState
     @Binding var draft: String
-    let isRecording: Bool
+    let images: [ChatAttachment]
     let maximumTextHeight: CGFloat
     /// New task only: Send stays dark until the pick can actually start a task.
     var canStart = false
-    /// New task only: Send hands the prompt here instead of `session.send`.
-    var onStart: ((String) -> Void)?
+    /// New task only: the adapter menu's facts; nil leaves the control out.
+    var harness: AgentHarnessMenu.Facts?
+    var project: AgentProjectMenu.Facts?
+    var tools: AgentToolsMenu.Facts?
+    var computerUse: AgentComputerUseMenu.Facts?
+    var model: AgentOptionMenu.Facts?
+    var mode: AgentOptionMenu.Facts?
+    /// A session's context readout; the new task has none to report.
+    var usage: ACPUsage?
+    var onAttachImages: (() -> Void)?
+    var onRemoveImage: ((ChatAttachment) -> Void)?
+    var isRecording = false
     var onDictate: (() -> Void)?
+    var onSend: (() -> Void)?
     /// A stable key for the new-task screen, whose text view has no session id to focus by.
     @State private var newTaskKey = UUID()
 
-    private var canSend: Bool {
-        !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.md) {
+            if !images.isEmpty {
+                chips
+            }
             ZStack(alignment: .topLeading) {
                 if draft.isEmpty {
                     Text("Give the agent a task…")
@@ -36,18 +47,10 @@ struct AgentComposer: View {
                     onDropFiles: { _ in },
                     onSubmit: submit)
             }
-            // The text's edge is the mic glyph's, which sits centred in its own hover square.
+            // The text's edge is the leading glyph's, which sits centred in its own hover square.
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.top, Theme.Spacing.xs)
-            HStack(spacing: Theme.Spacing.xs) {
-                if onDictate != nil {
-                    micButton
-                }
-                Spacer(minLength: Theme.Spacing.md)
-                ComposerSendButton(isBusy: session?.isRunning == true, isEnabled: ready) {
-                    submit()
-                }
-            }
+            controlsRow
         }
         .padding(Theme.Spacing.md)
         .background {
@@ -56,9 +59,58 @@ struct AgentComposer: View {
         }
     }
 
-    private var ready: Bool {
-        if let session { return session.isRunning || canSend && session.isConnected }
-        return canStart && canSend && !isRecording
+    private var sendEnabled: Bool {
+        state.isStopEnabled || state.isSendEnabled && (session != nil || canStart)
+    }
+
+    @ViewBuilder private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Theme.Spacing.sm) {
+                ForEach(images) { attachment in
+                    AttachmentChip(attachment: attachment) {
+                        onRemoveImage?(attachment)
+                    }
+                }
+            }
+        }
+        .scrollIndicators(.never)
+    }
+
+    private var controlsRow: some View {
+        HStack(spacing: Theme.Spacing.xxs) {
+            if let harness {
+                AgentHarnessMenu(facts: harness)
+            }
+            if state.canAttachImages, let onAttachImages {
+                AgentAttachmentMenu(onAttach: onAttachImages)
+            }
+            if let tools {
+                AgentToolsMenu(facts: tools)
+            }
+            if state.showsComputerUse, let computerUse {
+                AgentComputerUseMenu(facts: computerUse)
+            }
+            if let project {
+                AgentProjectMenu(facts: project)
+            }
+            Spacer(minLength: Theme.Spacing.md)
+            if let model {
+                AgentOptionMenu(facts: model)
+            }
+            if let mode {
+                AgentOptionMenu(facts: mode)
+            }
+            if let usage, usage.size > 0 {
+                AgentContextReadout(usage: usage)
+            }
+            if onDictate != nil {
+                micButton
+            }
+            ComposerSendButton(isBusy: state.isStopEnabled, isEnabled: sendEnabled) {
+                submit()
+            }
+            .padding(.leading, Theme.Spacing.xs)
+        }
     }
 
     private var micButton: some View {
@@ -78,15 +130,33 @@ struct AgentComposer: View {
     }
 
     private func submit() {
-        if let session {
-            if session.isRunning {
-                session.cancel()
-            } else {
-                session.send(draft)
-                draft = ""
-            }
-        } else {
-            onStart?(draft)
+        if state.isStopEnabled {
+            session?.cancel()
+        } else if sendEnabled {
+            onSend?()
         }
+    }
+}
+
+/// The session's context: the chat gauge's ring beside the used and size figures.
+struct AgentContextReadout: View {
+    let usage: ACPUsage
+
+    var body: some View {
+        HStack(spacing: Theme.Spacing.xs) {
+            ContextRing(fill: usage.fraction ?? 0)
+            Text(verbatim: "\(usage.used.formatted()) / \(usage.size.formatted())")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Theme.Colors.textTertiary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, Theme.Spacing.sm)
+        .frame(height: Theme.Size.aiChatComposerControl)
+        .contentShape(Rectangle())
+        .composerControl()
+        .help("Session context")
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            (usage.fraction ?? 0).formatted(.percent.precision(.fractionLength(0))))
     }
 }

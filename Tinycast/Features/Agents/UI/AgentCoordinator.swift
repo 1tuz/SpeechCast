@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import UniformTypeIdentifiers
 
 /// Owns the Agents window: the session list, the new-task state and every action on a session.
 @MainActor
@@ -20,11 +21,16 @@ final class AgentCoordinator {
     private(set) var historyError: String?
 
     var drafts: [UUID: String] = [:]
+    /// Staged pictures per session; the new task's ride along until it starts.
+    var draftImages: [UUID: [ChatAttachment]] = [:]
 
     // MARK: New-task state
 
     var selectedHarnessID: String? {
-        didSet { failedPicks.removeAll() }
+        didSet {
+            failedPicks.removeAll()
+            pruneNewTaskChoices()
+        }
     }
     /// Nil means the default project; the worktree switch appears only for a Git repository.
     var folder: URL? {
@@ -37,8 +43,11 @@ final class AgentCoordinator {
     var chosenModel: String?
     var chosenMode: String?
     var selectedServers: Set<UUID> = []
+    var newTaskImages: [ChatAttachment] = []
     var draft = ""
     private(set) var voiceUnavailable = false
+    /// While the Computer Use confirmation is up, so Send cannot stack a second start.
+    private(set) var isConfirming = false
     var recordingTask: Bool { core.speechVoice.recordingTask }
 
     var computerServerID: UUID? {
@@ -108,6 +117,174 @@ final class AgentCoordinator {
     /// Send on the new-task screen stays dark until a pick can actually start a task.
     var canStartNewTask: Bool {
         selectedHarness.map { enabledExecutable($0) != nil } == true
+    }
+
+    /// The Tools control exists while a server can be toggled or the feature is off to explain.
+    var offersServerToggles: Bool {
+        !servers.isEmpty || !core.mcpCoordinator.isActive
+    }
+
+    /// The capability facts behind one composer; the pure state decides what may show.
+    func composerState(in session: AgentSession?) -> AgentComposerState {
+        if let session {
+            return AgentComposerState.make(
+                report: nil, state: session.state, options: session.options,
+                capabilities: session.capabilities, hasComputerServers: !computerServers.isEmpty,
+                isGitRepository: false, draft: drafts[session.id] ?? "",
+                isRecording: false, isConfirming: false)
+        }
+        return AgentComposerState.make(
+            report: selectedReport, state: nil, options: nil, capabilities: nil,
+            hasComputerServers: !computerServers.isEmpty, isGitRepository: isGitRepository,
+            draft: draft, isRecording: recordingTask, isConfirming: isConfirming)
+    }
+
+    // MARK: The controls' facts
+
+    /// The harness menu's facts; nil while no installed adapter can be listed.
+    func harnessFacts() -> AgentHarnessMenu.Facts? {
+        let choices = enabledInstallations.compactMap { installation -> AgentHarnessMenu.Choice? in
+            guard installation.executable != nil else { return nil }
+            return AgentHarnessMenu.Choice(id: installation.harness.id, title: installation.harness.title)
+        }
+        guard !choices.isEmpty else { return nil }
+        return AgentHarnessMenu.Facts(
+            selectedID: selectedHarnessID, choices: choices,
+            onSelect: { [weak self] in self?.selectedHarnessID = $0 })
+    }
+
+    /// The model menu's facts: the session's own option, or the pick's report when it applies.
+    func modelFacts(in session: AgentSession?) -> AgentOptionMenu.Facts? {
+        let option = session?.options?.model
+            ?? (reportAppliesChoices ? selectedReport?.options?.model : nil)
+        guard let option else { return nil }
+        let current = session == nil ? (chosenModel ?? option.currentValue) : option.currentValue
+        return AgentOptionMenu.Facts(
+            symbol: "cpu",
+            title: Self.choiceTitle(of: option, current: current),
+            choices: option.choices.map {
+                AgentOptionMenu.Choice(
+                    id: $0.value, name: $0.name, group: $0.group, isCurrent: $0.value == current)
+            },
+            onSelect: { [weak self] value in
+                guard let self else { return }
+                if let session {
+                    select(option: option.id, value: value, in: session)
+                } else {
+                    chosenModel = value
+                }
+            },
+            help: session == nil
+                ? String(localized: "Choose the model this task runs on")
+                : String(localized: "Switch this session's model"))
+    }
+
+    /// The mode menu's facts: `modes` first, else the session's `mode` config option.
+    func modeFacts(in session: AgentSession?) -> AgentOptionMenu.Facts? {
+        if let session {
+            let options = session.options
+            if let modes = options?.modes, !modes.isEmpty {
+                return AgentOptionMenu.Facts(
+                    symbol: "switch.2", title: options?.mode?.name,
+                    choices: modes.map {
+                        AgentOptionMenu.Choice(
+                            id: $0.id, name: $0.name, isCurrent: $0.id == options?.currentModeID)
+                    },
+                    onSelect: { [weak self] in self?.select(mode: $0, in: session) },
+                    help: String(localized: "Switch this session's mode"))
+            }
+            guard let option = options?.modeOption else { return nil }
+            let onSelect: (String) -> Void = { [weak self] value in
+                self?.select(option: option.id, value: value, in: session)
+            }
+            return optionFacts(option, help: String(localized: "Switch this session's mode"),
+                               onSelect: onSelect)
+        }
+        guard reportAppliesChoices, let options = selectedReport?.options else { return nil }
+        if !options.modes.isEmpty {
+            let current = chosenMode ?? options.currentModeID
+            return AgentOptionMenu.Facts(
+                symbol: "switch.2",
+                title: options.modes.first { $0.id == current }?.name,
+                choices: options.modes.map {
+                    AgentOptionMenu.Choice(id: $0.id, name: $0.name, isCurrent: $0.id == current)
+                },
+                onSelect: { [weak self] in self?.chosenMode = $0 },
+                help: String(localized: "Choose the mode this task starts in"))
+        }
+        guard let option = options.modeOption else { return nil }
+        let current = chosenMode ?? option.currentValue
+        return AgentOptionMenu.Facts(
+            symbol: "switch.2", title: Self.choiceTitle(of: option, current: current),
+            choices: option.choices.map {
+                AgentOptionMenu.Choice(
+                    id: $0.value, name: $0.name, group: $0.group, isCurrent: $0.value == current)
+            },
+            onSelect: { [weak self] in self?.chosenMode = $0 },
+            help: String(localized: "Choose the mode this task starts in"))
+    }
+
+    private func optionFacts(
+        _ option: ACPConfigOption, help: String, onSelect: @escaping (String) -> Void
+    ) -> AgentOptionMenu.Facts {
+        AgentOptionMenu.Facts(
+            symbol: "switch.2", title: Self.choiceTitle(of: option, current: option.currentValue),
+            choices: option.choices.map {
+                AgentOptionMenu.Choice(
+                    id: $0.value, name: $0.name, group: $0.group,
+                    isCurrent: $0.value == option.currentValue)
+            },
+            onSelect: onSelect, help: help)
+    }
+
+    /// The Tools menu's facts; nil when the control has nothing to offer or explain.
+    func toolsFacts() -> AgentToolsMenu.Facts? {
+        guard offersServerToggles else { return nil }
+        return AgentToolsMenu.Facts(
+            servers: servers.map { AgentToolsMenu.Server(id: $0.id, name: $0.name, command: $0.command) },
+            selected: selectedServers, isUnavailable: !core.mcpCoordinator.isActive,
+            onToggle: { [weak self] id in
+                guard let self else { return }
+                if selectedServers.contains(id) {
+                    selectedServers.remove(id)
+                } else {
+                    selectedServers.insert(id)
+                }
+            })
+    }
+
+    func computerUseFacts() -> AgentComputerUseMenu.Facts? {
+        guard !computerServers.isEmpty else { return nil }
+        return AgentComputerUseMenu.Facts(
+            servers: computerServers.map {
+                AgentToolsMenu.Server(id: $0.id, name: $0.name, command: $0.command)
+            },
+            selectedID: computerServerID,
+            onSelect: { [weak self] in self?.computerServerID = $0 })
+    }
+
+    /// The project menu's facts: the new task picks and switches, a session's header states.
+    func projectFacts(in session: AgentSession?) -> AgentProjectMenu.Facts {
+        let folder = session?.folder ?? effectiveFolder
+        guard session == nil else {
+            return AgentProjectMenu.Facts(folderName: folder.lastPathComponent, folderPath: folder.path)
+        }
+        return AgentProjectMenu.Facts(
+            folderName: folder.lastPathComponent, folderPath: folder.path,
+            projects: projects,
+            onSelect: { [weak self] in self?.folder = $0 },
+            onChooseFolder: { [weak self] in self?.chooseFolder() },
+            showsWorktree: isGitRepository, isWorktree: worktree,
+            onSetWorktree: { [weak self] in self?.worktree = $0 })
+    }
+
+    /// A new task's choices apply only when the pick's report can hand them to `session/new`.
+    private var reportAppliesChoices: Bool {
+        selectedReport?.isReachable == true && selectedReport?.capabilities?.sessionOptions == true
+    }
+
+    private static func choiceTitle(of option: ACPConfigOption, current: String?) -> String {
+        option.choices.first { $0.value == current }?.name ?? current ?? option.name
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
@@ -325,7 +502,7 @@ final class AgentCoordinator {
     }
 
     /// One bounded handshake for the Settings pane; it waits its turn and cancels nothing.
-    func probe(_ harnessID: String) async {
+    func probe(_ harnessID: String) {
         guard ProcessRole.current == .main else { return }
         enqueue(AgentProbeQueue.Request(harnessID: harnessID, isPreflight: false, id: UUID()))
     }
@@ -423,7 +600,27 @@ final class AgentCoordinator {
         } else {
             failedPicks.remove(harnessID)
         }
+        pruneNewTaskChoices()
         saveReports()
+    }
+
+    /// A kept choice lives only while the pick's report can still apply it when the session opens.
+    private func pruneNewTaskChoices() {
+        guard let report = selectedReport, report.isReachable,
+            report.capabilities?.sessionOptions == true, let options = report.options
+        else {
+            chosenModel = nil
+            chosenMode = nil
+            return
+        }
+        if let model = chosenModel,
+            options.model?.choices.contains(where: { $0.value == model }) != true {
+            chosenModel = nil
+        }
+        if let mode = chosenMode, !options.modes.contains(where: { $0.id == mode }),
+            options.modeOption?.choices.contains(where: { $0.value == mode }) != true {
+            chosenMode = nil
+        }
     }
 
     private static func report(harnessID: String, failure: String) -> AgentHarnessReport {
@@ -453,29 +650,35 @@ final class AgentCoordinator {
         }
     }
 
-    func start(_ prompt: String) async {
-        guard ProcessRole.current == .main, selection == nil, !recordingTask,
+    func start(_ blocks: [ACPContentBlock]) async {
+        guard ProcessRole.current == .main, selection == nil, !recordingTask, blocks.isEmpty == false,
             let harness = selectedHarness, let executable = enabledExecutable(harness),
             !worktree || isGitRepository
         else { return }
+        let promptText = blocks.compactMap(\.text).joined()
         let folder = effectiveFolder
+        let stagedImages = newTaskImages
         var granted = servers.filter { selectedServers.contains($0.id) }
         var computerUse: AgentMCPServer?
         if let computerServerID {
             guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
             let command = ([server.command] + server.arguments).joined(separator: " ")
-            guard await core.confirm(
+            isConfirming = true
+            let confirmed = await core.confirm(
                 title: String(localized: "This session can see and control your Mac."),
                 message: [harness.title, folder.path, command].joined(separator: "\n"),
                 symbol: "desktopcomputer", confirmTitle: String(localized: "Allow once"),
                 tone: .neutral, confirmRole: .standard)
-            else { return }
+            isConfirming = false
+            guard confirmed else { return }
             // Everything the user could have touched while the dialog was up is asked for again.
             guard !Task.isCancelled, selectedHarness == harness, effectiveFolder == folder,
                 selection == nil, enabledExecutable(harness) == executable,
                 computerServerID == self.computerServerID, computerServers.contains(server),
                 granted == servers.filter({ selectedServers.contains($0.id) }), !recordingTask,
-                draft.trimmingCharacters(in: .whitespacesAndNewlines) == prompt
+                draft.trimmingCharacters(in: .whitespacesAndNewlines)
+                    == promptText.trimmingCharacters(in: .whitespacesAndNewlines),
+                stagedImages == newTaskImages
             else { return }
             computerUse = server
             granted.append(server)
@@ -485,12 +688,124 @@ final class AgentCoordinator {
         sessions.insert(session, at: 0)
         selection = session.id
         await session.start(executable: executable, servers: granted, computerUse: computerUse,
-                            worktree: worktree, prompt: prompt, model: chosenModel, mode: chosenMode)
+                            worktree: worktree, prompt: blocks, model: chosenModel, mode: chosenMode)
         draft = ""
+        newTaskImages = []
         selectedServers.removeAll()
         worktree = false
         chosenModel = nil
         chosenMode = nil
+    }
+
+    /// The composer's contents as the session's next turn; the pictures ride as image blocks.
+    func send(in session: AgentSession) {
+        let text = drafts[session.id] ?? ""
+        let blocks = promptBlocks(text: text, images: images(in: session))
+        guard blocks.isEmpty == false else { return }
+        session.send(blocks)
+        drafts[session.id] = ""
+        draftImages[session.id] = nil
+    }
+
+    /// A model or mode change is applied by the agent; a refusal is told in the session's transcript.
+    func select(option id: String, value: String, in session: AgentSession) {
+        Task {
+            do { try await session.select(option: id, value: value) } catch {
+                session.noteSelectionFailure(error.localizedDescription)
+            }
+        }
+    }
+
+    func select(mode id: String, in session: AgentSession) {
+        Task {
+            do { try await session.select(mode: id) } catch {
+                session.noteSelectionFailure(error.localizedDescription)
+            }
+        }
+    }
+
+    // MARK: Staged images
+
+    /// The pictures staged for one composer target; nil is the new task.
+    func images(in session: AgentSession?) -> [ChatAttachment] {
+        guard let session else { return newTaskImages }
+        return draftImages[session.id] ?? []
+    }
+
+    func removeImage(_ attachment: ChatAttachment, in session: AgentSession?) {
+        if let session {
+            draftImages[session.id]?.removeAll { $0.id == attachment.id }
+        } else {
+            newTaskImages.removeAll { $0.id == attachment.id }
+        }
+    }
+
+    /// The open panel lists pictures only; reading, resizing and refusals ride the chat's reader.
+    func chooseImages(in session: AgentSession?) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.image]
+        panel.prompt = String(localized: "Attach")
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let urls = panel.urls
+        let id = session?.id
+        Task { [weak self] in
+            let outcomes = await Task.detached(priority: .userInitiated) {
+                urls.map { ChatAttachmentReader.read($0) }
+            }.value
+            guard let self else { return }
+            applyStaging(outcomes, in: id)
+        }
+    }
+
+    /// Text first, then each staged picture as an ACP image block; empty means nothing to send.
+    func promptBlocks(text: String, images attachments: [ChatAttachment]) -> [ACPContentBlock] {
+        var blocks: [ACPContentBlock] = text.isEmpty ? [] : [.text(text)]
+        for attachment in attachments {
+            guard let image = attachment.image else { continue }
+            blocks.append(.image(data: image.data.base64EncodedString(), mimeType: image.mimeType))
+        }
+        return blocks
+    }
+
+    private func applyStaging(_ outcomes: [ChatAttachmentReader.Outcome], in id: UUID?) {
+        var staged = imagesFor(id)
+        for outcome in outcomes {
+            guard case .staged(let item) = outcome else {
+                core.showMessage(Self.refusalMessage(for: outcome), tone: .neutral)
+                return
+            }
+            guard staged.count < AIAttachmentBudget.maxCount else {
+                core.showMessage(ChatAttachmentRefusal.count.message, tone: .neutral)
+                return
+            }
+            guard AIAttachmentBudget.admits(
+                images: staged.compactMap(\.image), documents: [],
+                addingBytes: item.payload.byteCount)
+            else {
+                core.showMessage(ChatAttachmentRefusal.size.message, tone: .neutral)
+                return
+            }
+            staged.append(
+                ChatAttachment(payload: item.payload, name: item.name, preview: item.preview))
+        }
+        if let id {
+            draftImages[id] = staged
+        } else {
+            newTaskImages = staged
+        }
+    }
+
+    private func imagesFor(_ id: UUID?) -> [ChatAttachment] {
+        guard let id else { return newTaskImages }
+        return draftImages[id] ?? []
+    }
+
+    private static func refusalMessage(for outcome: ChatAttachmentReader.Outcome) -> String {
+        guard case .failed(let refusal) = outcome else { return "" }
+        return refusal.message
     }
 
     func resume(_ session: AgentSession, servers granted: [AgentMCPServer] = [],
@@ -533,6 +848,7 @@ final class AgentCoordinator {
         session.stop()
         sessions.removeAll { $0.id == session.id }
         drafts.removeValue(forKey: session.id)
+        draftImages.removeValue(forKey: session.id)
         if selection == session.id { selection = nil }
         let id = session.id
         transcriptSaves[id]?.task.cancel()

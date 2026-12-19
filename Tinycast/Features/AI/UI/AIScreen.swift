@@ -261,14 +261,6 @@ private struct AttachmentGlyph: View {
 }
 
 extension ChatAttachment {
-    var glyph: String {
-        switch kind {
-        case .image: return "photo"
-        case .pdf: return "doc.richtext"
-        case .text: return "doc.plaintext"
-        }
-    }
-
     var menuIcon: PopoverMenuIcon {
         guard case .image = kind, let preview else { return .symbol(glyph) }
         return .thumbnail(id: id, data: preview)

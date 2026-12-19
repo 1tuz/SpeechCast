@@ -43,18 +43,31 @@ private struct AgentSessionDetailView: View {
                 .padding(.horizontal, Theme.Spacing.xxl)
                 .padding(.bottom, Theme.Spacing.sm)
             }
-            AgentComposer(
-                session: session,
-                draft: Binding(
-                    get: { coordinator.drafts[session.id] ?? "" },
-                    set: { coordinator.drafts[session.id] = $0 }),
-                isRecording: false, maximumTextHeight: composerHeight
-            )
-            .frame(maxWidth: Theme.Size.aiChatReadingWidth)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, Theme.Spacing.xxl)
-            .padding(.vertical, Theme.Spacing.sm)
+            composer
+                .frame(maxWidth: Theme.Size.aiChatReadingWidth)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, Theme.Spacing.xxl)
+                .padding(.vertical, Theme.Spacing.sm)
         }
+    }
+
+    private var composer: some View {
+        AgentComposer(
+            session: session,
+            state: coordinator.composerState(in: session),
+            draft: Binding(
+                get: { coordinator.drafts[session.id] ?? "" },
+                set: { coordinator.drafts[session.id] = $0 }),
+            images: coordinator.images(in: session),
+            maximumTextHeight: composerHeight,
+            tools: coordinator.toolsFacts(),
+            computerUse: coordinator.computerUseFacts(),
+            model: coordinator.modelFacts(in: session),
+            mode: coordinator.modeFacts(in: session),
+            usage: session.usage,
+            onAttachImages: { coordinator.chooseImages(in: session) },
+            onRemoveImage: { coordinator.removeImage($0, in: session) },
+            onSend: { coordinator.send(in: session) })
     }
 
     // MARK: Header
@@ -64,9 +77,13 @@ private struct AgentSessionDetailView: View {
             HStack(spacing: Theme.Spacing.sm) {
                 AgentSessionTitle(session: session)
                 Spacer(minLength: Theme.Spacing.md)
-                usage
-                if session.options?.model != nil { modelMenu }
-                if session.options?.modes.isEmpty == false { modeMenu }
+                if let model = coordinator.modelFacts(in: session) {
+                    AgentOptionMenu(facts: model)
+                }
+                if let mode = coordinator.modeFacts(in: session) {
+                    AgentOptionMenu(facts: mode)
+                }
+                AgentProjectMenu(facts: coordinator.projectFacts(in: session))
                 factsMenu
                 actionsMenu
             }
@@ -119,61 +136,6 @@ private struct AgentSessionDetailView: View {
         return Duration.seconds(seconds).formatted(.time(pattern: .minuteSecond))
     }
 
-    @ViewBuilder private var usage: some View {
-        if let usage = session.usage, usage.size > 0 {
-            let fraction = usage.fraction ?? 0
-            Text(verbatim: "\(usage.used.formatted()) / \(usage.size.formatted())")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(Theme.Colors.textTertiary)
-                .help("Session context")
-                .accessibilityLabel(fraction.formatted(.percent.precision(.fractionLength(0))))
-        }
-    }
-
-    /// Model and mode come only from what the session's own options advertised.
-    private var modelMenu: some View {
-        let option = session.options?.model
-        return Menu {
-            ForEach(Array((option?.choices ?? []).enumerated()), id: \.offset) { _, choice in
-                Toggle(
-                    isOn: Binding(
-                        get: { option?.currentValue == choice.value },
-                        set: { if $0 { select(option: option, value: choice.value) } })
-                ) {
-                    Text(verbatim: choice.name)
-                }
-            }
-        } label: {
-            ComposerControlLabel(title: option.map { Self.currentTitle(of: $0) }) {
-                ComposerSymbol(name: "cpu")
-            }
-        }
-        .composerMenu()
-        .help("Switch this session's model")
-    }
-
-    private var modeMenu: some View {
-        let modes = session.options?.modes ?? []
-        let current = session.options?.mode
-        return Menu {
-            ForEach(modes) { mode in
-                Toggle(
-                    isOn: Binding(
-                        get: { current?.id == mode.id },
-                        set: { if $0 { select(mode: mode) } })
-                ) {
-                    Text(verbatim: mode.name)
-                }
-            }
-        } label: {
-            ComposerControlLabel(title: current?.name) {
-                ComposerSymbol(name: "switch.2")
-            }
-        }
-        .composerMenu()
-        .help("Switch this session's mode")
-    }
-
     /// Harness facts this session's own handshake learned: the agent's title and version, the account.
     private var factsMenu: some View {
         Menu {
@@ -214,23 +176,6 @@ private struct AgentSessionDetailView: View {
         .composerMenu()
         .help("Actions")
         .accessibilityLabel("Actions")
-    }
-
-    private func select(option: ACPConfigOption?, value: String) {
-        guard let id = option?.id else { return }
-        Task {
-            try? await session.select(option: id, value: value)
-        }
-    }
-
-    private func select(mode: ACPSessionOptions.ACPMode) {
-        Task {
-            try? await session.select(mode: mode.id)
-        }
-    }
-
-    private static func currentTitle(of option: ACPConfigOption) -> String {
-        option.choices.first { $0.value == option.currentValue }?.name ?? option.currentValue ?? option.name
     }
 }
 

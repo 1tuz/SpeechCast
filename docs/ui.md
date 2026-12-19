@@ -358,7 +358,8 @@ title. Its hover buttons are hidden from accessibility so those actions are anno
 
 ## AI Chat window
 
-Source: `Features/AI/UI/AIChatDetailView.swift`, `Windows/SidebarSplitViewController.swift`.
+Source: `Features/AI/UI/AIChatDetailView.swift`, `Features/AI/UI/AIComposerControls.swift`,
+`Windows/SidebarSplitViewController.swift`.
 
 AI Chat is a titled window built the way Settings is, not a palette sibling like Notes: a real
 `NSSplitViewController` whose sidebar item takes the system sidebar material, a unified toolbar with
@@ -395,6 +396,15 @@ glyph slot shared by its sidebar and transcript rows is `transcriptGlyph 16`, a 
 caption — is `Typography.badge` (`caption2` semibold). A session's plan is a `cardFill` card pinned
 above the transcript so it stays visible while the agent works, and a pending approval is a
 `cardFill` card at the transcript's bottom edge, Cancel rendered leading.
+
+The composer's controls row wears the shared face from `AIComposerControls.swift`: bare at rest, a
+`controlSurface` fill at `barControl` under the pointer. Every control is a stock `Menu` in that
+face — agent, image attachment, Tools, Mac Control, project, model, mode — decided by the pure
+`AgentComposerState` from what the harness advertised, so a harness that cannot do something shows
+no control for it. The session's context readout is the chat's `ContextRing` beside the
+`used / size` figures; the new task instead shows the recent projects as `chatChip` capsules under
+the composer, and a user message that carried pictures shows them as `chatImageThumb` thumbnails
+above its bubble.
 
 ---
 

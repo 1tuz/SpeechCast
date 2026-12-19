@@ -24,14 +24,28 @@
 
 Open **SpeechCast Agents** from the launcher or menu bar. The window is a split view: Active and
 Recent sessions in the sidebar, and the selected session's transcript, plan, approvals and composer
-on the right; with nothing selected, the right side is the new-task screen. Choose an installed
-agent and a project there (recent projects, or Choose Folder…), enter a task, and press Return.
-The optional Git worktree switch appears only when the chosen folder is inside a Git repository,
-and starts at detached HEAD under the channel’s Application Support directory in
+on the right; with nothing selected, the right side is the new-task screen — a short prompt, the
+composer, and the recent projects as capsules beneath it. The composer's controls row shows only
+what the selected harness can do: the agent (installed, enabled adapters), an image attachment
+(only when `promptCapabilities.image` is advertised — for a new task by the preflight report, for
+a session by its own handshake), the MCP servers a task may receive, Mac Control while an eligible
+backend exists, the project (recent projects by name over a truncated path, Choose Folder…, and
+the separate-worktree switch only while the folder is in a Git repository), the model and the mode
+— for a new task only when the report advertises `sessionCapabilities.options`, so a choice made
+there can actually be applied when the session opens; a session reads its own `session/options`.
+The context readout shows the session's `usage_update` figures with a ring. The microphone starts
+dictation into the active draft on the new-task screen. Staged pictures ride the prompt as ACP
+image blocks after the text, capped like the chat attachments they reuse. The optional worktree
+starts at detached HEAD under the channel’s Application Support directory in
 `Agent Worktrees/<session UUID>/<folder>`. Stop and Forget Session keep it. Remove Worktree asks
 for confirmation. SpeechCast refuses removal when it contains changes or ignored files, or its HEAD
 history includes another commit. Reveal in Finder opens the folder. A worktree starts from
 committed files.
+
+A session's header repeats its model and mode menus (from the session's own options, kept current
+by `config_option_update` and `current_mode_update`), states its working folder, and names the
+agent and account. A model or mode the agent refuses is reported as a status row in that session's
+transcript, never silently dropped.
 
 Select a session to see streaming text, thoughts, titled tool calls and pending approvals,
 including available tool input and locations. Only requests made through ACP appear here. Cancel

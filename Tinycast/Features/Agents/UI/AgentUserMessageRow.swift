@@ -1,20 +1,40 @@
 import SwiftUI
 
-/// What the user asked, shown back exactly as they typed it, against the other messages' fill.
+/// What the user asked, shown back exactly as they sent it — text in the bubble, pictures above it.
 struct AgentUserMessageRow: View {
     let message: ACPTranscript.Message
 
-    var body: some View {
+    public var body: some View {
         HStack {
             Spacer(minLength: Theme.Spacing.xxl)
-            Text(verbatim: message.text)
-                .textSelection(.enabled)
-                .padding(.horizontal, Theme.Spacing.xl)
-                .padding(.vertical, Theme.Spacing.md)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
-                        .fill(Theme.Colors.controlSurface)
-                )
+            VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
+                if !images.isEmpty {
+                    HStack(spacing: Theme.Spacing.sm) {
+                        ForEach(Array(images.enumerated()), id: \.offset) { _, image in
+                            ChatImageThumbnail(image: image, edge: Theme.Size.chatImageThumb)
+                        }
+                    }
+                }
+                if !message.text.isEmpty {
+                    Text(verbatim: message.text)
+                        .textSelection(.enabled)
+                        .padding(.horizontal, Theme.Spacing.xl)
+                        .padding(.vertical, Theme.Spacing.md)
+                        .background(
+                            RoundedRectangle(cornerRadius: Theme.Radius.row, style: .continuous)
+                                .fill(Theme.Colors.controlSurface)
+                        )
+                }
+            }
+        }
+    }
+
+    private var images: [AIImage] {
+        message.blocks.compactMap {
+            guard case .image(let data, let mimeType) = $0,
+                let decoded = Data(base64Encoded: data)
+            else { return nil }
+            return AIImage(data: decoded, mimeType: mimeType)
         }
     }
 }

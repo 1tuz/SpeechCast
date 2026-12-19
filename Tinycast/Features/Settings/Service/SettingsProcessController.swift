@@ -218,7 +218,7 @@ final class SettingsProcessController {
             core.mcpCoordinator.discardUnsaved(id)
             unsavedMCPServers.remove(id)
         case .probeAgentHarness(let id):
-            Task { await core.agents.probe(id) }
+            core.agents.probe(id)
         case .setSettingsFile(.stop):
             core.stopSettingsFile()
         case .setSettingsFile(.start(let importing)):
