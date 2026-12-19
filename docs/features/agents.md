@@ -24,9 +24,9 @@ Git worktree restricts nothing.
   records: local id, harness, folder, agent session id, titles, timestamps, the launch line, and
   the granted servers — names, commands and arguments only) and one transcript file per session
   under `Agents/`: the last 400 transcript items with tool text — input, content and output —
-  capped at 16 KiB and oversized media elided. No approval answer, no stderr, no server
-  environment and no credential is ever
-  written by this feature. Agents keep their own history besides.
+  capped at 16,384 characters, and oversized media elided. No approval answer, no stderr, no
+  server environment and no credential is ever written by this feature. Agents keep their own
+  history besides.
 - **The capability grants never travel.** `agentHarnesses` (custom adapters and enable flags) is
   defaults-only: no `settings.json` key and excluded from backups, because an import must never
   decide which program this Mac launches. `agentComputerUse` (the preferred Computer Use server)
@@ -131,9 +131,9 @@ fact existed falls back to the cached handshake report; with no fact anywhere th
 and the handshake refuses by name ("This agent cannot resume the session."). An adapter that is
 off or missing is named on the row and header; a harness that cannot reconnect shows neither
 Resume nor a reason. When the agent no longer has the session (`-32002`), the session id is
-dropped so Resume is not offered again. A resumable session that ever ran with tools carries the reconnect
-bar above the composer: one checkbox per offered server — the offer basis is everything the
-task has ever been granted, matched by name and command, filtered to what is still eligible
+dropped so Resume is not offered again. A resumable session that ever ran with tools carries the
+reconnect bar above the composer: one checkbox per offered server — the offer basis is everything
+the task has ever been granted, matched by name and command, filtered to what is still eligible
 today — plus the Computer Use backend. **"Resume Without Tools" loses nothing permanently**: the
 offer basis only grows, so the next resume offers the tools again; what the latest run received
 is stated separately by the read-only Tools and Computer Use menus. A Computer Use choice in the
