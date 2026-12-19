@@ -398,7 +398,9 @@ glyph slot shared by its sidebar and transcript rows is `transcriptGlyph 16`, a 
 caption — is `Typography.badge` (`caption2` semibold). A session's plan is a `cardFill` card pinned
 above the transcript so it stays visible while the agent works, and a pending approval is a
 `cardFill` card at the transcript's bottom edge, Cancel rendered leading, then the deny-kind
-options, then the allow-kind options trailing with Allow prominent; the card shows the tool's
+options, then the allow-kind options trailing with Allow prominent; any kind the card does not
+know — a custom kind or a future ACP revision — trails them as a plain button named from the
+option, so every request stays answerable; the card shows the tool's
 input as the agent typed it — a command with its arguments, or a path — never raw JSON. Status
 rows read by consequence: a failure keeps its card, a stop reason, a cancellation or an
 informational note is a quiet glyph and line at a tool row's weight, and `end_turn` renders no

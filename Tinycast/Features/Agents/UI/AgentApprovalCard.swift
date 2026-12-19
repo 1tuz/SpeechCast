@@ -39,15 +39,19 @@ struct AgentApprovalCard: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                ForEach(orderedOptions) { option in
+                ForEach(ACPPermission.ordered(request.options)) { option in
                     if option.isAllowing {
                         answerButton(option)
                             .buttonStyle(.borderedProminent)
                             .tint(Theme.Colors.primaryAction)
-                    } else {
+                    } else if option.isDenying {
                         answerButton(option)
                             .buttonStyle(.bordered)
                             .tint(Theme.Colors.destructive)
+                    } else {
+                        // A kind the card does not know takes no side: plain, but still answerable.
+                        answerButton(option)
+                            .buttonStyle(.bordered)
                     }
                 }
             }
@@ -72,19 +76,11 @@ struct AgentApprovalCard: View {
         Button {
             onAnswer(option)
         } label: {
-            Text(verbatim: option.label)
+            Text(verbatim: option.buttonLabel)
                 .frame(maxWidth: .infinity)
         }
         .help(option.name)
     }
-
-    /// Cancel leads, then the deny kinds, then the allow kinds trailing — decided by the kinds,
-    /// never the harness's array order, with each kind's narrower choice sitting last.
-    private var orderedOptions: [ACPPermission.Option] {
-        Self.optionOrder.flatMap { kind in request.options.filter { $0.kind == kind } }
-    }
-
-    private static let optionOrder = ["reject_always", "reject_once", "allow_always", "allow_once"]
 
     private static func locationLabel(_ location: ACPToolCall.Location) -> String {
         location.line.map { "\(location.path):\($0)" } ?? location.path
@@ -103,20 +99,6 @@ struct AgentApprovalCard: View {
         case .think: return "brain"
         case .switchMode: return "arrow.triangle.branch"
         case .other: return "hand.raised"
-        }
-    }
-}
-
-private extension ACPPermission.Option {
-    var isAllowing: Bool { kind.hasPrefix("allow") }
-
-    /// The option's kind names the answer it gives, so the button never restates it.
-    var label: String {
-        switch kind {
-        case "allow_once": String(localized: "Allow once")
-        case "allow_always": String(localized: "Always allow")
-        case "reject_always": String(localized: "Always deny")
-        default: String(localized: "Deny once")
         }
     }
 }

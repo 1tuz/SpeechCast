@@ -57,3 +57,45 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
         self.id = identifier
     }
 }
+
+extension ACPPermission {
+    /// The approval card's order: the ruled kinds, then any kind the card does not know — a
+    /// custom kind or a future ACP revision — appended in the harness's order, so every option
+    /// stays answerable and the card can never sit there unanswerable.
+    static func ordered(_ options: [Option]) -> [Option] {
+        Self.knownOrder.flatMap { kind in options.filter { $0.kind == kind } }
+            + options.filter { !Self.knownOrder.contains($0.kind) }
+    }
+
+    static let knownOrder = ["reject_always", "reject_once", "allow_always", "allow_once"]
+}
+
+extension ACPPermission.Option {
+    /// Only the two known allow kinds are the affirmative: an unknown "allow_…"-prefixed kind
+    /// is not one, so it can never wear the prominent button.
+    var isAllowing: Bool {
+        kind == "allow_once" || kind == "allow_always"
+    }
+
+    /// Only the two known reject kinds read as destructive; an unknown kind takes no side.
+    var isDenying: Bool {
+        kind == "reject_once" || kind == "reject_always"
+    }
+
+    /// The button's word: the ruled label for a known kind, else the option's own name,
+    /// shortened, with the kind itself when the name is empty. Pure, so the tests pin it.
+    var buttonLabel: String {
+        switch kind {
+        case "allow_once": return String(localized: "Allow once")
+        case "allow_always": return String(localized: "Always allow")
+        case "reject_always": return String(localized: "Always deny")
+        case "reject_once": return String(localized: "Deny once")
+        default:
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed.count > Self.labelLimit else { return trimmed.isEmpty ? kind : trimmed }
+            return String(trimmed.prefix(Self.labelLimit - 1)) + "…"
+        }
+    }
+
+    static let labelLimit = 24
+}

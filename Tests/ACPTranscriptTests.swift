@@ -302,6 +302,44 @@ struct ACPTranscriptTests {
         precondition(AgentStatusPresentation(status: .info("note")) == .quiet("note"))
         precondition(AgentStatusPresentation(status: .failure("boom")) == .card("boom"))
 
+        // The approval card's options: ruled kinds first, unknown kinds appended and answerable.
+        func option(_ id: String, _ name: String, _ kind: String) -> ACPPermission.Option {
+            ACPPermission.Option(id: id, name: name, kind: kind)
+        }
+        let mixedKinds = [
+            option("a", "Allow", "allow_once"),
+            option("b", "Custom", "run_anyway"),
+            option("c", "Deny", "reject_once"),
+            option("d", "Custom 2", "approve"),
+            option("e", "Always allow", "allow_always"),
+        ]
+        precondition(
+            ACPPermission.ordered(mixedKinds).map(\.id) == ["c", "e", "a", "b", "d"],
+            "reject, then allow, then the unknown kinds in the harness's order")
+        precondition(ACPPermission.ordered([]).isEmpty)
+        let known = [
+            option("a", "Allow", "allow_once"), option("b", "Always allow", "allow_always"),
+            option("c", "Deny", "reject_once"), option("d", "Always deny", "reject_always"),
+        ]
+        precondition(
+            ACPPermission.ordered(known).map(\.kind)
+                == ["reject_always", "reject_once", "allow_always", "allow_once"],
+            "the ruled order, whatever order the harness sent")
+        // Only the two known allow kinds are the affirmative; an allow_*-prefixed stranger is not.
+        precondition(option("a", "Allow", "allow_once").isAllowing)
+        precondition(option("b", "Always allow", "allow_always").isAllowing)
+        precondition(!option("x", "Allow always", "allow_forever").isAllowing)
+        precondition(option("c", "Deny", "reject_once").isDenying)
+        precondition(!option("x", "Approve", "approve").isDenying && !option("y", "Run", "run_anyway").isDenying)
+        // A known kind's kind names the answer; an unknown kind prints its own name.
+        precondition(option("a", "ignored", "allow_once").buttonLabel == String(localized: "Allow once"))
+        precondition(option("d", "ignored", "reject_always").buttonLabel == String(localized: "Always deny"))
+        precondition(option("x", "Run it anyway", "run_anyway").buttonLabel == "Run it anyway")
+        precondition(option("x", "  ", "run_anyway").buttonLabel == "run_anyway",
+                     "an empty name falls back to the kind")
+        let long = option("x", String(repeating: "w", count: 40), "run_anyway").buttonLabel
+        precondition(long.count == 24 && long.hasSuffix("…"), "an unknown kind's name stays short")
+
         print("ACP transcript: passed")
     }
 }
