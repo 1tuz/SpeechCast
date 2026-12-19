@@ -399,7 +399,7 @@ above the transcript so it stays visible while the agent works, and a pending ap
 
 The composer's controls row wears the shared face from `AIComposerControls.swift`: bare at rest, a
 `controlSurface` fill at `barControl` under the pointer. Every control is a stock `Menu` in that
-face — agent, image attachment, Tools, Mac Control, project, model, mode — decided by the pure
+face — agent, image attachment, Tools, Computer Use, project, model, mode — decided by the pure
 `AgentComposerState` from what the harness advertised, so a harness that cannot do something shows
 no control for it. The session's context readout is the chat's `ContextRing` beside the
 `used / size` figures; the new task instead shows the recent projects as `chatChip` capsules under

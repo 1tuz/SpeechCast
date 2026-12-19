@@ -129,7 +129,7 @@ final class AgentCoordinator {
         if let session {
             return AgentComposerState.make(
                 report: nil, state: session.state, options: session.options,
-                capabilities: session.capabilities, hasComputerServers: !computerServers.isEmpty,
+                capabilities: session.capabilities, hasComputerServers: session.computerUseServer != nil,
                 isGitRepository: false, draft: drafts[session.id] ?? "",
                 isRecording: false, isConfirming: false)
         }
@@ -153,10 +153,13 @@ final class AgentCoordinator {
             onSelect: { [weak self] in self?.selectedHarnessID = $0 })
     }
 
-    /// The model menu's facts: the session's own option, or the pick's report when it applies.
-    func modelFacts(in session: AgentSession?) -> AgentOptionMenu.Facts? {
-        let option = session?.options?.model
-            ?? (reportAppliesChoices ? selectedReport?.options?.model : nil)
+    /// The model menu's facts, built only when the state offers it: the session's own option, or
+    /// the pick's report's, which `AgentComposerState` already gated on the capability.
+    func modelFacts(
+        _ composer: AgentComposerState, in session: AgentSession?
+    ) -> AgentOptionMenu.Facts? {
+        guard composer.showsModelMenu else { return nil }
+        let option = session?.options?.model ?? selectedReport?.options?.model
         guard let option else { return nil }
         let current = session == nil ? (chosenModel ?? option.currentValue) : option.currentValue
         return AgentOptionMenu.Facts(
@@ -179,8 +182,12 @@ final class AgentCoordinator {
                 : String(localized: "Switch this session's model"))
     }
 
-    /// The mode menu's facts: `modes` first, else the session's `mode` config option.
-    func modeFacts(in session: AgentSession?) -> AgentOptionMenu.Facts? {
+    /// The mode menu's facts, built only when the state offers it: `modes` first, else the
+    /// `mode` config option.
+    func modeFacts(
+        _ composer: AgentComposerState, in session: AgentSession?
+    ) -> AgentOptionMenu.Facts? {
+        guard composer.showsModeMenu else { return nil }
         if let session {
             let options = session.options
             if let modes = options?.modes, !modes.isEmpty {
@@ -200,7 +207,7 @@ final class AgentCoordinator {
             return optionFacts(option, help: String(localized: "Switch this session's mode"),
                                onSelect: onSelect)
         }
-        guard reportAppliesChoices, let options = selectedReport?.options else { return nil }
+        guard let options = selectedReport?.options else { return nil }
         if !options.modes.isEmpty {
             let current = chosenMode ?? options.currentModeID
             return AgentOptionMenu.Facts(
@@ -237,30 +244,72 @@ final class AgentCoordinator {
             onSelect: onSelect, help: help)
     }
 
-    /// The Tools menu's facts; nil when the control has nothing to offer or explain.
-    func toolsFacts() -> AgentToolsMenu.Facts? {
+    /// The Tools menu's facts from the state: a new task's editable toggles, or a session's
+    /// stated grants with the explanatory row when there is nothing to list.
+    func toolsFacts(
+        _ composer: AgentComposerState, in session: AgentSession?
+    ) -> AgentToolsMenu.Facts? {
+        guard composer.grantsAreEditable else {
+            let granted = session?.servers ?? []
+            return AgentToolsMenu.Facts(
+                rows: granted.map(Self.toolRow(isOn: true, onToggle: nil)),
+                notice: granted.isEmpty
+                    ? String(localized: "This session runs without extra MCP servers.") : nil)
+        }
         guard offersServerToggles else { return nil }
+        if !core.mcpCoordinator.isActive {
+            return AgentToolsMenu.Facts(
+                rows: [],
+                notice: String(localized: "Enable AI and MCP to share servers with a task."))
+        }
         return AgentToolsMenu.Facts(
-            servers: servers.map { AgentToolsMenu.Server(id: $0.id, name: $0.name, command: $0.command) },
-            selected: selectedServers, isUnavailable: !core.mcpCoordinator.isActive,
-            onToggle: { [weak self] id in
-                guard let self else { return }
-                if selectedServers.contains(id) {
-                    selectedServers.remove(id)
-                } else {
-                    selectedServers.insert(id)
-                }
+            rows: servers.map { server in
+                AgentToolsMenu.Row(
+                    server: .init(id: server.id, name: server.name, command: server.command),
+                    isOn: selectedServers.contains(server.id),
+                    onToggle: { [weak self] added in self?.toggleServer(server.id, added) })
+            },
+            notice: nil)
+    }
+
+    /// The Computer Use menu's facts from the state: this session's own backend, or the new
+    /// task's single choice among the eligible servers.
+    func computerUseFacts(
+        _ composer: AgentComposerState, in session: AgentSession?
+    ) -> AgentComputerUseMenu.Facts? {
+        guard composer.showsComputerUse else { return nil }
+        guard composer.grantsAreEditable else {
+            guard let session, let name = session.computerUseServer,
+                let granted = session.servers.first(where: { $0.name == name })
+            else { return nil }
+            return AgentComputerUseMenu.Facts(rows: [
+                .init(server: .init(id: granted.id, name: granted.name, command: granted.command),
+                      isOn: true, onSelect: nil)
+            ])
+        }
+        return AgentComputerUseMenu.Facts(
+            rows: computerServers.map { server in
+                .init(
+                    server: .init(id: server.id, name: server.name, command: server.command),
+                    isOn: computerServerID == server.id,
+                    onSelect: { [weak self] _, added in self?.toggleComputerServer(server.id, added) })
             })
     }
 
-    func computerUseFacts() -> AgentComputerUseMenu.Facts? {
-        guard !computerServers.isEmpty else { return nil }
-        return AgentComputerUseMenu.Facts(
-            servers: computerServers.map {
-                AgentToolsMenu.Server(id: $0.id, name: $0.name, command: $0.command)
-            },
-            selectedID: computerServerID,
-            onSelect: { [weak self] in self?.computerServerID = $0 })
+    private static func toolRow(
+        isOn: Bool, onToggle: ((Bool) -> Void)?
+    ) -> (AgentMCPServer) -> AgentToolsMenu.Row {
+        { AgentToolsMenu.Row(
+            server: .init(id: $0.id, name: $0.name, command: $0.command),
+            isOn: isOn, onToggle: onToggle) }
+    }
+
+    private func toggleServer(_ id: UUID, _ added: Bool) {
+        if added { selectedServers.insert(id) } else { selectedServers.remove(id) }
+    }
+
+    private func toggleComputerServer(_ id: UUID, _ added: Bool) {
+        computerServerID = added ? id : nil
     }
 
     /// The project menu's facts: the new task picks and switches, a session's header states.
@@ -276,11 +325,6 @@ final class AgentCoordinator {
             onChooseFolder: { [weak self] in self?.chooseFolder() },
             showsWorktree: isGitRepository, isWorktree: worktree,
             onSetWorktree: { [weak self] in self?.worktree = $0 })
-    }
-
-    /// A new task's choices apply only when the pick's report can hand them to `session/new`.
-    private var reportAppliesChoices: Bool {
-        selectedReport?.isReachable == true && selectedReport?.capabilities?.sessionOptions == true
     }
 
     private static func choiceTitle(of option: ACPConfigOption, current: String?) -> String {
@@ -687,8 +731,16 @@ final class AgentCoordinator {
         observe(session)
         sessions.insert(session, at: 0)
         selection = session.id
-        await session.start(executable: executable, servers: granted, computerUse: computerUse,
-                            worktree: worktree, prompt: blocks, model: chosenModel, mode: chosenMode)
+        let promptWentOut = await session.start(
+            executable: executable, servers: granted, computerUse: computerUse,
+            worktree: worktree, prompt: blocks, model: chosenModel, mode: chosenMode)
+        // Only what went out is cleared; a refused precondition leaves the composer untouched
+        // and hands the draft to the opened session, so the task can be sent again.
+        guard promptWentOut else {
+            drafts[session.id] = draft
+            if newTaskImages.isEmpty == false { draftImages[session.id] = newTaskImages }
+            return
+        }
         draft = ""
         newTaskImages = []
         selectedServers.removeAll()
@@ -709,19 +761,42 @@ final class AgentCoordinator {
 
     /// A model or mode change is applied by the agent; a refusal is told in the session's transcript.
     func select(option id: String, value: String, in session: AgentSession) {
-        Task {
-            do { try await session.select(option: id, value: value) } catch {
-                session.noteSelectionFailure(error.localizedDescription)
-            }
+        runSelection(for: session) {
+            try await session.select(option: id, value: value)
         }
     }
 
     func select(mode id: String, in session: AgentSession) {
-        Task {
-            do { try await session.select(mode: id) } catch {
+        runSelection(for: session) {
+            try await session.select(mode: id)
+        }
+    }
+
+    @ObservationIgnored private var selectionTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
+
+    /// One owned task per session: a newer choice cancels the older request, so two rapid
+    /// choices cannot arrive out of order, and a forgotten session never grows a failure row.
+    private func runSelection(
+        for session: AgentSession, _ request: @escaping () async throws -> Void
+    ) {
+        let id = session.id
+        selectionTasks[id]?.task.cancel()
+        let token = UUID()
+        selectionTasks[id] = (token, Task { [weak self] in
+            defer {
+                if self?.selectionTasks[id]?.token == token { self?.selectionTasks[id] = nil }
+            }
+            do {
+                try await request()
+            } catch is CancellationError {
+                return
+            } catch {
+                guard let self, !Task.isCancelled,
+                    self.sessions.contains(where: { $0.id == id })
+                else { return }
                 session.noteSelectionFailure(error.localizedDescription)
             }
-        }
+        })
     }
 
     // MARK: Staged images
@@ -770,32 +845,47 @@ final class AgentCoordinator {
         return blocks
     }
 
+    /// Valid files stage even when a later one failed; the refusals aggregate into one report.
     private func applyStaging(_ outcomes: [ChatAttachmentReader.Outcome], in id: UUID?) {
         var staged = imagesFor(id)
+        var refusals: [String] = []
         for outcome in outcomes {
-            guard case .staged(let item) = outcome else {
-                core.showMessage(Self.refusalMessage(for: outcome), tone: .neutral)
-                return
+            switch outcome {
+            case .staged(let item):
+                guard staged.count < AIAttachmentBudget.maxCount else {
+                    refusals.append(ChatAttachmentRefusal.count.message)
+                    continue
+                }
+                guard AIAttachmentBudget.admits(
+                    images: staged.compactMap(\.image), documents: [],
+                    addingBytes: item.payload.byteCount)
+                else {
+                    refusals.append(ChatAttachmentRefusal.size.message)
+                    continue
+                }
+                staged.append(
+                    ChatAttachment(payload: item.payload, name: item.name, preview: item.preview))
+            case .failed(let refusal):
+                refusals.append(refusal.message)
             }
-            guard staged.count < AIAttachmentBudget.maxCount else {
-                core.showMessage(ChatAttachmentRefusal.count.message, tone: .neutral)
-                return
-            }
-            guard AIAttachmentBudget.admits(
-                images: staged.compactMap(\.image), documents: [],
-                addingBytes: item.payload.byteCount)
-            else {
-                core.showMessage(ChatAttachmentRefusal.size.message, tone: .neutral)
-                return
-            }
-            staged.append(
-                ChatAttachment(payload: item.payload, name: item.name, preview: item.preview))
         }
         if let id {
             draftImages[id] = staged
         } else {
             newTaskImages = staged
         }
+        if let message = Self.refusalReport(refusals) {
+            core.showMessage(message, tone: .neutral)
+        }
+    }
+
+    /// One specific reason when there is one; otherwise how much of the pick did not stage.
+    private static func refusalReport(_ refusals: [String]) -> String? {
+        guard refusals.isEmpty == false else { return nil }
+        let distinct = Array(Set(refusals))
+        return distinct.count == 1
+            ? distinct[0]
+            : String(localized: "\(refusals.count) files could not be attached.")
     }
 
     private func imagesFor(_ id: UUID?) -> [ChatAttachment] {
@@ -823,8 +913,9 @@ final class AgentCoordinator {
                 !Task.isCancelled, enabledExecutable(session.harness) == executable
             else { return }
         }
-        await session.start(executable: executable, servers: granted + (computerUse.map { [$0] } ?? []),
-                            computerUse: computerUse, worktree: false, prompt: nil, model: nil, mode: nil)
+        _ = await session.start(executable: executable, servers: granted + (computerUse.map { [$0] } ?? []),
+                                computerUse: computerUse, worktree: false, prompt: nil, model: nil,
+                                mode: nil)
     }
 
     func cancel(_ session: AgentSession) {
@@ -846,6 +937,8 @@ final class AgentCoordinator {
     /// Forget wins over a scheduled or in-save transcript write, so no orphan file returns.
     func forget(_ session: AgentSession) async {
         session.stop()
+        selectionTasks[session.id]?.task.cancel()
+        selectionTasks[session.id] = nil
         sessions.removeAll { $0.id == session.id }
         drafts.removeValue(forKey: session.id)
         draftImages.removeValue(forKey: session.id)
@@ -913,6 +1006,8 @@ final class AgentCoordinator {
     func stop() {
         scan?.cancel()
         history?.cancel()
+        for selection in selectionTasks.values { selection.task.cancel() }
+        selectionTasks.removeAll()
         // Nothing recorded afterwards: the running request is no longer queue.running, so the
         // discarded handshake's report never reaches the cache. No continuation to resume.
         probesStopped = true

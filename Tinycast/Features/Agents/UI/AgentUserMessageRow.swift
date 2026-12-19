@@ -4,7 +4,7 @@ import SwiftUI
 struct AgentUserMessageRow: View {
     let message: ACPTranscript.Message
 
-    public var body: some View {
+    var body: some View {
         HStack {
             Spacer(minLength: Theme.Spacing.xxl)
             VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
@@ -29,9 +29,10 @@ struct AgentUserMessageRow: View {
         }
     }
 
+    /// Elided media above the snapshot's limit carries empty data: no tile for a picture gone.
     private var images: [AIImage] {
         message.blocks.compactMap {
-            guard case .image(let data, let mimeType) = $0,
+            guard case .image(let data, let mimeType) = $0, data.isEmpty == false,
                 let decoded = Data(base64Encoded: data)
             else { return nil }
             return AIImage(data: decoded, mimeType: mimeType)

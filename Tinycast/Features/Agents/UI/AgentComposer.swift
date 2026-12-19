@@ -94,10 +94,10 @@ struct AgentComposer: View {
                 AgentProjectMenu(facts: project)
             }
             Spacer(minLength: Theme.Spacing.md)
-            if let model {
+            if state.showsModelMenu, let model {
                 AgentOptionMenu(facts: model)
             }
-            if let mode {
+            if state.showsModeMenu, let mode {
                 AgentOptionMenu(facts: mode)
             }
             if let usage, usage.size > 0 {

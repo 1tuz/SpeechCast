@@ -10,9 +10,13 @@ struct AgentComposerState: Equatable {
     var showsModeMenu = false
     var showsComputerUse = false
     var showsWorktree = false
+    /// A new task edits its server grants; a session only states what it received.
+    var grantsAreEditable = false
 
     /// `report` and `options`/`capabilities` are the new task's and the session's answers
     /// respectively: a session reads its own handshake, the new task the preflight report.
+    /// `hasComputerServers` is the target's own fact: the session carries a Computer Use backend,
+    /// or an eligible one exists for the new task.
     static func make(
         report: AgentHarnessReport?, state: AgentSessionState?, options: ACPSessionOptions?,
         capabilities: ACPCapabilities?, hasComputerServers: Bool, isGitRepository: Bool,
@@ -30,6 +34,7 @@ struct AgentComposerState: Equatable {
             composer.showsModeMenu = options?.modes.isEmpty == false || options?.modeOption != nil
         } else {
             composer.isSendEnabled = written
+            composer.grantsAreEditable = true
             // A choice made here has to be applicable when the session opens, so the report must
             // advertise `sessionCapabilities.options` and still list the choice.
             let applicable = report?.isReachable == true && report?.capabilities?.sessionOptions == true

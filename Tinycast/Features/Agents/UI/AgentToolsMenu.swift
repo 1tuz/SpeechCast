@@ -1,38 +1,47 @@
 import SwiftUI
 
-/// The MCP servers a task may receive: one toggle per eligible server, or why the list is empty.
+/// The MCP servers a task may receive, or the ones a session holds: editable rows on the new
+/// task, a session's grants stated read-only, and the disabled row that explains an empty list.
 struct AgentToolsMenu: View {
-    /// A server's plain facts: the name a toggle shows and the command its help names.
+    /// A server's plain facts: the name a row shows and the command its help names.
     struct Server: Identifiable, Equatable {
         let id: UUID
         let name: String
         let command: String
     }
 
-    /// The facts and the toggle action, built by the coordinator for one composer target.
+    /// One row: editable when the new task toggles it, read-only when a session states it.
+    struct Row: Identifiable {
+        let server: Server
+        let isOn: Bool
+        let onToggle: ((Bool) -> Void)?
+
+        var id: UUID { server.id }
+    }
+
+    /// The facts and the toggle actions, built by the coordinator from the composer state.
     struct Facts {
-        let servers: [Server]
-        let selected: Set<UUID>
-        let isUnavailable: Bool
-        let onToggle: (UUID) -> Void
+        let rows: [Row]
+        let notice: String?
     }
 
     let facts: Facts
 
     var body: some View {
         Menu {
-            if facts.isUnavailable {
-                Text("Enable AI and MCP to share servers with a task.")
+            if let notice = facts.notice {
+                Text(notice)
             } else {
-                ForEach(facts.servers) { server in
+                ForEach(facts.rows) { row in
                     Toggle(
                         isOn: Binding(
-                            get: { facts.selected.contains(server.id) },
-                            set: { _ in facts.onToggle(server.id) })
+                            get: { row.isOn },
+                            set: { row.onToggle?($0) })
                     ) {
-                        Text(verbatim: server.name)
+                        Text(verbatim: row.server.name)
                     }
-                    .help(server.command)
+                    .disabled(row.onToggle == nil)
+                    .help(row.server.command)
                 }
             }
         } label: {

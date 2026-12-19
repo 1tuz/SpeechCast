@@ -12,6 +12,7 @@ struct AgentComposerStateTests {
         worktree()
         send()
         stop()
+        grants()
         print("Agent composer state: passed")
     }
 
@@ -247,7 +248,7 @@ struct AgentComposerStateTests {
                 .isSendEnabled, "a blank draft does not")
         expect(
             !make(report: nil, state: .ready, options: nil, capabilities: nil, draft: "Build it",
-                  isRecording: true).isSendEnabled, "a recording holds send")
+                  isRecording: true).isSendEnabled, "a recording holds a session's send")
         expect(
             !make(report: nil, state: .ready, options: nil, capabilities: nil, draft: "Build it",
                   isConfirming: true).isSendEnabled, "a pending confirmation holds send")
@@ -258,8 +259,24 @@ struct AgentComposerStateTests {
             make(report: codexReport(), state: nil, options: nil, capabilities: nil, draft: "Build it")
                 .isSendEnabled, "the new task sends from the draft alone")
         expect(
-            !make(report: nil, state: .ready, options: nil, capabilities: nil, draft: "Build it",
+            !make(report: codexReport(), state: nil, options: nil, capabilities: nil, draft: "Build it",
                   isRecording: true).isSendEnabled, "the new task holds send while recording")
+        expect(
+            !make(report: codexReport(), state: nil, options: nil, capabilities: nil, draft: "Build it",
+                  isConfirming: true).isSendEnabled,
+            "the new task holds send while a confirmation is pending")
+    }
+
+    static func grants() {
+        expect(
+            make(report: codexReport(), state: nil, options: nil, capabilities: nil, draft: "")
+                .grantsAreEditable, "the new task edits its grants")
+        expect(
+            !make(report: nil, state: .ready, options: codexOptions, capabilities: nil, draft: "")
+                .grantsAreEditable, "a session states its grants, whatever its state")
+        expect(
+            !make(report: nil, state: .idle, options: nil, capabilities: nil, draft: "")
+                .grantsAreEditable, "a stored session states its grants too")
     }
 
     static func stop() {

@@ -1,39 +1,48 @@
 import SwiftUI
 
-/// The Computer Use backend a task may actuate: one server at a time, remembered by name.
+/// The Computer Use backend a task may actuate: one choice on the new task, the session's own
+/// backend stated read-only, with the command the confirmation shows as the footer line.
 struct AgentComputerUseMenu: View {
-    let facts: Facts
+    struct Row: Identifiable {
+        let server: AgentToolsMenu.Server
+        let isOn: Bool
+        /// Nil for a session's stated backend: a fact, not a choice.
+        let onSelect: ((UUID, Bool) -> Void)?
 
-    /// The facts and the single-choice action, built by the coordinator.
-    struct Facts {
-        let servers: [AgentToolsMenu.Server]
-        let selectedID: UUID?
-        let onSelect: (UUID?) -> Void
+        var id: UUID { server.id }
     }
+
+    /// The facts and the single-choice actions, built by the coordinator from the composer state.
+    struct Facts {
+        let rows: [Row]
+    }
+
+    let facts: Facts
 
     var body: some View {
         Menu {
-            ForEach(facts.servers) { server in
+            ForEach(facts.rows) { row in
                 Toggle(
                     isOn: Binding(
-                        get: { facts.selectedID == server.id },
-                        set: { facts.onSelect($0 ? server.id : nil) })
+                        get: { row.isOn },
+                        set: { row.onSelect?(row.server.id, $0) })
                 ) {
-                    Text(verbatim: server.name)
+                    Text(verbatim: row.server.name)
                 }
+                .disabled(row.onSelect == nil)
             }
             // The command the confirmation shows, so the grant is never a mystery.
-            if let selected = facts.servers.first(where: { $0.id == facts.selectedID }) {
+            if let selected = facts.rows.first(where: { $0.isOn }) {
                 Divider()
-                Text(verbatim: selected.command)
+                Text(verbatim: selected.server.command)
             }
         } label: {
-            ComposerControlLabel(title: String(localized: "Mac control")) {
+            ComposerControlLabel(title: String(localized: "Computer Use")) {
                 ComposerSymbol(name: "desktopcomputer")
             }
         }
         .composerMenu()
         .help("Choose the backend that can control your Mac")
-        .accessibilityLabel("Mac control")
+        .accessibilityLabel("Computer Use")
     }
 }

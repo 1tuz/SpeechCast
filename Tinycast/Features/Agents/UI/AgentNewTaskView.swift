@@ -35,9 +35,10 @@ struct AgentNewTaskView: View {
     }
 
     private var composer: some View {
-        AgentComposer(
+        let state = coordinator.composerState(in: nil)
+        return AgentComposer(
             session: nil,
-            state: coordinator.composerState(in: nil),
+            state: state,
             draft: Binding(
                 get: { coordinator.draft },
                 set: { coordinator.draft = $0 }),
@@ -46,10 +47,10 @@ struct AgentNewTaskView: View {
             canStart: coordinator.canStartNewTask,
             harness: coordinator.harnessFacts(),
             project: coordinator.projectFacts(in: nil),
-            tools: coordinator.toolsFacts(),
-            computerUse: coordinator.computerUseFacts(),
-            model: coordinator.modelFacts(in: nil),
-            mode: coordinator.modeFacts(in: nil),
+            tools: coordinator.toolsFacts(state, in: nil),
+            computerUse: coordinator.computerUseFacts(state, in: nil),
+            model: coordinator.modelFacts(state, in: nil),
+            mode: coordinator.modeFacts(state, in: nil),
             onAttachImages: { coordinator.chooseImages(in: nil) },
             onRemoveImage: { coordinator.removeImage($0, in: nil) },
             isRecording: coordinator.recordingTask,

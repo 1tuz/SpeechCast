@@ -28,12 +28,14 @@ on the right; with nothing selected, the right side is the new-task screen — a
 composer, and the recent projects as capsules beneath it. The composer's controls row shows only
 what the selected harness can do: the agent (installed, enabled adapters), an image attachment
 (only when `promptCapabilities.image` is advertised — for a new task by the preflight report, for
-a session by its own handshake), the MCP servers a task may receive, Mac Control while an eligible
-backend exists, the project (recent projects by name over a truncated path, Choose Folder…, and
-the separate-worktree switch only while the folder is in a Git repository), the model and the mode
-— for a new task only when the report advertises `sessionCapabilities.options`, so a choice made
-there can actually be applied when the session opens; a session reads its own `session/options`.
-The context readout shows the session's `usage_update` figures with a ring. The microphone starts
+a session by its own handshake), the MCP servers a task may receive, Computer Use while an
+eligible backend exists — for a session it names the backend that session runs, read-only, and
+the Tools control lists the servers it received — the project (recent projects by name over a
+truncated path, Choose Folder…, and the separate-worktree switch only while the folder is in a
+Git repository), the model and the mode — for a new task only when the report advertises
+`sessionCapabilities.options`, so a choice made there can actually be applied when the session
+opens; a session reads its own `session/options`. The context readout shows the session's
+`usage_update` figures with a ring. The microphone starts
 dictation into the active draft on the new-task screen. Staged pictures ride the prompt as ACP
 image blocks after the text, capped like the chat attachments they reuse. The optional worktree
 starts at detached HEAD under the channel’s Application Support directory in
@@ -127,8 +129,9 @@ microphone permissions. The transcript goes to the new-task draft for review, or
 session's draft when one is selected. It bypasses command matching, Quick AI auto-send and
 dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
 
-With AI and MCP enabled, choose one Computer Use server in Settings › Agents › Computer Use. The
-default is Off, and the pane lists the permissions a backend needs (Screen Recording and
+Computer Use is the feature's name everywhere SpeechCast offers it; "Mac control" is only the
+per-call badge marking an action a backend took. With AI and MCP enabled, choose one Computer Use
+server in Settings › Agents › Computer Use. The default is Off, and the pane lists the permissions a backend needs (Screen Recording and
 Accessibility) with buttons that open the system panes. Only the preferred server name is
 remembered (ai.agentComputerUse in settings.json). Each new
 session requires a separate confirmation showing the harness, working directory and command.

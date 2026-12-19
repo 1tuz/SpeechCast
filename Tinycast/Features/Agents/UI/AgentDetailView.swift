@@ -52,18 +52,19 @@ private struct AgentSessionDetailView: View {
     }
 
     private var composer: some View {
-        AgentComposer(
+        let state = coordinator.composerState(in: session)
+        return AgentComposer(
             session: session,
-            state: coordinator.composerState(in: session),
+            state: state,
             draft: Binding(
                 get: { coordinator.drafts[session.id] ?? "" },
                 set: { coordinator.drafts[session.id] = $0 }),
             images: coordinator.images(in: session),
             maximumTextHeight: composerHeight,
-            tools: coordinator.toolsFacts(),
-            computerUse: coordinator.computerUseFacts(),
-            model: coordinator.modelFacts(in: session),
-            mode: coordinator.modeFacts(in: session),
+            tools: coordinator.toolsFacts(state, in: session),
+            computerUse: coordinator.computerUseFacts(state, in: session),
+            model: coordinator.modelFacts(state, in: session),
+            mode: coordinator.modeFacts(state, in: session),
             usage: session.usage,
             onAttachImages: { coordinator.chooseImages(in: session) },
             onRemoveImage: { coordinator.removeImage($0, in: session) },
@@ -73,14 +74,15 @@ private struct AgentSessionDetailView: View {
     // MARK: Header
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+        let state = coordinator.composerState(in: session)
+        return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(spacing: Theme.Spacing.sm) {
                 AgentSessionTitle(session: session)
                 Spacer(minLength: Theme.Spacing.md)
-                if let model = coordinator.modelFacts(in: session) {
+                if let model = coordinator.modelFacts(state, in: session) {
                     AgentOptionMenu(facts: model)
                 }
-                if let mode = coordinator.modeFacts(in: session) {
+                if let mode = coordinator.modeFacts(state, in: session) {
                     AgentOptionMenu(facts: mode)
                 }
                 AgentProjectMenu(facts: coordinator.projectFacts(in: session))
