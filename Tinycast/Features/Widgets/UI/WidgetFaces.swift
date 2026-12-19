@@ -340,3 +340,72 @@ struct KubernetesScale: View {
         .help(description)
     }
 }
+
+/// One AI Sessions row drawn from the plain pick, so the card never reaches into a live session.
+struct AgentSessionCardRow: View {
+    @Environment(\.metrics) private var metrics
+    let model: AgentWidgetModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+            WidgetStatus(message: model.status, active: model.state.isBusy, tone: model.state.widgetTone)
+            Text(verbatim: model.title).lineLimit(1)
+            Text(verbatim: "\(model.harness) · \(model.project)")
+                .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+            if let activity = model.activity {
+                Text(verbatim: activityLine(activity))
+                    .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+            }
+            if let fraction = model.fraction {
+                HStack(spacing: metrics.spacing.xs) {
+                    WidgetProgress(value: fraction)
+                    Text(verbatim: fraction.formatted(.percent.precision(.fractionLength(0))))
+                        .foregroundStyle(Theme.Colors.widgetSecondary)
+                }
+            }
+        }
+        .font(.caption2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func activityLine(_ activity: AgentActivity) -> String {
+        guard let detail = activity.detail else { return activity.title }
+        return activity.title + " · " + detail
+    }
+}
+
+/// One AI Usage row: a plan window, a session's context, or one of the agent's quota meters.
+struct AgentUsageCardRow: View {
+    @Environment(\.metrics) private var metrics
+    let title: String
+    let caption: Caption
+    let fraction: Double
+
+    enum Caption {
+        /// A fixed label for plan windows and session contexts.
+        case label(String)
+        /// A quota meter's reset, ticking on its own.
+        case reset(Date)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+            Text(verbatim: title).lineLimit(1)
+            HStack {
+                Group {
+                    switch caption {
+                    case .label(let label): Text(verbatim: label)
+                    case .reset(let date): Text(date, style: .relative)
+                    }
+                }
+                .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(verbatim: fraction.formatted(.percent.precision(.fractionLength(0))))
+                    .foregroundStyle(Theme.Colors.widgetSecondary)
+            }
+            WidgetProgress(value: fraction)
+        }
+        .font(.caption2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

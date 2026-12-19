@@ -434,6 +434,20 @@ row opens the session.
 
 ---
 
+## Widget cards
+
+Source: `Features/Widgets/UI/WidgetFaces.swift` (the shared faces), `WidgetCarousel.swift` (the strip).
+
+The strip's cards wear one chrome — `WidgetCardChrome`, a `cardFill` rounded rect at `Radius.card`
+under a `keyCap` title row — and compose shared faces: `WidgetStatus` (the dot-and-word readout in a
+`WidgetStatusTone`), `WidgetProgress`, `WidgetState`, `WidgetList` and `WidgetActionStyle`. The
+Kubernetes and AI cards render from plain-value faces (`KubernetesRolloutFacts`,
+`AgentSessionCardRow`, `AgentUsageCardRow`), so offscreen renders can host them without a
+coordinator. The Kubernetes card's two fact rows share the label column
+`Theme.Widget.factLabelWidth 56`, so the "Pods" and "Rollout" values align whatever they say.
+
+---
+
 ## The edge dissolve
 
 Source: `DesignSystem/Scrolling/EdgeDissolve.swift`.

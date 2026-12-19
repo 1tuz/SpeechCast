@@ -96,6 +96,17 @@ final class AgentCoordinator {
     var activeSessions: [AgentSession] { sessions.filter { $0.state != .idle } }
     var usageEntries: [PlanUsage.Provider: PlanUsageEntry] { core.planUsage.entries }
 
+    /// The widget cards' view of the sessions: plain values, read in the list's own order.
+    var summaries: [AgentSessionSummary] {
+        sessions.map {
+            AgentSessionSummary(
+                id: $0.id, title: $0.title, project: $0.folder.lastPathComponent,
+                harness: $0.harness.title, state: $0.state, activity: $0.activity,
+                usage: $0.usage, quota: $0.quota, updatedAt: $0.record?.updatedAt,
+                isConnected: $0.isConnected)
+        }
+    }
+
     var harnesses: [AgentHarness] { core.agentSettings.configuration.all }
     var enabledInstallations: [AgentInstallation] {
         let enabled = Set(core.agentSettings.configuration.resolved().map(\.id))
@@ -963,12 +974,27 @@ final class AgentCoordinator {
         session.cancel()
     }
 
+    /// Widget actions arrive by id: their cards hold summaries, never a session.
+    func cancel(id: UUID) {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        cancel(session)
+    }
+
     func stop(_ session: AgentSession) {
         session.stop()
     }
 
     func close(_ session: AgentSession) async {
         await session.close()
+    }
+
+    func close(id: UUID) async {
+        guard let session = sessions.first(where: { $0.id == id }) else { return }
+        await close(session)
+    }
+
+    func show(id: UUID) {
+        show(sessions.first { $0.id == id })
     }
 
     func rename(_ session: AgentSession, to title: String) async {

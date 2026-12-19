@@ -39,7 +39,10 @@ Docker, SSH, HTTP and CI cards have a manual refresh action. Each HTTP, Docker o
 with its profile. SSH aliases are shared, with favorites and the terminal selected per profile.
 
 The Kubernetes card uses read-only kubectl invocations with an explicit kubeconfig, context and
-namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. Expand the card to
+namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. The compact card
+reads as two labelled facts: Pods — the ready/pending/error scale and "3/3 ready" in the pods' own
+tone — and Rollout — "2/3 updated" with the status word Ready, Updating or Failed. The expanded
+card repeats that word beside the workload menu. Expand the card to
 choose a Deployment, inspect ready and updated replica counts against the desired size, list pods
 matching its selector or read their recent logs. Events are scoped to that Deployment and those
 pods. Pod lists prioritize problems. Metrics require access to the cluster metrics API. Selecting
@@ -168,8 +171,10 @@ or headers. URLs containing embedded credentials are rejected. Each duplicated c
 address and result.
 
 Each profile refreshes while visible every 15, 30 (default), 60 or 300 seconds. The scale counts
-non-terminating pods by Ready, Pending and Error. Hover for counts. A rollout remains pending
-until the controller observes the generation and all old replicas have been replaced.
+non-terminating pods by Ready, Pending and Error. Hover for counts. The rollout status word is
+Failed when a Progressing condition reports False, a ReplicaFailure is set or a pod sits in an
+error state; Ready only once the controller has observed the generation and every old replica has
+been replaced; otherwise Updating.
 
 The Kubernetes card requires an explicit kubeconfig, context and namespace for each profile.
 Use Save in the Context menu in Settings to remember a file and context. In the expanded card,

@@ -117,9 +117,12 @@ record also carries what the most recent run received, and a stored session's To
 Use menus state that; a resumed session that receives no servers says so once in a status row.
 Harnesses may independently use their own configured servers.
 
-AI Sessions shows the manager's sessions and any context usage reported through ACP `usage_update`.
-AI Usage separates connected session contexts from fresh ChatGPT and Claude plan windows supplied
-by the existing usage monitor when enabled.
+AI Sessions shows the manager's sessions through the coordinator's summaries and picks the one that
+needs the user first — awaiting approval, then controlling the Mac, then a running turn, then the
+most recent — with any context usage reported through ACP `usage_update`; a row's menu cancels or
+closes that session by id. AI Usage separates connected session contexts and the agent's quota
+meters from fresh ChatGPT and Claude plan windows supplied by the existing usage monitor when
+enabled.
 Neither card starts a provider or estimates usage.
 
 ## References

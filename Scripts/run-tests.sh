@@ -915,6 +915,12 @@ widgetSupport=(Tinycast/Platform/ExecutableLocator.swift Tinycast/Platform/Proce
                Tinycast/Features/Widgets/Service/KubernetesCommandRunner.swift
                Tinycast/Features/Widgets/Model/WidgetBoard.swift)
 run KubernetesRunnerTests "${widgetSupport[@]}"
+run AgentWidgetModelTests Tinycast/Features/Widgets/Model/AgentWidgetModel.swift \
+                          "$model/AgentSessionSummary.swift" "$model/AgentSessionState.swift" \
+                          "$model/AgentActivity.swift" "$model/ComputerUsePolicy.swift" \
+                          "$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" \
+                          "$model/ACPUsage.swift" "$model/ACPQuota.swift" \
+                          "$model/AgentSessionList.swift" Tinycast/Features/AI/Model/JSONValue.swift
 widgetProbes=("${widgetSupport[@]}" Tinycast/Features/Widgets/Service/WidgetProbes.swift
               Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/QuickTimeNowPlaying.swift
               Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift)
