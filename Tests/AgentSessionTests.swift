@@ -20,6 +20,7 @@ struct AgentSessionTests {
         try await imageBlocks()
         try await chosenModeIsPrecondition()
         try await refusedModeHoldsTheTurn()
+        try await customKindRequestStaysPending()
         print("Agent session: passed")
     }
 
@@ -419,6 +420,29 @@ struct AgentSessionTests {
         session.send([.text("go")])
         try await wait { session.transcript.lastMessage?.text == "ran in the chosen mode" }
         try await wait { session.state == .ready }
+    }
+
+    /// A permission whose kind the client does not know reaches the user answerable, never
+    /// auto-cancelled: the parser carries it and the card renders it as a plain button.
+    @MainActor
+    static func customKindRequestStaysPending() async throws {
+        let root = try makeRoot("session-customkind")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("customkind", in: root)
+        defer { session.stop() }
+        let sent = await session.start(executable: executable, servers: [], computerUse: nil,
+                                       worktree: false, prompt: [.text("hello")], model: nil, mode: nil)
+        try expect(sent)
+        try await wait { !session.permissions.isEmpty || session.failure != nil }
+        try expect(session.failure == nil && session.permissions.count == 1,
+                   "a request with an unknown kind is shown, not answered cancelled")
+        try expect(session.state == .awaitingApproval)
+        let request = session.permissions[0]
+        try expect(request.options.count == 2)
+        try expect(request.options[0].kind == "allow_session" && !request.options[0].isAllowing)
+        session.answer(request, option: request.options[0])
+        try await wait { (session.permissions.isEmpty && session.state == .ready) || session.failure != nil }
+        try expect(session.failure == nil)
     }
 
     /// A prompt with content blocks reaches the agent whole and echoes back as the user sent it.

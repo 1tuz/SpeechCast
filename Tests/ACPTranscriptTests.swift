@@ -340,6 +340,45 @@ struct ACPTranscriptTests {
         let long = option("x", String(repeating: "w", count: 40), "run_anyway").buttonLabel
         precondition(long.count == 24 && long.hasSuffix("…"), "an unknown kind's name stays short")
 
+        // The parser carries an unknown kind; only a malformed option fails the request closed.
+        func permissionJSON(_ options: [String: JSONValue]...) -> JSONValue {
+            .object([
+                "sessionId": .string("s"),
+                "toolCall": .object(["toolCallId": .string("t"), "title": .string("Run cargo test")]),
+                "options": .array(options.map { .object($0) }),
+            ])
+        }
+        let carried = ACPPermission(
+            requestID: .number(1),
+            params: permissionJSON(
+                ["optionId": .string("a"), "name": .string("Allow"), "kind": .string("allow_once")],
+                ["optionId": .string("b"), "name": .string("Deny"), "kind": .string("reject_once")],
+                ["optionId": .string("c"), "name": .string("Allow for this project"),
+                 "kind": .string("allow_session")],
+            ),
+            sessionID: "s")
+        precondition(carried?.options.count == 3, "an unknown kind is carried, not rejected")
+        precondition(
+            ACPPermission.ordered(carried!.options).map(\.kind)
+                == ["reject_once", "allow_once", "allow_session"],
+            "the carried unknown kind answers last, as a plain button")
+        precondition(
+            ACPPermission(
+                requestID: .number(1),
+                params: permissionJSON(
+                    ["optionId": .string("a"), "name": .string("Allow"), "kind": .string("")],
+                ),
+                sessionID: "s") == nil,
+            "an empty kind still fails the request closed")
+        precondition(
+            ACPPermission(
+                requestID: .number(1),
+                params: permissionJSON(
+                    ["optionId": .string("a"), "kind": .string("allow_once")],
+                ),
+                sessionID: "s") == nil,
+            "a missing name still fails the request closed")
+
         print("ACP transcript: passed")
     }
 }

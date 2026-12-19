@@ -43,6 +43,14 @@ enum FakeACPAgent {
                             ["optionId": "no", "name": "Deny", "kind": "reject_once"]]
             ]])
         }
+        /// A kind the client cannot know: the request must still reach the user answerable.
+        func customPermission(_ session: String, _ id: String, _ tool: String) {
+            write(["jsonrpc": "2.0", "id": id, "method": "session/request_permission", "params": [
+                "sessionId": session, "toolCall": ["toolCallId": "call-" + id, "title": tool],
+                "options": [["optionId": "yes", "name": "Allow this project", "kind": "allow_session"],
+                            ["optionId": "no", "name": "Deny", "kind": "reject_once"]]
+            ]])
+        }
         func capabilities(_ extra: [String: Any]) -> [String: Any] {
             var all: [String: Any] = ["loadSession": false, "sessionCapabilities": [String: Any]()]
             for (key, value) in extra { all[key] = value }
@@ -90,7 +98,7 @@ enum FakeACPAgent {
                         reply(id, capabilities(["loadSession": true]))
                     case "resume":
                         reply(id, capabilities(["sessionCapabilities": ["resume": [String: Any]()]]))
-                    case "basic":
+                    case "basic", "customkind":
                         reply(id, capabilities([String: Any]()))
                     case "image":
                         reply(id, capabilities([String: Any]()))
@@ -149,7 +157,8 @@ enum FakeACPAgent {
                                      "load": "session-l", "resume": "session-r", "basic": "session-b",
                                      "stuck": "session-s", "image": "session-i",
                                      "quota": "session-q",
-                                     "premode": "session-pre", "badmode": "session-bad"][script]
+                                     "premode": "session-pre", "badmode": "session-bad",
+                                     "customkind": "session-k"][script]
                     guard let sessionID else { exit(1) }
                     var result: [String: Any] = ["sessionId": sessionID]
                     if script == "quota" {
@@ -249,6 +258,9 @@ enum FakeACPAgent {
                     case ("full", "hold"), ("basic", "hold"):
                         chunk(session, "agent_message_chunk", "h1", "holding")
                         holdID = id
+                    case ("customkind", "hello"):
+                        customPermission(session, "perm-1", "Run tool")
+                        promptID = id
                     case ("full", "computer"):
                         update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-1",
                                          "title": "peekaboo: click", "status": "pending",
@@ -342,8 +354,12 @@ enum FakeACPAgent {
                 if answerID == "perm-1" {
                     guard kind == "selected", outcome?["optionId"] as? String == "yes", let pending = promptID
                     else { exit(9) }
-                    update("session-1", ["sessionUpdate": "session_info_update", "title": "Hello title"])
-                    finishTurn("end_turn", pending)
+                    if script == "customkind" {
+                        finishTurn("end_turn", pending)
+                    } else {
+                        update("session-1", ["sessionUpdate": "session_info_update", "title": "Hello title"])
+                        finishTurn("end_turn", pending)
+                    }
                     promptID = nil
                 } else if answerID == "perm-a" {
                     // The first queued request decides the turn; the queued one is answered cancelled after it.

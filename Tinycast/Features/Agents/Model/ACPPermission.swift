@@ -31,14 +31,15 @@ struct ACPPermission: Identifiable, Equatable, Sendable {
               let tool = object["toolCall"]?.objectValue,
               let toolID = nonempty(tool["toolCallId"]?.stringValue),
               let rawOptions = object["options"]?.arrayValue, !rawOptions.isEmpty else { return nil }
-        let kinds = Set(["allow_once", "allow_always", "reject_once", "reject_always"])
         var options: [Option] = []
         var ids: Set<String> = []
         for raw in rawOptions {
+            // Any non-empty kind is carried: ACP's kind list grows, and rejecting here would
+            // auto-cancel a request the card could have shown.
             guard let object = raw.objectValue,
                   let id = nonempty(object["optionId"]?.stringValue), ids.insert(id).inserted,
                   let name = nonempty(object["name"]?.stringValue),
-                  let kind = object["kind"]?.stringValue, kinds.contains(kind) else { return nil }
+                  let kind = nonempty(object["kind"]?.stringValue) else { return nil }
             options.append(Option(id: id, name: name, kind: kind))
         }
         self.requestID = requestID
