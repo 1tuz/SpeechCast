@@ -39,6 +39,8 @@ enum Theme {
         static let verticalPadding = Spacing.lg
         static let cardGap = Spacing.sm
         static let containerInset = Spacing.md
+        /// The Kubernetes card's fact labels, so its two rows' values align.
+        static let factLabelWidth: CGFloat = 44
         static let navigationWidth: CGFloat = 28
         static let navigationHeight: CGFloat = 36
         static let navigationSymbol: CGFloat = 12

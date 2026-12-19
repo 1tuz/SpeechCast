@@ -78,8 +78,13 @@ requests contact those origins and are cancelled when the card is hidden. Browse
 dictionary are not listed.
 
 
-AI Sessions opens [SpeechCast Agents](agents.md) and shows ACP context counts when available.
-AI Usage shows live context usage and current plan windows from the existing usage monitor. Failed,
+AI Sessions opens [SpeechCast Agents](agents.md) and shows what a real session is doing. The
+compact card picks the session that needs the user first — awaiting approval, then controlling the
+Mac, then a running turn, then the most recent — and draws its status word, task, harness and
+project, live activity and context bar. The expanded card lists active sessions first, then recent
+ones, and a row's menu offers Cancel and Close. AI Usage shows a row per connected session's
+context, the agent's own quota meters when it reports them (label, percent, reset time), and
+current plan windows from the existing usage monitor. Failed,
 stale and expired readings are omitted. Neither card runs an agent.
 
 ## JSON widgets

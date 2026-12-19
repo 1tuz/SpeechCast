@@ -1411,9 +1411,8 @@ private struct KubernetesWidget: View {
                                         }
                                     }
                                 }.menuStyle(.borderlessButton).font(.caption2)
-                                if let snapshot = widgets.kubernetes[slot.id], let health = snapshot.health {
-                                    Circle().fill(healthColor(health)).frame(width: 6, height: 6)
-                                        .help([health, snapshot.rollout].compactMap { $0 }.joined(separator: " · "))
+                                if let snapshot = widgets.kubernetes[slot.id], let rollout = snapshot.rollout {
+                                    WidgetStatus(message: rollout.title, active: rollout == .ready, tone: rollout.widgetTone)
                                 }
                             }
                         } else {
@@ -1423,9 +1422,9 @@ private struct KubernetesWidget: View {
                         if !isExpanded, let error = widgets.kubernetes[slot.id]?.error {
                             WidgetState(message: error, symbol: "exclamationmark.triangle")
                         } else if !isExpanded, let snapshot = widgets.kubernetes[slot.id] {
-                            if let health = snapshot.health, let rollout = snapshot.rollout {
-                                Text("\(health) · \(rollout)").font(.caption2).foregroundStyle(healthColor(health)).lineLimit(1)
-                                KubernetesScale(counts: snapshot.podCounts)
+                            if let rollout = snapshot.rollout {
+                                KubernetesRolloutFacts(
+                                    rollout: rollout, replicas: snapshot.replicas, podCounts: snapshot.podCounts)
                             }
                             let title = (slot.settings.kubernetesResource ?? .pods).title
                             let count = "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")"
@@ -1467,13 +1466,13 @@ private struct KubernetesWidget: View {
                                     if let snapshot = widgets.kubernetes[slot.id], snapshot.error == nil {
                                         Text(verbatim: "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")")
                                             .font(.caption2.monospacedDigit()).foregroundStyle(Theme.Colors.textSecondary)
-                                        if let rollout = snapshot.rollout {
-                                            Text(rollout).font(.caption2.monospacedDigit())
+                                        if let replicaProgress = snapshot.replicaProgress {
+                                            Text(replicaProgress).font(.caption2.monospacedDigit())
                                                 .foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
                                         }
                                     }
                                 }
-                                if let snapshot = widgets.kubernetes[slot.id], snapshot.health != nil {
+                                if let snapshot = widgets.kubernetes[slot.id], snapshot.rollout != nil {
                                     KubernetesScale(counts: snapshot.podCounts)
                                 }
                                 if let error = widgets.kubernetes[slot.id]?.error {
@@ -1515,12 +1514,6 @@ private struct KubernetesWidget: View {
             Spacer(minLength: 0)
             Text(row.summary).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
         }.font(.caption2)
-    }
-
-    private func healthColor(_ health: String) -> Color {
-        if health == String(localized: "Ready") { return Theme.Widget.statusSuccess }
-        if health == String(localized: "Error") { return Theme.Widget.statusFailure }
-        return Theme.Widget.statusPending
     }
 
     private func choiceMenu(_ title: String, namespaces: Bool) -> some View {

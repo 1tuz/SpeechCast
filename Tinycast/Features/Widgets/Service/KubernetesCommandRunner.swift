@@ -95,13 +95,29 @@ struct KubernetesWidgetRow: Identifiable, Equatable, Sendable {
     var summary: String
 }
 
+/// The deployment's one status word, derived from the rollout facts; never compared as text.
+enum KubernetesRolloutState: String, Sendable {
+    case ready
+    case progressing
+    case error
+
+    var title: String {
+        switch self {
+        case .ready: String(localized: "Ready")
+        case .progressing: String(localized: "Updating")
+        case .error: String(localized: "Failed")
+        }
+    }
+}
+
 struct KubernetesWidgetSnapshot: Sendable {
     var rows: [KubernetesWidgetRow]
     var error: String?
     var hasMore = false
     var workloads: [String] = []
-    var rollout: String?
-    var health: String?
+    var rollout: KubernetesRolloutState?
+    var replicaProgress: String?
+    var replicas = (ready: 0, updated: 0, desired: 0)
     var podCounts = (ready: 0, pending: 0, error: 0)
 
     static func fetch(executable: String, profile: WidgetKubernetesProfile, resource: WidgetKubernetesResource) -> Self {
@@ -184,8 +200,8 @@ struct KubernetesWidgetSnapshot: Sendable {
         }
         let complete = observed >= generation && ready == desired && updated == desired
             && replicas == desired && available == desired && unavailable == 0
-        let health = failedCondition || counts.error > 0 ? String(localized: "Error") :
-            (complete ? String(localized: "Ready") : String(localized: "Pending"))
+        let rollout: KubernetesRolloutState = failedCondition || counts.error > 0
+            ? .error : (complete ? .ready : .progressing)
         let result: KubernetesCommandResult
         switch resource {
         case .pods: result = jsonResult(pods)
@@ -211,9 +227,10 @@ struct KubernetesWidgetSnapshot: Sendable {
         }
         var snapshot = parse(result, resource: resource)
         snapshot.workloads = names
-        snapshot.health = health
+        snapshot.rollout = rollout
+        snapshot.replicaProgress = "\(ready)/\(desired) · \(updated)/\(desired)"
+        snapshot.replicas = (ready: ready, updated: updated, desired: desired)
         snapshot.podCounts = counts
-        snapshot.rollout = "\(ready)/\(desired) · \(updated)/\(desired)"
         return snapshot
     }
 

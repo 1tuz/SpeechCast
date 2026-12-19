@@ -174,22 +174,23 @@ struct KubernetesRunnerTests {
         }
         precondition(scoped.rows.map(\.id) == ["included"] && scoped.workloads == ["api"])
         precondition(scoped.podCounts.pending == 1 && scoped.podCounts.error == 0)
-        precondition(scoped.health == String(localized: "Pending") && scoped.rollout == "1/2 · 2/2")
+        precondition(scoped.rollout == .progressing && scoped.replicaProgress == "1/2 · 2/2")
+        precondition(scoped.replicas.ready == 1 && scoped.replicas.updated == 2 && scoped.replicas.desired == 2)
         let completeDeployment = Data(String(decoding: deployments, as: UTF8.self)
             .replacingOccurrences(of: "\"readyReplicas\": 1,", with: "\"replicas\": 2, \"availableReplicas\": 2, \"readyReplicas\": 2,").utf8)
-        func health(_ deployment: Data) -> String? {
+        func rollout(_ deployment: Data) -> KubernetesRolloutState? {
             KubernetesWidgetSnapshot.fetch(profile: profile, resource: .pods) { query in
                 switch query {
                 case .deployments: .success(deployment)
                 case .pods: .success(workloadPods)
                 default: .failed
                 }
-            }.health
+            }.rollout
         }
-        precondition(health(completeDeployment) == String(localized: "Ready"))
+        precondition(rollout(completeDeployment) == .ready)
         let oldReplicas = Data(String(decoding: completeDeployment, as: UTF8.self)
             .replacingOccurrences(of: "\"replicas\": 2, \"availableReplicas\"", with: "\"replicas\": 3, \"availableReplicas\"").utf8)
-        precondition(health(oldReplicas) == String(localized: "Pending"))
+        precondition(rollout(oldReplicas) == .progressing)
         let failedPods = Data(#"""
             {
               "items": [
@@ -225,7 +226,7 @@ struct KubernetesRunnerTests {
             }
         }
         precondition(failed.podCounts.error == 1)
-        precondition(failed.health == String(localized: "Error"))
+        precondition(failed.rollout == .error)
         let unscoped = WidgetKubernetesProfile(kubeconfig: "/tmp/config", context: "test", namespace: "default")
         let independent = KubernetesWidgetSnapshot.fetch(profile: unscoped, resource: .pods) { query in
             query == .pods ? .success(workloadPods) : .failed

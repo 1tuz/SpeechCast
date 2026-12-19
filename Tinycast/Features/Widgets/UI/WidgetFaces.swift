@@ -254,6 +254,68 @@ struct WidgetActionStyle: ButtonStyle {
     }
 }
 
+extension KubernetesRolloutState {
+    var widgetTone: WidgetStatusTone {
+        switch self {
+        case .ready: .success
+        case .progressing: .pending
+        case .error: .failure
+        }
+    }
+}
+
+extension AgentSessionState {
+    /// Working reads as healthy; only the attention and danger states borrow the warm tones.
+    var widgetTone: WidgetStatusTone {
+        switch tone {
+        case .idle: .neutral
+        case .working: .success
+        case .attention: .pending
+        case .danger: .failure
+        }
+    }
+}
+
+/// The Kubernetes card's two facts: pod state, then rollout progress, each with a status word.
+struct KubernetesRolloutFacts: View {
+    @Environment(\.metrics) private var metrics
+    let rollout: KubernetesRolloutState
+    let replicas: (ready: Int, updated: Int, desired: Int)
+    let podCounts: (ready: Int, pending: Int, error: Int)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: metrics.spacing.xs) {
+            HStack(spacing: metrics.spacing.xs) {
+                Text("Pods")
+                    .foregroundStyle(Theme.Colors.widgetSecondary)
+                    .frame(width: metrics.scaled(Theme.Widget.factLabelWidth), alignment: .leading)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                KubernetesScale(counts: podCounts).frame(maxWidth: .infinity)
+                Text("\(podCounts.ready)/\(podCounts.ready + podCounts.pending + podCounts.error) ready")
+                    .foregroundStyle(podTone.color).lineLimit(1).fixedSize()
+            }
+            HStack(spacing: metrics.spacing.xs) {
+                Text("Rollout")
+                    .foregroundStyle(Theme.Colors.widgetSecondary)
+                    .frame(width: metrics.scaled(Theme.Widget.factLabelWidth), alignment: .leading)
+                    .lineLimit(1).minimumScaleFactor(0.75)
+                Text("\(replicas.updated)/\(replicas.desired) updated")
+                    .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
+                WidgetStatus(message: rollout.title, active: rollout == .ready, tone: rollout.widgetTone)
+            }
+        }
+        .font(.caption2)
+    }
+
+    private var podTone: WidgetStatusTone {
+        if podCounts.error > 0 { return .failure }
+        if podCounts.pending > 0 { return .pending }
+        return .success
+    }
+}
+
 struct KubernetesScale: View {
     let counts: (ready: Int, pending: Int, error: Int)
 
