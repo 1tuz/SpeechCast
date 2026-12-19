@@ -139,7 +139,7 @@ final class AgentCoordinator {
                 report: nil, state: session.state, options: session.options,
                 capabilities: session.capabilities, hasComputerServers: hasComputerUse,
                 isGitRepository: false, draft: drafts[session.id] ?? "",
-                isRecording: false, isConfirming: false)
+                isRecording: recordingTask, isConfirming: false)
         }
         return AgentComposerState.make(
             report: selectedReport, state: nil, options: nil, capabilities: nil,
@@ -949,10 +949,12 @@ final class AgentCoordinator {
             else { return }
         }
         let resumed = granted + (computerUse.map { [$0] } ?? [])
-        let promptWentOut = await session.start(
+        // A resume sends no prompt, so the connection is what tells the resume went through.
+        _ = await session.start(
             executable: executable, servers: resumed, computerUse: computerUse, worktree: false,
             prompt: nil, model: nil, mode: nil)
-        if promptWentOut, resumed.isEmpty {
+        if AgentResumePolicy.notesMissingServers(
+            isConnected: session.isConnected, grantedServers: resumed.count) {
             session.note(.info(String(localized: "This session runs without extra MCP servers.")))
         }
     }

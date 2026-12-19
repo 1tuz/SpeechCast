@@ -20,9 +20,11 @@ struct AgentReconnectBar: View {
     }
 
     var body: some View {
+        // Every candidate carries the toggles: the choice is the bar's whole point.
         ViewThatFits(in: .horizontal) {
             HStack(spacing: Theme.Spacing.md) {
                 question
+                toggles
                 Spacer(minLength: 0)
                 buttons
             }
@@ -73,14 +75,19 @@ struct AgentReconnectBar: View {
     private var toggles: some View {
         HStack(spacing: Theme.Spacing.md) {
             ForEach(offer.servers) { server in
-                Toggle(server.name, isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { !withdrawnServers.contains(server.id) },
                     set: { added in
                         if added { withdrawnServers.remove(server.id) }
                         else { withdrawnServers.insert(server.id) }
-                    }))
-                    .controlSize(.small)
-                    .help(server.command)
+                    })) {
+                    // Ideal width, so a candidate only fits when the names truly do.
+                    Text(verbatim: server.name)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .lineLimit(1)
+                }
+                .controlSize(.small)
+                .help(server.command)
             }
             if let computerUse = offer.computerUse {
                 Toggle(isOn: $computerUseOn) {

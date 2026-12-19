@@ -78379,6 +78379,7 @@
       }
     },
     "github-source-at-ref": {
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {

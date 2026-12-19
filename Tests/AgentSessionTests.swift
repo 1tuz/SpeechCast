@@ -12,6 +12,7 @@ struct AgentSessionTests {
         try await stuckClose()
         try await signInFlow()
         try await reconnectPaths()
+        try await resumeRecordsThisRunsGrants()
         try await storedTranscriptResume()
         try await computerUseTracking()
         try await turnEndNotification()
@@ -217,6 +218,31 @@ struct AgentSessionTests {
         try expect(rejected.state == .failed)
         try expect(rejected.failure == String(localized: "The agent no longer has this session."))
         try expect(rejected.record?.sessionID == nil)
+    }
+
+    /// A resume's grants replace the stored ones, so menus and the next reconnect offer
+    /// describe what the last run really received.
+    @MainActor
+    static func resumeRecordsThisRunsGrants() async throws {
+        let root = try makeRoot("session-grants")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let docs = AgentMCPServer(id: UUID(), name: "docs-search", command: "/usr/local/bin/docs-search",
+                                  arguments: ["--stdio"])
+        let fetch = AgentMCPServer(id: UUID(), name: "fetch", command: "/usr/local/bin/fetch", arguments: [])
+        let session = makeSession("load", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [docs], computerUse: nil, worktree: false,
+                            prompt: nil, model: nil, mode: nil)
+        try expect(session.failure == nil && session.record?.servers == [docs])
+        await session.close()
+        let resumed = makeSession("load", in: root, record: session.record)
+        defer { resumed.stop() }
+        await resumed.start(executable: executable, servers: [fetch], computerUse: nil, worktree: false,
+                            prompt: nil, model: nil, mode: nil)
+        try expect(resumed.failure == nil && resumed.isConnected)
+        try expect(resumed.record?.sessionID == "session-l")
+        try expect(resumed.record?.servers == [fetch])
+        try expect(resumed.record?.computerUseServer == nil)
     }
 
     @MainActor

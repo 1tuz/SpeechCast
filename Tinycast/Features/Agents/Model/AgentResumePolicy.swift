@@ -8,4 +8,10 @@ enum AgentResumePolicy {
     ) -> Bool {
         hasSessionID && !isConnected && !isRunning && enabled && installed
     }
+
+    /// A resume sends no prompt, so `start`'s answer says nothing; the connection is what tells
+    /// the resume went through, and a connected session with no granted tools owes the sentence.
+    static func notesMissingServers(isConnected: Bool, grantedServers: Int) -> Bool {
+        isConnected && grantedServers == 0
+    }
 }

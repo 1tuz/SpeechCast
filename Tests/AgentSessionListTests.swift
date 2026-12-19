@@ -162,6 +162,17 @@ struct AgentSessionListTests {
             !AgentResumePolicy.canResume(
                 hasSessionID: true, isConnected: false, isRunning: false, enabled: true, installed: false),
             "a missing executable is not offered Resume")
+
+        // A resume sends no prompt, so the connection is what proves it went through.
+        tryExpect(
+            AgentResumePolicy.notesMissingServers(isConnected: true, grantedServers: 0),
+            "a connected resume without tools owes the transcript the sentence")
+        tryExpect(
+            !AgentResumePolicy.notesMissingServers(isConnected: true, grantedServers: 2),
+            "a connected resume with tools says nothing")
+        tryExpect(
+            !AgentResumePolicy.notesMissingServers(isConnected: false, grantedServers: 0),
+            "a resume that never connected says nothing")
     }
 
     /// Fresh skips, stale success re-asks on the next open, and only a re-picked failure retries.

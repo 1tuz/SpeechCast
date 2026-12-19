@@ -247,6 +247,9 @@ final class AgentSession: Identifiable {
         if var updated = record {
             updated.sessionID = sessionID
             updated.title = title
+            // A resume's grants replace the stored ones: the record states what THIS run received.
+            updated.servers = servers.isEmpty ? nil : servers
+            updated.computerUseServer = computerUseServer
             record = updated
         } else {
             record = AgentSessionRecord(

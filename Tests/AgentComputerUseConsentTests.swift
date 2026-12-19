@@ -12,7 +12,8 @@ struct AgentComputerUseConsentTests {
             screenRecording: true, accessibility: true)
         let grantedLines = granted.split(separator: "\n").map(String.init)
         tryExpect(grantedLines.count == 5, "one sentence per line", line: #line)
-        tryExpect(grantedLines[0] == AgentComputerUseConsent.capability(server: "peekaboo"),
+        tryExpect(grantedLines[0]
+                == "The peekaboo backend may see your screen and click and type while this session runs.",
                   "the first line states what the session can do", line: #line)
         tryExpect(grantedLines[1] == String(localized: "Harness: Codex"), "the harness line", line: #line)
         tryExpect(grantedLines[2] == String(localized: "Working directory: /Users/adam/Projects/tinycast"),
