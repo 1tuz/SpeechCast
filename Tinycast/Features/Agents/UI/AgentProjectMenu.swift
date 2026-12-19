@@ -15,6 +15,8 @@ struct AgentProjectMenu: View {
     }
 
     let facts: Facts
+    /// The narrow stage of the composer row drops the name; help and accessibility keep it.
+    var showsTitle = true
 
     var body: some View {
         Menu {
@@ -51,7 +53,7 @@ struct AgentProjectMenu: View {
                 Text(verbatim: facts.folderPath)
             }
         } label: {
-            ComposerControlLabel(title: facts.folderName) {
+            ComposerControlLabel(title: showsTitle ? facts.folderName : nil) {
                 ComposerSymbol(name: "folder")
             }
         }

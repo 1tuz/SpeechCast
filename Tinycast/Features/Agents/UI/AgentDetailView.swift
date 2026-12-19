@@ -29,6 +29,8 @@ private struct AgentSessionDetailView: View {
             header
             if let plan = session.plans.primary {
                 AgentPlanCard(plan: plan)
+                    .frame(maxWidth: Theme.Size.aiChatReadingWidth)
+                    .frame(maxWidth: .infinity)
                     .padding(.horizontal, Theme.Spacing.xxl)
                     .padding(.bottom, Theme.Spacing.md)
             }
@@ -40,6 +42,8 @@ private struct AgentSessionDetailView: View {
                     request: request, tool: session.transcript.toolCall(withID: request.toolCallID),
                     onAnswer: { session.answer(request, option: $0) }
                 )
+                .frame(maxWidth: Theme.Size.aiChatReadingWidth)
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, Theme.Spacing.xxl)
                 .padding(.bottom, Theme.Spacing.sm)
             }
@@ -87,24 +91,32 @@ private struct AgentSessionDetailView: View {
     private var header: some View {
         let state = coordinator.composerState(in: session)
         return VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            HStack(spacing: Theme.Spacing.sm) {
-                AgentSessionTitle(session: session)
-                Spacer(minLength: Theme.Spacing.md)
-                if let model = coordinator.modelFacts(state, in: session) {
-                    AgentOptionMenu(facts: model)
-                }
-                if let mode = coordinator.modeFacts(state, in: session) {
-                    AgentOptionMenu(facts: mode)
-                }
-                AgentProjectMenu(facts: coordinator.projectFacts(in: session))
-                factsMenu
-                actionsMenu
+            // The composer row's staging: the project menu drops to its glyph before anything clips.
+            ViewThatFits(in: .horizontal) {
+                headerRow(state: state, showsProjectTitle: true)
+                headerRow(state: state, showsProjectTitle: false)
             }
             statusLine
         }
         .padding(.horizontal, Theme.Spacing.xxl)
         .padding(.top, Theme.Spacing.sm)
         .padding(.bottom, Theme.Spacing.sm)
+    }
+
+    private func headerRow(state: AgentComposerState, showsProjectTitle: Bool) -> some View {
+        HStack(spacing: Theme.Spacing.sm) {
+            AgentSessionTitle(session: session)
+            Spacer(minLength: Theme.Spacing.md)
+            if let model = coordinator.modelFacts(state, in: session) {
+                AgentOptionMenu(facts: model)
+            }
+            if let mode = coordinator.modeFacts(state, in: session) {
+                AgentOptionMenu(facts: mode)
+            }
+            AgentProjectMenu(facts: coordinator.projectFacts(in: session), showsTitle: showsProjectTitle)
+            factsMenu
+            actionsMenu
+        }
     }
 
     private var statusLine: some View {

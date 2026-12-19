@@ -26,6 +26,8 @@ struct AgentToolsMenu: View {
     }
 
     let facts: Facts
+    /// The narrow stage of the composer row drops the word; help and accessibility keep it.
+    var showsTitle = true
 
     var body: some View {
         Menu {
@@ -45,7 +47,7 @@ struct AgentToolsMenu: View {
                 }
             }
         } label: {
-            ComposerControlLabel(title: String(localized: "Tools")) {
+            ComposerControlLabel(title: showsTitle ? String(localized: "Tools") : nil) {
                 ComposerSymbol(name: "wrench.and.screwdriver")
             }
         }

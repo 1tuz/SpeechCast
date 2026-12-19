@@ -22,6 +22,8 @@ struct AgentComputerUseMenu: View {
     }
 
     let facts: Facts
+    /// The narrow stage of the composer row drops the word; help and accessibility keep it.
+    var showsTitle = true
 
     var body: some View {
         Menu {
@@ -43,7 +45,7 @@ struct AgentComputerUseMenu: View {
             Divider()
             Footer(facts: facts)
         } label: {
-            ComposerControlLabel(title: String(localized: "Computer Use")) {
+            ComposerControlLabel(title: showsTitle ? String(localized: "Computer Use") : nil) {
                 ComposerSymbol(name: "desktopcomputer")
             }
         }

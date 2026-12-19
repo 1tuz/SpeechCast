@@ -249,6 +249,9 @@ enum Theme {
         static let transcriptGlyph: CGFloat = 16
         /// The resting height of one Agents tool row.
         static let toolRowHeight: CGFloat = 22
+        /// A model or mode menu's label, capped so a harness's long choice name cannot stretch
+        /// the composer row; the menu's own rows carry the full name.
+        static let agentChoiceTitle: CGFloat = 180
         /// The floating activity panel's fixed width, a HUD-width surface holding rows.
         static let agentActivityPanelWidth: CGFloat = 300
         static let settingsControlHeight: CGFloat = 28

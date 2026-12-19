@@ -105,7 +105,17 @@ struct AgentComposer: View {
         .scrollIndicators(.never)
     }
 
-    private var controlsRow: some View {
+    /// The chat row's staging: full labels, then the wordy menus drop to glyphs, then the
+    /// context figures give way to the bare ring. No stage drops a control.
+    @ViewBuilder private var controlsRow: some View {
+        ViewThatFits(in: .horizontal) {
+            controlRow(isCompact: false, bareContext: false)
+            controlRow(isCompact: true, bareContext: false)
+            controlRow(isCompact: true, bareContext: true)
+        }
+    }
+
+    private func controlRow(isCompact: Bool, bareContext: Bool) -> some View {
         HStack(spacing: Theme.Spacing.xxs) {
             if let harness {
                 AgentHarnessMenu(facts: harness)
@@ -114,13 +124,13 @@ struct AgentComposer: View {
                 AgentAttachmentMenu(onAttach: onAttachImages)
             }
             if let tools {
-                AgentToolsMenu(facts: tools)
+                AgentToolsMenu(facts: tools, showsTitle: !isCompact)
             }
             if state.showsComputerUse, let computerUse {
-                AgentComputerUseMenu(facts: computerUse)
+                AgentComputerUseMenu(facts: computerUse, showsTitle: !isCompact)
             }
             if let project {
-                AgentProjectMenu(facts: project)
+                AgentProjectMenu(facts: project, showsTitle: !isCompact)
             }
             Spacer(minLength: Theme.Spacing.md)
             if state.showsModelMenu, let model {
@@ -130,7 +140,7 @@ struct AgentComposer: View {
                 AgentOptionMenu(facts: mode)
             }
             if let usage, usage.size > 0 {
-                AgentContextReadout(usage: usage)
+                AgentContextReadout(usage: usage, showsFigures: !bareContext)
             }
             if onDictate != nil {
                 micButton
@@ -167,17 +177,21 @@ struct AgentComposer: View {
     }
 }
 
-/// The session's context: the chat gauge's ring beside the used and size figures.
+/// The session's context: the chat gauge's ring beside the used and size figures, which the
+/// narrow stage of the row drops to the bare ring.
 struct AgentContextReadout: View {
     let usage: ACPUsage
+    var showsFigures = true
 
     var body: some View {
         HStack(spacing: Theme.Spacing.xs) {
             ContextRing(fill: usage.fraction ?? 0)
-            Text(verbatim: "\(usage.used.formatted()) / \(usage.size.formatted())")
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(Theme.Colors.textTertiary)
-                .lineLimit(1)
+            if showsFigures {
+                Text(verbatim: "\(usage.used.formatted()) / \(usage.size.formatted())")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .lineLimit(1)
+            }
         }
         .padding(.horizontal, Theme.Spacing.sm)
         .frame(height: Theme.Size.aiChatComposerControl)

@@ -40,15 +40,15 @@ struct AgentApprovalCard: View {
                 }
                 .buttonStyle(.bordered)
                 ForEach(orderedOptions) { option in
-                    Button {
-                        onAnswer(option)
-                    } label: {
-                        Text(verbatim: option.label)
-                            .frame(maxWidth: .infinity)
+                    if option.isAllowing {
+                        answerButton(option)
+                            .buttonStyle(.borderedProminent)
+                            .tint(Theme.Colors.primaryAction)
+                    } else {
+                        answerButton(option)
+                            .buttonStyle(.bordered)
+                            .tint(Theme.Colors.destructive)
                     }
-                    .buttonStyle(option.isAllowing ? .borderedProminent : .bordered)
-                    .tint(option.isAllowing ? Theme.Colors.primaryAction : Theme.Colors.destructive)
-                    .help(option.name)
                 }
             }
         }
@@ -66,6 +66,16 @@ struct AgentApprovalCard: View {
     /// The tool's input as the agent itself would have typed it, else the request's own details.
     private var evidence: String? {
         tool?.inputSummary ?? request.details
+    }
+
+    private func answerButton(_ option: ACPPermission.Option) -> some View {
+        Button {
+            onAnswer(option)
+        } label: {
+            Text(verbatim: option.label)
+                .frame(maxWidth: .infinity)
+        }
+        .help(option.name)
     }
 
     /// Cancel leads, then the deny kinds, then the allow kinds trailing — decided by the kinds,
