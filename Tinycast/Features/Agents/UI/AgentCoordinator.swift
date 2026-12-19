@@ -54,14 +54,32 @@ final class AgentCoordinator {
     @ObservationIgnored private var retainedRecords: [AgentSessionRecord] = []
     @ObservationIgnored private var retainedTranscripts: [UUID: ACPTranscriptSnapshot] = [:]
     @ObservationIgnored private var indexSave: Task<Void, Never>?
-    @ObservationIgnored private var transcriptSaves: [UUID: Task<Void, Never>] = [:]
+    /// Kept until the write returns, so Forget's await covers the save itself, not just the wait.
+    @ObservationIgnored private var transcriptSaves: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
     /// Harnesses whose handshake failed since this pick, so the failure is never retried on its own.
     @ObservationIgnored private var failedPicks: Set<String> = []
-    /// The one handshake in flight; later requests queue behind it instead of racing it.
-    @ObservationIgnored private var probeRun: (token: UUID, task: Task<AgentHarnessReport, Never>)?
+    /// The probe queue: one running handshake, one queued request (latest wins), their waiters.
+    @ObservationIgnored private var probeRun: ProbeRun?
+    @ObservationIgnored private var probePending: (id: String, token: UUID)?
+    @ObservationIgnored private var probeWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    @ObservationIgnored private var cancelledRequests: Set<UUID> = []
+    @ObservationIgnored private var probeTransport: ACPTransport?
     @ObservationIgnored private var gitCheck: (path: String, isRepository: Bool)?
     @ObservationIgnored private var detected: [AgentMCPServer] = []
     @ObservationIgnored private static let saveDelay = Duration.milliseconds(500)
+
+    /// One running handshake and everything teardown needs to reach it from any path.
+    private final class ProbeRun {
+        let token: UUID
+        let id: String
+        var handshake: Task<AgentHarnessReport, Never>?
+        var abandoned = false
+
+        init(token: UUID, id: String) {
+            self.token = token
+            self.id = id
+        }
+    }
 
     init(core: AppCore) {
         self.core = core
@@ -299,38 +317,82 @@ final class AgentCoordinator {
         }
     }
 
-    /// One handshake for the new-task screen: a day-fresh report skips, a stale one re-asks on the
-    /// next open, and a failure this pick is never retried on its own.
+    /// One handshake for the new-task screen. The fresh/failed question belongs to the turn the
+    /// request actually runs, so preflight only queues and waits like any other probe caller.
     func preflight() async {
         guard ProcessRole.current == .main, let harness = selectedHarness,
-            let executable = enabledExecutable(harness)
+            enabledExecutable(harness) != nil
         else { return }
         loadReportsIfNeeded()
-        let id = harness.id
-        let decision = AgentPreflightPolicy.decision(
-            isFresh: AgentHarnessReport.isFresh(
-                harnessReports[id], for: id, executable: executable.path, now: Date()),
-            failedThisPick: failedPicks.contains(id),
-            isProbing: probesInFlight.contains(id) || probeRun != nil)
-        guard decision == .probe else { return }
-        await probe(id)
+        await probe(harness.id)
     }
 
-    /// One bounded handshake for the Settings pane; the executable and a scratch folder stay ours.
+    /// One bounded handshake, one at a time: the slot is claimed synchronously at entry, a request
+    /// arriving while it is taken queues latest-wins, and a superseded preflight is abandoned with
+    /// its harness process. The executable and a scratch folder stay ours.
     func probe(_ harnessID: String) async {
         guard ProcessRole.current == .main else { return }
-        // Whoever asked first runs alone; a second request queues instead of racing the first.
-        if let run = probeRun { _ = await run.task.value }
-        guard !probesInFlight.contains(harnessID) else { return }
-        probesInFlight.insert(harnessID)
-        defer { probesInFlight.remove(harnessID) }
-        if !installations.contains(where: { $0.harness.id == harnessID }) { rescan() }
+        let token = UUID()
+        switch AgentPreflightPolicy.queue(
+            id: harnessID, running: probeRun?.id, pending: probePending?.id)
+        {
+        case .drop:
+            return
+        case .run, .enqueue:
+            if let old = probePending { withdrawPending(old) }
+            probePending = (id: harnessID, token: token)
+            probesInFlight.insert(harnessID)
+        }
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                // Abandonment can win the race against registration; the release is idempotent.
+                if cancelledRequests.contains(token) {
+                    continuation.resume()
+                    return
+                }
+                probeWaiters[token] = continuation
+                drainPending()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.abandon(token) }
+        }
+    }
+
+    /// Ask the fresh/failed question for the turn a queued request actually runs.
+    private func dequeueDecision(for harnessID: String) -> AgentPreflightPolicy.Decision {
+        let executable = installations.first(where: { $0.harness.id == harnessID })?.executable
+        let fresh = executable.map {
+            AgentHarnessReport.isFresh(
+                harnessReports[harnessID], for: harnessID, executable: $0.path, now: Date())
+        } ?? false
+        return AgentPreflightPolicy.decision(
+            isFresh: fresh, failedThisPick: failedPicks.contains(harnessID), isProbing: false)
+    }
+
+    /// Start what is queued, unless its fresh/failed answer says this turn is not worth asking.
+    private func drainPending() {
+        guard let pending = probePending else { return }
+        probePending = nil
+        guard dequeueDecision(for: pending.id) == .probe else {
+            probesInFlight.remove(pending.id)
+            resolveRequest(pending.token)
+            return
+        }
+        probesInFlight.insert(pending.id)
+        let run = ProbeRun(token: pending.token, id: pending.id)
+        probeRun = run
+        Task { await self.runProbe(run) }
+    }
+
+    /// The handshake's whole life: rescan wait, scratch folder, one cancellable handshake.
+    private func runProbe(_ run: ProbeRun) async {
+        defer { finishProbe(run.token, id: run.id) }
+        if !installations.contains(where: { $0.harness.id == run.id }) { rescan() }
         while let scan = scan { await scan.value }
-        guard !Task.isCancelled,
-            let harness = core.agentSettings.configuration.all.first(where: { $0.id == harnessID })
+        guard let harness = core.agentSettings.configuration.all.first(where: { $0.id == run.id })
         else { return }
-        guard let executable = installations.first(where: { $0.harness.id == harnessID })?.executable else {
-            record(Self.report(harnessID: harnessID, failure: String(localized: "Not installed")), for: harnessID)
+        guard let executable = installations.first(where: { $0.harness.id == run.id })?.executable else {
+            record(Self.report(harnessID: run.id, failure: String(localized: "Not installed")), for: run.id)
             return
         }
         let folder = FileManager.default.temporaryDirectory
@@ -338,26 +400,58 @@ final class AgentCoordinator {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         } catch {
-            record(Self.report(harnessID: harnessID, failure: error.localizedDescription), for: harnessID)
+            record(Self.report(harnessID: run.id, failure: error.localizedDescription), for: run.id)
             return
         }
         defer { try? FileManager.default.removeItem(at: folder) }
-        let token = UUID()
-        let run: Task<AgentHarnessReport, Never> = Task { [harness] in
+        let handshake: Task<AgentHarnessReport, Never> = Task { [harness] in
             await AgentHarnessProbe.inspect(
-                harnessID: harnessID, executable: executable, arguments: harness.arguments, folder: folder)
+                harnessID: run.id, executable: executable, arguments: harness.arguments,
+                folder: folder, onStart: { [weak self] in self?.probeTransport = $0 })
         }
-        probeRun = (token: token, task: run)
-        // An abandoned pick cancels the handshake, which closes the harness process with it.
-        await withTaskCancellationHandler {
-            let report = await run.value
-            // A cancelled handshake produced a report of its own demise; it is never recorded.
-            guard !Task.isCancelled else { return }
-            record(report, for: harnessID)
-        } onCancel: {
-            run.cancel()
+        run.handshake = handshake
+        let report = await handshake.value
+        // An abandoned pick's report is of its own demise; it is never recorded.
+        guard !run.abandoned else { return }
+        record(report, for: run.id)
+    }
+
+    /// A superseded pick lets its queued successor go; a running one is cancelled at the process.
+    private func abandon(_ token: UUID) {
+        cancelledRequests.insert(token)
+        if let pending = probePending, pending.token == token {
+            withdrawPending(pending)
         }
+        if let run = probeRun, run.token == token {
+            run.abandoned = true
+            run.handshake?.cancel()
+            probeTransport = nil
+            probeRun = nil
+            probesInFlight.remove(run.id)
+        }
+        resolveRequest(token)
+        drainPending()
+    }
+
+    /// The slot frees on every path — success, failure, cancellation, early return — and the
+    /// queue drains, so a queued request always runs after the one it queued behind.
+    private func finishProbe(_ token: UUID, id: String) {
         if probeRun?.token == token { probeRun = nil }
+        probeTransport = nil
+        probesInFlight.remove(id)
+        cancelledRequests.remove(token)
+        resolveRequest(token)
+        drainPending()
+    }
+
+    private func withdrawPending(_ pending: (id: String, token: UUID)) {
+        probePending = nil
+        probesInFlight.remove(pending.id)
+        resolveRequest(pending.token)
+    }
+
+    private func resolveRequest(_ token: UUID) {
+        if let waiter = probeWaiters.removeValue(forKey: token) { waiter.resume() }
     }
 
     /// One landing place for handshake outcomes: the cache, the disk and the retry rule agree.
@@ -392,8 +486,9 @@ final class AgentCoordinator {
         panel.canChooseFiles = false
         panel.directoryURL = folder
         if panel.runModal() == .OK {
-            folder = panel.url
+            // Cleared before the assignment, so the worktree walk runs once, not twice per pick.
             gitCheck = nil
+            folder = panel.url
         }
     }
 
@@ -472,15 +567,16 @@ final class AgentCoordinator {
         await session.rename(title)
     }
 
-    /// Forget wins over a scheduled or in-flight transcript write, so no orphan file returns.
+    /// Forget wins over a scheduled or in-save transcript write, so no orphan file returns.
     func forget(_ session: AgentSession) async {
         session.stop()
         sessions.removeAll { $0.id == session.id }
         drafts.removeValue(forKey: session.id)
         if selection == session.id { selection = nil }
         let id = session.id
-        transcriptSaves[id]?.cancel()
-        await transcriptSaves[id]?.value
+        transcriptSaves[id]?.task.cancel()
+        // The dictionary keeps the write until it returns, so this await really covers it.
+        await transcriptSaves[id]?.task.value
         transcriptSaves[id] = nil
         try? await store.removeTranscript(for: id)
         writeIndex()
@@ -540,8 +636,17 @@ final class AgentCoordinator {
     func stop() {
         scan?.cancel()
         history?.cancel()
+        // The running handshake dies here, not briefly after the process is gone: closing the
+        // transport on this actor makes the in-flight request throw and the harness exit.
+        probeRun?.handshake?.cancel()
+        probeTransport?.close()
+        probeTransport = nil
+        probeRun = nil
+        if let pending = probePending {
+            withdrawPending(pending)
+        }
         indexSave?.cancel()
-        for task in transcriptSaves.values { task.cancel() }
+        for save in transcriptSaves.values { save.task.cancel() }
         transcriptSaves.removeAll()
         // Nothing was read yet, so nothing here may overwrite the file the records still live in.
         guard loaded else { return }
@@ -585,14 +690,18 @@ final class AgentCoordinator {
             writeIndex()
         }
         let id = session.id
-        transcriptSaves[id]?.cancel()
-        transcriptSaves[id] = Task { [weak self] in
+        let token = UUID()
+        transcriptSaves[id]?.task.cancel()
+        transcriptSaves[id] = (token: token, task: Task { [weak self] in
             try? await Task.sleep(for: Self.saveDelay)
             guard let self, !Task.isCancelled else { return }
-            transcriptSaves[id] = nil
-            guard let session = sessions.first(where: { $0.id == id }), session.record != nil else { return }
-            try? await store.save(snapshot(of: session), for: id)
-        }
+            // A newer schedule for this session owns the dictionary entry now.
+            guard self.transcriptSaves[id]?.token == token,
+                let session = self.sessions.first(where: { $0.id == id }), session.record != nil
+            else { return }
+            // Kept registered until the write returns, so Forget's await covers the save itself.
+            try? await self.store.save(self.snapshot(of: session), for: id)
+        })
     }
 
     private func snapshot(of session: AgentSession) -> ACPTranscriptSnapshot {

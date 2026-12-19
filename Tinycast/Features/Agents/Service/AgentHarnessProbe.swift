@@ -4,10 +4,13 @@ import Foundation
 /// options when advertised. Never creates a session and never sends a prompt.
 @MainActor
 enum AgentHarnessProbe {
-    static func inspect(harnessID: String, executable: URL, arguments: [String], folder: URL) async
-        -> AgentHarnessReport {
+    static func inspect(
+        harnessID: String, executable: URL, arguments: [String], folder: URL,
+        onStart: @MainActor (ACPTransport) -> Void = { _ in }
+    ) async -> AgentHarnessReport {
         var report = AgentHarnessReport(harnessID: harnessID, executable: executable.path, checkedAt: Date())
         let transport = ACPTransport()
+        onStart(transport)
         return await withTaskCancellationHandler {
             do {
                 try transport.start(executable: executable, arguments: arguments, directory: folder)

@@ -7,6 +7,7 @@ struct AgentSessionListTests {
         relativeTime()
         resumePolicy()
         preflightDecision()
+        probeQueue()
         print("Agent session list: passed")
     }
 
@@ -111,6 +112,20 @@ struct AgentSessionListTests {
         tryExpect(
             AgentPreflightPolicy.decision(isFresh: true, failedThisPick: true, isProbing: false)
                 == .skip, "fresh answers even over a stale failure mark")
+    }
+
+    /// One handshake at a time: run when free, queue latest-wins, never duplicate the running one.
+    static func probeQueue() {
+        tryExpect(AgentPreflightPolicy.queue(id: "a", running: nil, pending: nil) == .run,
+                  "a free slot runs the request")
+        tryExpect(AgentPreflightPolicy.queue(id: "b", running: "a", pending: nil) == .enqueue,
+                  "a request while one runs queues behind it")
+        tryExpect(AgentPreflightPolicy.queue(id: "a", running: "a", pending: nil) == .drop,
+                  "a repeat of the running id is one handshake, not two")
+        tryExpect(AgentPreflightPolicy.queue(id: "c", running: "a", pending: "b") == .enqueue,
+                  "a third request replaces the queued one: a then c runs")
+        tryExpect(AgentPreflightPolicy.queue(id: "b", running: "a", pending: "b") == .enqueue,
+                  "re-queueing the pending id changes nothing that runs")
     }
 
     static func tryExpect(
