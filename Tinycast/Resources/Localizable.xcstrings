@@ -1391,7 +1391,7 @@
       "localizations": {
         "en": {
           "stringUnit": {
-            "state": "translated",
+            "state": "new",
             "value": "%1$@ · %2$@"
           }
         }
@@ -6139,7 +6139,7 @@
       "localizations": {
         "en": {
           "stringUnit": {
-            "state": "translated",
+            "state": "new",
             "value": "%1$@: %2$@"
           }
         }
@@ -18811,7 +18811,7 @@
       "localizations": {
         "en": {
           "stringUnit": {
-            "state": "translated",
+            "state": "new",
             "value": "%1$lld°–%2$lld°"
           }
         }
@@ -78611,6 +78611,7 @@
       }
     },
     "github-source-at-ref": {
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -78620,7 +78621,7 @@
         },
         "en": {
           "stringUnit": {
-            "state": "translated",
+            "state": "new",
             "value": "%1$@ at %2$@"
           }
         },
