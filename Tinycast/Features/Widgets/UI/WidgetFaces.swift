@@ -286,27 +286,46 @@ struct KubernetesRolloutFacts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing.xs) {
             HStack(spacing: metrics.spacing.xs) {
-                Text("Pods")
-                    .foregroundStyle(Theme.Colors.widgetSecondary)
-                    .frame(width: metrics.scaled(Theme.Widget.factLabelWidth), alignment: .leading)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                factLabel("Pods")
                 KubernetesScale(counts: podCounts).frame(maxWidth: .infinity)
                 Text("\(podCounts.ready)/\(podCounts.ready + podCounts.pending + podCounts.error) ready")
                     .foregroundStyle(podTone.color).lineLimit(1).fixedSize()
             }
-            HStack(spacing: metrics.spacing.xs) {
-                Text("Rollout")
-                    .foregroundStyle(Theme.Colors.widgetSecondary)
-                    .frame(width: metrics.scaled(Theme.Widget.factLabelWidth), alignment: .leading)
-                    .lineLimit(1).minimumScaleFactor(0.75)
-                Text("\(replicas.updated)/\(replicas.desired) updated")
-                    .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Spacer(minLength: 0)
-                WidgetStatus(message: rollout.title, active: rollout == .ready, tone: rollout.widgetTone)
+            // Long translations drop the status word to its own line rather than truncate.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: metrics.spacing.xs) {
+                    factLabel("Rollout")
+                    updatedCount()
+                    Spacer(minLength: 0)
+                    statusWord()
+                }
+                HStack(alignment: .top, spacing: metrics.spacing.xs) {
+                    factLabel("Rollout")
+                    VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
+                        updatedCount()
+                        statusWord()
+                    }
+                }
             }
         }
         .font(.caption2)
+    }
+
+    private func factLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .foregroundStyle(Theme.Colors.widgetSecondary)
+            .frame(width: metrics.scaled(Theme.Widget.factLabelWidth), alignment: .leading)
+            .lineLimit(1).minimumScaleFactor(0.75)
+    }
+
+    private func updatedCount() -> some View {
+        Text("\(replicas.updated)/\(replicas.desired) updated")
+            .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
+            .minimumScaleFactor(0.75)
+    }
+
+    private func statusWord() -> some View {
+        WidgetStatus(message: rollout.title, active: rollout == .ready, tone: rollout.widgetTone)
     }
 
     private var podTone: WidgetStatusTone {
