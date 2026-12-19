@@ -16,6 +16,8 @@ struct AgentSessionTests {
         try await computerUseTracking()
         try await turnEndNotification()
         try await imageBlocks()
+        try await chosenModeIsPrecondition()
+        try await refusedModeHoldsTheTurn()
         print("Agent session: passed")
     }
 
@@ -47,8 +49,9 @@ struct AgentSessionTests {
         defer { session.stop() }
         var changes = 0
         session.onChange = { changes += 1 }
-        await session.start(executable: executable, servers: [server], computerUse: nil, worktree: false,
-                                prompt: [.text("hello")], model: "m1", mode: nil)
+        let sent = await session.start(executable: executable, servers: [server], computerUse: nil,
+                                       worktree: false, prompt: [.text("hello")], model: "m1", mode: nil)
+        try expect(sent, "the opening prompt went out")
         try expect(session.failure == nil)
         try expect(session.isConnected)
         // The first turn runs in the session's own task: no further test action starts it.
@@ -127,8 +130,11 @@ struct AgentSessionTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let session = makeSession("basic", in: root)
         defer { session.stop() }
-        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                                prompt: [.text("plain")], model: nil, mode: nil)
+        // The harness advertises no `sessionCapabilities.options`: the model is dropped, so
+        // `session/new` carries no `configOptions` at all (the fixture exits otherwise).
+        let sent = await session.start(executable: executable, servers: [], computerUse: nil,
+                                       worktree: false, prompt: [.text("plain")], model: "m1", mode: nil)
+        try expect(sent)
         try expect(session.failure == nil && session.state == .ready)
         try expect(session.record?.sessionID == "session-b" && session.record?.createdAt == nil)
         await session.rename("Local name")
@@ -136,8 +142,9 @@ struct AgentSessionTests {
         await session.close()
         try expect(session.failure == nil && !session.isConnected)
         let record = session.record
-        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                                prompt: nil, model: nil, mode: nil)
+        let resumed = await session.start(executable: executable, servers: [], computerUse: nil,
+                                          worktree: false, prompt: nil, model: nil, mode: nil)
+        try expect(!resumed)
         try expect(session.state == .failed)
         try expect(session.failure == String(localized: "This agent cannot resume the session."))
         try expect(record?.sessionID == "session-b")
@@ -285,8 +292,8 @@ struct AgentSessionTests {
         defer { session.stop() }
         var changes = 0
         session.onChange = { changes += 1 }
-        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                            prompt: [.text("plain")], model: nil, mode: nil)
+        _ = await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: [.text("plain")], model: nil, mode: nil)
         try await wait { changes >= 5 }
         try expect(session.failure == nil && session.state == .ready)
         // Connecting, the record, ready, the turn's start and its end: the streamed chunk between
@@ -298,6 +305,49 @@ struct AgentSessionTests {
         try expect(changes == 2, "the second turn notified \(changes) times")
     }
 
+    /// The chosen mode is a precondition: applied before the first prompt.
+    @MainActor
+    static func chosenModeIsPrecondition() async throws {
+        let root = try makeRoot("session-premode")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("premode", in: root)
+        defer { session.stop() }
+        let sent = await session.start(executable: executable, servers: [], computerUse: nil,
+                                       worktree: false, prompt: [.text("go")], model: nil, mode: "code")
+        try expect(sent)
+        try expect(session.failure == nil)
+        try expect(session.options?.mode?.id == "code")
+        try await wait { session.transcript.lastMessage?.text == "ran in the chosen mode" }
+        guard case .user(let opening)? = session.transcript.items.first else {
+            throw TestFailure.assertion
+        }
+        try expect(opening.text == "go")
+    }
+
+    /// A refused mode holds the turn: no prompt, a named failure row, and the session stays usable.
+    @MainActor
+    static func refusedModeHoldsTheTurn() async throws {
+        let root = try makeRoot("session-badmode")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("badmode", in: root)
+        defer { session.stop() }
+        let sent = await session.start(executable: executable, servers: [], computerUse: nil,
+                                       worktree: false, prompt: [.text("go")], model: nil, mode: "code")
+        try expect(!sent, "a refused precondition holds the prompt")
+        try expect(session.isConnected && session.state == .ready && session.failure == nil)
+        try expect(session.transcript.items.count == 1, "no turn ran")
+        guard case .status(_, .failure(let message))? = session.transcript.items.first else {
+            throw TestFailure.assertion
+        }
+        try expect(message.contains("Code") && message.contains("not available"), message)
+        // Picking a mode the agent takes, then sending: the same session runs the turn.
+        try await session.select(mode: "ask")
+        try expect(session.options?.mode?.id == "ask")
+        session.send([.text("go")])
+        try await wait { session.transcript.lastMessage?.text == "ran in the chosen mode" }
+        try await wait { session.state == .ready }
+    }
+
     /// A prompt with content blocks reaches the agent whole and echoes back as the user sent it.
     @MainActor
     static func imageBlocks() async throws {
@@ -305,8 +355,8 @@ struct AgentSessionTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let session = makeSession("image", in: root)
         defer { session.stop() }
-        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
-                            prompt: nil, model: nil, mode: nil)
+        _ = await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: nil, model: nil, mode: nil)
         try expect(session.isConnected)
         let blocks: [ACPContentBlock] = [.text("look"), .image(data: "00", mimeType: "image/png")]
         session.send(blocks)

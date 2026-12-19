@@ -91,10 +91,12 @@ final class AgentSession: Identifiable {
 
     // MARK: Starting
 
+    /// Opens the session and, when a prompt was given, runs the first turn. True only when that
+    /// prompt went out: a refused precondition holds the turn, so the caller keeps the draft.
     func start(executable: URL, servers: [AgentMCPServer], computerUse: AgentMCPServer?, worktree: Bool,
-               prompt: [ACPContentBlock]?, model: String?, mode: String?) async {
+               prompt: [ACPContentBlock]?, model: String?, mode: String?) async -> Bool {
         guard connection == nil, !removingWorktree, !harness.command.isEmpty,
-              !worktree || record == nil else { return }
+              !worktree || record == nil else { return false }
         let transport = ACPTransport()
         connection = transport
         bind(transport)
@@ -112,35 +114,51 @@ final class AgentSession: Identifiable {
         changed()
         do {
             let workspace = try await AgentWorkspace.prepare(folder: folder, worktree: worktree, id: id)
-            guard connection === transport, !Task.isCancelled else { return }
+            guard connection === transport, !Task.isCancelled else { return false }
             folder = workspace
             try transport.start(executable: executable, arguments: harness.arguments, directory: workspace)
             try await openSession(over: transport, model: model)
         } catch is CancellationError {
-            return
+            return false
         } catch {
-            guard connection === transport else { return }
+            guard connection === transport else { return false }
             // A -32000 anywhere in the handshake leaves the process alive for signIn(methodID:).
             if let remote = error as? ACPTransport.TransportError, Self.authenticationRequired(remote) {
                 settledState = .needsSignIn
                 updateActivity()
                 changed()
-                return
+                return false
             }
             fail(error.localizedDescription, over: transport)
-            return
+            return false
         }
-        guard connection === transport else { return }
-        operation = Task {
-            if let prompt { await runTurn(prompt, over: transport) }
-            guard connection === transport, let mode, options?.mode?.id != mode else { return }
+        guard connection === transport else { return false }
+        // A chosen mode is a precondition: applied before the first prompt, since `session/set_mode`
+        // needs only the session. A refusal holds the turn instead of tearing the session down.
+        if let mode, options?.mode?.id != mode {
+            let name = Self.modeName(mode, in: options)
+            guard options != nil else {
+                noteSelectionFailure(String(localized: "The agent does not offer the \(name) mode."))
+                return false
+            }
             do {
                 try await select(mode: mode)
+                guard connection === transport else { return false }
             } catch {
-                guard connection === transport else { return }
-                fail(error.localizedDescription, over: transport)
+                guard connection === transport else { return false }
+                noteSelectionFailure(String(
+                    localized: "The agent rejected the \(name) mode: \(error.localizedDescription)"))
+                return false
             }
         }
+        guard let prompt else { return false }
+        operation = Task { await runTurn(prompt, over: transport) }
+        return true
+    }
+
+    private static func modeName(_ id: String, in options: ACPSessionOptions?) -> String {
+        options?.modes.first { $0.id == id }?.name
+            ?? options?.modeOption?.choices.first { $0.value == id }?.name ?? id
     }
 
     private func openSession(over transport: ACPTransport, model: String?) async throws {

@@ -11,6 +11,7 @@ enum FakeACPAgent {
     static func run() {
         let script = ProcessInfo.processInfo.environment["FAKE_ACP_SCRIPT"] ?? "full"
         var authenticated = false
+        var modeApplied = false
         var promptID: Any?
         var holdID: Any?
         var computerStep = 0
@@ -93,6 +94,11 @@ enum FakeACPAgent {
                         reply(id, capabilities([String: Any]()))
                     case "image":
                         reply(id, capabilities([String: Any]()))
+                    case "premode", "badmode":
+                        var result = capabilities(["loadSession": true, "sessionCapabilities": [
+                            "options": [String: Any]()]])
+                        result["authMethods"] = [] as [Any]
+                        reply(id, result)
                     case "stuck":
                         reply(id, capabilities(["loadSession": true, "sessionCapabilities": [
                             "close": [String: Any]()]]))
@@ -128,7 +134,7 @@ enum FakeACPAgent {
                     ])
                 case "session/new":
                     requireServers()
-                    if script == "nomodel" {
+                    if script == "nomodel" || script == "basic" {
                         guard params["configOptions"] == nil else { exit(10) }
                     }
                     if script == "auth", !authenticated {
@@ -137,9 +143,14 @@ enum FakeACPAgent {
                     }
                     let sessionID = ["full": "session-1", "nomodel": "session-n", "auth": "session-a",
                                      "load": "session-l", "resume": "session-r", "basic": "session-b",
-                                     "stuck": "session-s", "image": "session-i"][script]
+                                     "stuck": "session-s", "image": "session-i",
+                                     "premode": "session-pre", "badmode": "session-bad"][script]
                     guard let sessionID else { exit(1) }
                     var result: [String: Any] = ["sessionId": sessionID]
+                    if script == "premode" || script == "badmode" {
+                        result["modes"] = ["currentModeId": "ask", "availableModes": [
+                            ["id": "ask", "name": "Ask"], ["id": "code", "name": "Code"]]]
+                    }
                     if script == "full" {
                         var model = "m1"
                         if let config = params["configOptions"] as? [[String: Any]] {
@@ -177,6 +188,14 @@ enum FakeACPAgent {
                 case "session/prompt":
                     guard let session, let blocks = params["prompt"] as? [[String: Any]],
                           let id else { exit(6) }
+                    if script == "premode" || script == "badmode" {
+                        guard modeApplied, blocks.count == 1,
+                              blocks[0]["type"] as? String == "text",
+                              blocks[0]["text"] as? String == "go" else { exit(25) }
+                        chunk(session, "agent_message_chunk", "p1", "ran in the chosen mode")
+                        finishTurn("end_turn", id)
+                        continue
+                    }
                     if script == "image" {
                         guard blocks.count == 2,
                               blocks[0]["type"] as? String == "text",
@@ -252,8 +271,16 @@ enum FakeACPAgent {
                                                   "options": [["value": "m1", "name": "One"],
                                                               ["value": "m2", "name": "Two"]]]]])
                 case "session/set_mode":
-                    guard script == "full", let session, let mode = params["modeId"] as? String,
+                    guard let session, let mode = params["modeId"] as? String,
                           ["ask", "code"].contains(mode) else { exit(19) }
+                    if script == "badmode" {
+                        guard mode == "ask" else {
+                            replyError(id, -32001, "That mode is not available")
+                            continue
+                        }
+                    }
+                    guard script == "full" || script == "premode" || script == "badmode" else { exit(19) }
+                    if script != "full" { modeApplied = true }
                     if computerTurnID != nil {
                         // The ladder advances one step per mode change, so the test drives it without timing.
                         computerStep += 1
