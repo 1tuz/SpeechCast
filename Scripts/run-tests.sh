@@ -920,7 +920,10 @@ run AgentWidgetModelTests Tinycast/Features/Widgets/Model/AgentWidgetModel.swift
                           "$model/AgentActivity.swift" "$model/ComputerUsePolicy.swift" \
                           "$model/ACPContentBlock.swift" "$model/ACPToolCall.swift" \
                           "$model/ACPUsage.swift" "$model/ACPQuota.swift" \
-                          "$model/AgentSessionList.swift" Tinycast/Features/AI/Model/JSONValue.swift
+                          "$model/AgentSessionList.swift" Tinycast/Features/AI/Model/JSONValue.swift \
+                          Tinycast/Features/AI/Model/AIBrand.swift Tinycast/Features/AI/Model/AIConnection.swift \
+                          Tinycast/Features/AI/Model/AppleIntelligence.swift \
+                          Tinycast/Features/AI/Model/PlanUsage.swift Tinycast/Features/AI/Model/PlanUsageEntry.swift
 widgetProbes=("${widgetSupport[@]}" Tinycast/Features/Widgets/Service/WidgetProbes.swift
               Tinycast/Platform/MediaRemoteNowPlaying.swift Tinycast/Platform/QuickTimeNowPlaying.swift
               Tinycast/Platform/VibeNowPlaying.swift Tinycast/Platform/VibeNowPlayingText.swift)

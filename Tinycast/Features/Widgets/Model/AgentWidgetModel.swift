@@ -63,4 +63,63 @@ struct AgentWidgetModel: Equatable {
             .prefix(max(0, limit))
             .map(AgentWidgetModel.init)
     }
+
+    /// One AI Usage row: a session's context, one of the agent's quota meters, or a plan window.
+    struct UsageRow: Equatable, Identifiable {
+        enum Caption: Equatable {
+            /// A fixed label for plan windows and session contexts.
+            case label(String)
+            /// A quota meter's reset, ticking on its own.
+            case reset(Date)
+        }
+
+        let id: String
+        let title: String
+        let caption: Caption
+        let fraction: Double
+        var sessionID: UUID?
+    }
+
+    /// The usage card's rows: the live sessions first — contexts, then the agents' quota meters —
+    /// then the plan windows. Only a connected session reports context or meters.
+    static func usageRows(
+        sessions: [AgentSessionSummary], plans: [PlanUsage.Provider: PlanUsageEntry], at now: Date
+    ) -> [UsageRow] {
+        let contexts: [UsageRow] = sessions.compactMap { summary in
+            guard summary.isConnected, let usage = summary.usage, usage.size > 0,
+                  let fraction = usage.fraction else { return nil }
+            return UsageRow(
+                id: summary.id.uuidString, title: summary.harness + " · " + summary.title,
+                caption: .label(String(localized: "Session context")),
+                fraction: min(1, fraction), sessionID: summary.id)
+        }
+        let meters: [UsageRow] = sessions.flatMap { summary in
+            guard summary.isConnected else { return [UsageRow]() }
+            return summary.quota.flatMap { pool in
+                pool.meters.compactMap { meter in
+                    guard let percent = meter.usedPercent else { return nil }
+                return UsageRow(
+                    id: summary.id.uuidString + "/" + pool.id + "/" + meter.id,
+                    title: meter.label ?? pool.label ?? meter.id,
+                    caption: meter.resetsAt.map(UsageRow.Caption.reset)
+                        ?? .label(String(localized: "Quota")),
+                    fraction: percent / 100, sessionID: summary.id)
+                }
+            }
+        }
+        let windows: [UsageRow] = PlanUsage.Provider.allCases.flatMap { provider in
+            guard let entry = plans[provider], !entry.failed,
+                  let updated = entry.updatedAt,
+                  now.timeIntervalSince(updated) < PlanUsageEntry.staleAfter,
+                  let usage = entry.usage else { return [UsageRow]() }
+            return usage.windows.compactMap { window in
+                if let reset = window.resetsAt, reset <= now { return nil }
+                return UsageRow(
+                    id: provider.rawValue + ":" + window.id,
+                    title: provider.title + " · " + window.title,
+                    caption: .label(String(localized: "Plan quota used")), fraction: window.fraction)
+            }
+        }
+        return contexts + meters + windows
+    }
 }

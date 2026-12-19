@@ -7,6 +7,7 @@ struct AgentWidgetModelTests {
         summaryMapping()
         rowLimit()
         activeBeforeRecent()
+        usageRows()
         print("agent widget model: passed")
     }
 
@@ -71,6 +72,88 @@ struct AgentWidgetModelTests {
         let undated = summary(4, state: .idle, updatedAt: nil)
         let rest = AgentWidgetModel.rows(from: [undated, newestIdle, olderIdle], limit: 3)
         tryExpect(rest.map(\.id) == [UUID(1), UUID(3), UUID(4)], "an undated idle row comes last")
+    }
+
+    /// The usage card's composition: live sessions first — contexts, then meters — then plans,
+    /// only connected sessions report, and two sessions sharing meter ids stay distinct rows.
+    static func usageRows() {
+        let now = Date()
+        func pool(id: String, meterID: String, label: String? = "Prompts", percent: Double? = 36,
+                  reset: Date? = nil) -> [ACPQuota.Pool] {
+            [ACPQuota.Pool(id: id, label: "Plan", state: nil, meters: [
+                ACPQuota.Meter(id: meterID, label: label, usedPercent: percent, window: "5h", resetsAt: reset),
+            ])]
+        }
+        func plan(_ provider: PlanUsage.Provider, percent: Double, updated: Date?) -> PlanUsageEntry {
+            PlanUsageEntry(usage: PlanUsage(plan: nil, windows: [
+                PlanUsage.Window(id: "w1", title: "5-hour window", usedPercent: percent,
+                                 duration: PlanUsage.fiveHours, resetsAt: now.addingTimeInterval(3_600)),
+            ], resetCredit: nil), updatedAt: updated)
+        }
+        let connected = AgentSessionSummary(
+            id: UUID(1), title: "Ship the fix", project: "tinycast", harness: "Codex",
+            state: .running, activity: nil, usage: ACPUsage(used: 21, size: 100, cost: nil),
+            quota: pool(id: "main", meterID: "primary", percent: 36,
+                        reset: now.addingTimeInterval(600)),
+            updatedAt: nil, isConnected: true)
+        let twin = AgentSessionSummary(
+            id: UUID(2), title: "Draft the notes", project: "tinycast", harness: "Codex",
+            state: .ready, activity: nil, usage: nil,
+            quota: pool(id: "main", meterID: "primary", percent: 12),
+            updatedAt: nil, isConnected: true)
+        let closed = AgentSessionSummary(
+            id: UUID(3), title: "Lost session", project: "tinycast", harness: "Codex",
+            state: .idle, activity: nil, usage: ACPUsage(used: 5, size: 100, cost: nil),
+            quota: pool(id: "main", meterID: "primary", percent: 90),
+            updatedAt: nil, isConnected: false)
+        let silent = AgentSessionSummary(
+            id: UUID(4), title: "Signed out", project: "tinycast", harness: "Codex",
+            state: .needsSignIn, activity: nil, usage: nil, quota: [],
+            updatedAt: nil, isConnected: false)
+        let fresh = [
+            PlanUsage.Provider.claude: plan(.claude, percent: 34, updated: now),
+            PlanUsage.Provider.chatGPT: plan(.chatGPT, percent: 7, updated: now.addingTimeInterval(-60)),
+        ]
+        let stale = [
+            PlanUsage.Provider.claude: plan(.claude, percent: 34, updated: now.addingTimeInterval(-3_000)),
+            PlanUsage.Provider.chatGPT: PlanUsageEntry(usage: nil, updatedAt: now, failed: true),
+        ]
+        let expired = [
+            PlanUsage.Provider.claude: PlanUsageEntry(
+                usage: PlanUsage(plan: nil, windows: [
+                    PlanUsage.Window(id: "w1", title: "5-hour window", usedPercent: 34,
+                                     duration: PlanUsage.fiveHours, resetsAt: now.addingTimeInterval(-60)),
+                ], resetCredit: nil), updatedAt: now),
+        ]
+
+        let rows = AgentWidgetModel.usageRows(sessions: [connected, twin, closed, silent], plans: fresh, at: now)
+        tryExpect(rows.count == 5, "one context, two meters, two plan windows, got \(rows.count)")
+        tryExpect(rows[0].id == UUID(1).uuidString && rows[0].sessionID == UUID(1)
+            && rows[0].fraction == 0.21, "the live session's context leads")
+        tryExpect(rows[1].id == UUID(1).uuidString + "/main/primary" && rows[1].fraction == 0.36
+            && rows[1].sessionID == UUID(1), "the session's meters follow its context")
+        tryExpect(rows[1].caption == .reset(now.addingTimeInterval(600)), "a reported reset ticks")
+        tryExpect(rows[2].id == UUID(2).uuidString + "/main/primary",
+                  "two sessions sharing meter ids stay distinct rows")
+        tryExpect(rows[2].fraction == 0.12 && rows[2].caption == .label(String(localized: "Quota")),
+                  "a meter without a reset names the quota")
+        tryExpect(rows[3].title == "Claude · 5-hour window" && rows[3].fraction == 0.34,
+                  "plan windows come last")
+        tryExpect(rows[4].fraction == 0.07, "the second provider's window follows")
+        tryExpect(Set(rows.map(\.id)).count == rows.count, "row identities are unique")
+
+        let staleRows = AgentWidgetModel.usageRows(sessions: [connected], plans: stale, at: now)
+        tryExpect(staleRows.count == 2 && staleRows.allSatisfy { $0.sessionID != nil },
+                  "a failed or stale plan entry shows no row")
+        let expiredRows = AgentWidgetModel.usageRows(sessions: [connected], plans: expired, at: now)
+        tryExpect(expiredRows.count == 2 && expiredRows.allSatisfy { $0.sessionID != nil },
+                  "an expired plan window shows no row")
+        tryExpect(
+            AgentWidgetModel.usageRows(sessions: [], plans: fresh, at: now).map(\.fraction) == [0.34, 0.07],
+            "plans alone still render")
+        let disconnected = AgentWidgetModel.usageRows(sessions: [closed, silent], plans: fresh, at: now)
+        tryExpect(disconnected.count == 2 && disconnected.allSatisfy { $0.sessionID == nil },
+                  "a disconnected session reports neither context nor meters")
     }
 
     static func summary(_ number: Int, state: AgentSessionState, updatedAt: Date?) -> AgentSessionSummary {

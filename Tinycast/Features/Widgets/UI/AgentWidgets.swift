@@ -53,7 +53,8 @@ struct AgentUsageWidget: View {
     var body: some View {
         WidgetCardChrome(title: WidgetKind.aiUsage.title, symbol: WidgetKind.aiUsage.symbol) {
             TimelineView(.periodic(from: .now, by: 30)) { timeline in
-                let rows = usageRows(at: timeline.date)
+                let rows = AgentWidgetModel.usageRows(
+                    sessions: agents.summaries, plans: agents.usageEntries, at: timeline.date)
                 if rows.isEmpty {
                     Button { agents.show() } label: {
                         WidgetState(message: String(localized: "No current plan usage"))
@@ -72,51 +73,7 @@ struct AgentUsageWidget: View {
         }
     }
 
-    private struct UsageRow: Identifiable {
-        let id: String
-        let title: String
-        let caption: AgentUsageCardRow.Caption
-        let fraction: Double
-        var sessionID: UUID?
-    }
-
-    private func usageRows(at now: Date) -> [UsageRow] {
-        let contexts: [UsageRow] = agents.summaries.compactMap { summary in
-            guard summary.isConnected, let usage = summary.usage, usage.size > 0,
-                  let fraction = usage.fraction else { return nil }
-            return UsageRow(
-                id: summary.id.uuidString, title: summary.harness + " · " + summary.title,
-                caption: .label(String(localized: "Session context")),
-                fraction: min(1, fraction), sessionID: summary.id)
-        }
-        let meters: [UsageRow] = agents.summaries.flatMap { summary in
-            summary.quota.flatMap { pool in
-                pool.meters.compactMap { meter in
-                    guard let percent = meter.usedPercent else { return nil }
-                    let title = meter.label ?? pool.label ?? meter.id
-                    let caption = meter.resetsAt.map(AgentUsageCardRow.Caption.reset)
-                        ?? .label(String(localized: "Quota"))
-                    return UsageRow(
-                        id: meter.id, title: title, caption: caption, fraction: percent / 100)
-                }
-            }
-        }
-        let plans: [UsageRow] = PlanUsage.Provider.allCases.flatMap { provider in
-            guard let entry = agents.usageEntries[provider], !entry.failed,
-                  let updated = entry.updatedAt, now.timeIntervalSince(updated) < PlanUsageEntry.staleAfter,
-                  let usage = entry.usage else { return [UsageRow]() }
-            return usage.windows.compactMap { window in
-                if let reset = window.resetsAt, reset <= now { return nil }
-                return UsageRow(
-                    id: provider.rawValue + ":" + window.id,
-                    title: provider.title + " · " + window.title,
-                    caption: .label(String(localized: "Plan quota used")), fraction: window.fraction)
-            }
-        }
-        return contexts + meters + plans
-    }
-
-    private func usageRow(_ row: UsageRow) -> some View {
+    private func usageRow(_ row: AgentWidgetModel.UsageRow) -> some View {
         Button {
             if let sessionID = row.sessionID { agents.show(id: sessionID) } else { agents.show() }
         } label: {

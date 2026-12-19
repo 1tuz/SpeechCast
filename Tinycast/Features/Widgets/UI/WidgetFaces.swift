@@ -397,15 +397,8 @@ struct AgentSessionCardRow: View {
 struct AgentUsageCardRow: View {
     @Environment(\.metrics) private var metrics
     let title: String
-    let caption: Caption
+    let caption: AgentWidgetModel.UsageRow.Caption
     let fraction: Double
-
-    enum Caption {
-        /// A fixed label for plan windows and session contexts.
-        case label(String)
-        /// A quota meter's reset, ticking on its own.
-        case reset(Date)
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing.xxs) {
