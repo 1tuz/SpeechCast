@@ -212,7 +212,7 @@ struct ACPEventTests {
         precondition(event(["sessionUpdate": .string("notice"), "severity": .string("info")]) == nil)
         precondition(event(["sessionUpdate": .string("notice"), "title": .string("No severity")]) == nil)
 
-        // Permission requests: the existing cases, plus the new tool call id.
+        // The request parser: which ids, sessions and options it accepts, and what it carries.
         let tool: JSONValue = .object(["toolCallId": .string("t"), "title": .string("Write file"),
                                        "rawInput": .string("secret")])
         let allow: JSONValue = .object(["optionId": .string("a"), "name": .string("Allow"), "kind": .string("allow_once")])
@@ -234,8 +234,13 @@ struct ACPEventTests {
         precondition(permission(.number(1), [allow], session: "other") == nil)
         precondition(permission(.number(1), []) == nil)
         precondition(permission(.number(1), [allow, allow]) == nil)
-        let unnamed: JSONValue = .object(["optionId": .string("x"), "name": .string("X"), "kind": .string("custom")])
-        precondition(permission(.number(1), [unnamed]) == nil)
+        let custom: JSONValue = .object(["optionId": .string("x"), "name": .string("X"), "kind": .string("custom")])
+        let carried = permission(.number(1), [custom])
+        precondition(carried != nil && carried?.options.count == 1,
+                     "an unknown kind is carried, never dropped")
+        precondition(carried?.options[0].isAllowing == false && carried?.options[0].isDenying == false)
+        precondition(carried?.id == request?.id && carried?.title == "Write file"
+            && carried?.toolCallID == "t")
         let blank: JSONValue = .object(["optionId": .string(" "), "name": .string("X"), "kind": .string("allow_once")])
         precondition(permission(.number(1), [blank]) == nil)
         let noTitle = ACPPermission(requestID: .number(2), params: .object([
