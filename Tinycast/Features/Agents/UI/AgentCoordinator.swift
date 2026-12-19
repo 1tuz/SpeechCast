@@ -305,7 +305,7 @@ final class AgentCoordinator {
 
     /// One handshake for the new-task screen: the fresh/failed decision is asked here, then the
     /// request queues; a later pick supersedes it and a screen that goes away cancels the rest.
-    func preflight() async {
+    func preflight() {
         guard ProcessRole.current == .main, let harness = selectedHarness,
             let executable = enabledExecutable(harness)
         else { return }

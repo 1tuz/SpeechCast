@@ -32,7 +32,7 @@ struct AgentNewTaskView: View {
             .padding(.horizontal, Theme.Spacing.xxl)
             Spacer(minLength: 0)
         }
-        .task(id: preflightKey) { await coordinator.preflight() }
+        .onChange(of: preflightKey, initial: true) { coordinator.preflight() }
         .onDisappear {
             coordinator.cancelDictation()
             coordinator.cancelPreflight()
