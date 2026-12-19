@@ -32,7 +32,8 @@ struct AgentSessionRow: View {
                 .foregroundStyle(.secondary)
             }
             if !session.permissions.isEmpty {
-                SymbolImage(name: "hand.raised", size: Theme.Size.transcriptGlyph)
+                // The state glyph is the hand already; this filled one marks "needs you" at the end.
+                SymbolImage(name: "hand.raised.fill", size: Theme.Size.transcriptGlyph)
                     .foregroundStyle(Theme.Widget.statusPending)
                     .accessibilityLabel("Waiting for approval")
             }
