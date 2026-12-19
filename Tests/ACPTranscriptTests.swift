@@ -263,6 +263,26 @@ struct ACPTranscriptTests {
                                             from: try JSONEncoder().encode(transcript.items[6]))
         precondition(sent == transcript.items[6] && sent.id == transcript.items[6].id)
 
+        // The approval card's evidence: command with arguments, or a path, never raw JSON.
+        func rawCall(_ body: [String: JSONValue]) -> ACPToolCall {
+            var full: [String: JSONValue] = ["toolCallId": .string("t"), "title": .string("T")]
+            for (key, value) in body { full[key] = value }
+            guard let call = ACPToolCall(.object(full)) else { preconditionFailure("unparsed") }
+            return call
+        }
+        precondition(
+            rawCall(["rawInput": .object(["command": .string("cargo"),
+                                          "args": .array([.string("test"), .string("--allfeatures")])])
+            ]).inputSummary == "cargo test --allfeatures")
+        precondition(
+            rawCall(["rawInput": .object(["path": .string("/tmp/a.swift")])]).inputSummary == "/tmp/a.swift")
+        precondition(rawCall(["rawInput": .string("git status")]).inputSummary == "git status")
+        precondition(
+            rawCall(["rawInput": .object(["depth": .number(3)])]).inputSummary == nil,
+            "an input naming no command or path falls back to the request details")
+        precondition(rawCall(["rawInput": .null]).inputSummary == nil)
+        precondition(rawCall([:]).inputSummary == nil)
+
         print("ACP transcript: passed")
     }
 }

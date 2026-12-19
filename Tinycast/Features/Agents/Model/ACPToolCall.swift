@@ -165,3 +165,21 @@ struct ACPToolCall: Identifiable, Equatable, Sendable, Codable {
         return value
     }
 }
+
+extension ACPToolCall {
+    /// The approval card's evidence: the command with its arguments, or a path — never raw JSON.
+    /// Nil when the input names neither, so the caller falls back to the request's own details.
+    var inputSummary: String? {
+        guard let input = rawInput, input != .null else { return nil }
+        guard let object = input.objectValue else { return nonempty(input.stringValue) }
+        let arguments = (object["args"] ?? object["arguments"])?.arrayValue?.map {
+            $0.stringValue ?? "\($0.jsonObject)"
+        } ?? []
+        if let command = object["command"]?.stringValue ?? object["cmd"]?.stringValue {
+            let line = ([command] + arguments).joined(separator: " ")
+            return nonempty(line)
+        }
+        let paths = ["path", "file_path", "file", "url"].compactMap { object[$0]?.stringValue }
+        return paths.isEmpty ? nil : paths.joined(separator: "\n")
+    }
+}

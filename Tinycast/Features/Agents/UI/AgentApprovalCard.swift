@@ -22,9 +22,9 @@ struct AgentApprovalCard: View {
                     .foregroundStyle(Theme.Colors.textTertiary)
                     .lineLimit(2)
             }
-            if let details = request.details {
+            if let evidence {
                 ScrollView {
-                    Text(verbatim: details)
+                    Text(verbatim: evidence)
                         .font(Theme.Typography.code)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
@@ -39,17 +39,15 @@ struct AgentApprovalCard: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
-                ForEach(request.options) { option in
+                ForEach(orderedOptions) { option in
                     Button {
                         onAnswer(option)
                     } label: {
                         Text(verbatim: option.label)
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(
-                        option.kind.hasPrefix("allow")
-                            ? Theme.Colors.primaryAction : Theme.Colors.destructive)
+                    .buttonStyle(option.isAllowing ? .borderedProminent : .bordered)
+                    .tint(option.isAllowing ? Theme.Colors.primaryAction : Theme.Colors.destructive)
                     .help(option.name)
                 }
             }
@@ -64,6 +62,19 @@ struct AgentApprovalCard: View {
                 .strokeBorder(Theme.Colors.cardStroke, lineWidth: Theme.Size.hairline)
         )
     }
+
+    /// The tool's input as the agent itself would have typed it, else the request's own details.
+    private var evidence: String? {
+        tool?.inputSummary ?? request.details
+    }
+
+    /// Cancel leads, then the deny kinds, then the allow kinds trailing — decided by the kinds,
+    /// never the harness's array order, with each kind's narrower choice sitting last.
+    private var orderedOptions: [ACPPermission.Option] {
+        Self.optionOrder.flatMap { kind in request.options.filter { $0.kind == kind } }
+    }
+
+    private static let optionOrder = ["reject_always", "reject_once", "allow_always", "allow_once"]
 
     private static func locationLabel(_ location: ACPToolCall.Location) -> String {
         location.line.map { "\(location.path):\($0)" } ?? location.path
@@ -87,6 +98,8 @@ struct AgentApprovalCard: View {
 }
 
 private extension ACPPermission.Option {
+    var isAllowing: Bool { kind.hasPrefix("allow") }
+
     /// The option's kind names the answer it gives, so the button never restates it.
     var label: String {
         switch kind {
