@@ -76,6 +76,9 @@ private struct AgentSessionDetailView: View {
             usage: session.usage,
             onAttachImages: { coordinator.chooseImages(in: session) },
             onRemoveImage: { coordinator.removeImage($0, in: session) },
+            isRecording: coordinator.recordingTask,
+            listeningTranscript: coordinator.voiceTranscript,
+            onDictate: { coordinator.startDictation() },
             onSend: { coordinator.send(in: session) })
     }
 

@@ -7,23 +7,50 @@ import SwiftUI
 @MainActor
 final class AgentActivityController {
     private var panel: HUDPanel?
+    private var host: NSHostingView<AgentActivityPanelView>?
     /// The corner the panel keeps across updates; reset when it hides, so a return re-anchors.
     private var corner: NSPoint?
+    /// What is on the panel right now, so an event that changes nothing skips the rebuild.
+    private var shown: [Row] = []
+    /// Terminal, like the probe queue: teardown owns the panel from here on.
+    private var stopped = false
+
+    /// The facts a row draws; two equal lists render identically, so no rebuild is owed.
+    private struct Row: Equatable {
+        let id: UUID
+        let state: AgentSessionState
+        let title: String
+
+        @MainActor init(_ session: AgentSession) {
+            id = session.id
+            state = session.state
+            title = session.title
+        }
+    }
 
     func update(_ busy: [AgentSession], open: @escaping (AgentSession) -> Void,
                 cancel: @escaping (AgentSession) -> Void) {
+        guard !stopped else { return }
+        let rows = busy.map(Row.init)
+        guard rows != shown || host == nil else { return }
         guard !busy.isEmpty else {
             hide()
             return
         }
+        shown = rows
         let view = AgentActivityPanelView(sessions: busy, open: open, cancel: cancel)
         let panel = panel ?? make()
         // Never size from `host.frame` after attaching: AppKit resets it to the content rect.
-        let host = NSHostingView(rootView: view.motionScope())
+        let host = self.host ?? NSHostingView(rootView: view)
+        // Assigning the root updates the tree in place, so the entrance never replays.
+        host.rootView = view
         let content = host.fittingSize
         host.setFrameSize(content)
         panel.setContentSize(content)
-        panel.contentView = host
+        if panel.contentView !== host {
+            panel.contentView = host
+        }
+        self.host = host
         place(panel)
         // A panel on screen may be mid-fade, so bring it back rather than start another.
         if panel.isVisible {
@@ -35,11 +62,14 @@ final class AgentActivityController {
     }
 
     func stop() {
+        stopped = true
         hide()
-        panel = nil
+        host = nil
     }
 
     private func hide() {
+        // Cleared even mid-fade, so the same busy set coming back re-shows instead of skipping.
+        shown = []
         guard let panel, panel.isVisible else { return }
         panel.fadeOut(duration: Theme.Duration.exit)
         // The reference stays, so a re-show cancels the fade instead of stacking a second panel.
@@ -85,6 +115,8 @@ struct AgentActivityPanelView: View {
         .background(GlassEffectView())
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.dialog, style: .continuous))
         .panelEntrance()
+        // The controller's hosting root; every animation beneath it follows the one switch.
+        .motionScope()
     }
 }
 
@@ -161,7 +193,9 @@ struct AgentActivityRow: View {
 
     private var caption: String {
         switch session.state {
-        case .running, .connecting: String(localized: "Working")
+        // The agent's name tells concurrent rows apart; the attention captions name the state.
+        case .running, .connecting:
+            [session.harness.title, String(localized: "Working")].joined(separator: " · ")
         case .awaitingApproval, .controllingComputer: session.state.title
         default: session.state.title
         }
