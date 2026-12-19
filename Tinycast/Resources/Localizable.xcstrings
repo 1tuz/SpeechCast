@@ -67225,7 +67225,7 @@
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative a IA e o MCP para partilhar servidores com uma tarefa."
+            "value": "Ative a IA e o MCP para compartilhar servidores com uma tarefa."
           }
         },
         "ru": {
@@ -116925,7 +116925,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1つのサーバーがあなたのMacを確認・操作できます。"
+            "value": "1つのサーバがあなたのMacを表示・操作できます。"
           }
         },
         "ko": {
@@ -120255,7 +120255,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ouvre les autorisations d’enregistrement de l’écran."
+            "value": "Ouvre Confidentialité et sécurité › Enregistrement de l'écran."
           }
         },
         "ja": {
@@ -157311,7 +157311,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Angehalten: %@"
+            "value": "Gestoppt: %@"
           }
         },
         "es": {
@@ -162641,7 +162641,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "История сеансов агентов нечитаема."
+            "value": "История сессий агентов нечитаема."
           }
         },
         "zh-Hans": {
