@@ -16,6 +16,7 @@ struct AgentSessionTests {
         try await storedTranscriptResume()
         try await computerUseTracking()
         try await turnEndNotification()
+        try await quotaStopsWithTheSession()
         try await imageBlocks()
         try await chosenModeIsPrecondition()
         try await refusedModeHoldsTheTurn()
@@ -337,6 +338,23 @@ struct AgentSessionTests {
         try expect(changes == 7)
         try expect(session.hasControlledComputer && !session.isControllingComputer)
         try expect(session.record?.computerUseServer == "peekaboo")
+    }
+
+    /// The agent's quota report belongs to the connection: stop clears it, so no meter of a
+    /// disconnected session keeps ticking as if an agent were still reporting.
+    @MainActor
+    static func quotaStopsWithTheSession() async throws {
+        let root = try makeRoot("session-quota")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("quota", in: root)
+        defer { session.stop() }
+        await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                            prompt: nil, model: nil, mode: nil)
+        try expect(session.isConnected)
+        try await wait { !session.quota.isEmpty }
+        try expect(session.quota.first?.meters.first?.usedPercent == 36.5)
+        session.stop()
+        try expect(session.quota.isEmpty, "a disconnected session reports no quota")
     }
 
     @MainActor

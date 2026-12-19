@@ -347,6 +347,8 @@ final class AgentSession: Identifiable {
         remoteID = nil
         openCalls.removeAll()
         permissions.removeAll()
+        // A disconnected session reports nothing, so its last meters must not tick on.
+        quota.removeAll()
         servers.removeAll()
         computerUseServer = nil
         turnStartedAt = nil

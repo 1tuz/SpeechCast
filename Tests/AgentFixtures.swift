@@ -102,6 +102,10 @@ enum FakeACPAgent {
                     case "stuck":
                         reply(id, capabilities(["loadSession": true, "sessionCapabilities": [
                             "close": [String: Any]()]]))
+                    case "quota":
+                        var result = capabilities(["loadSession": true, "quota": [String: Any]()])
+                        result["authMethods"] = [] as [Any]
+                        reply(id, result)
                     case "probe":
                         var result = capabilities([
                             "auth": ["status": [String: Any]()],
@@ -144,9 +148,20 @@ enum FakeACPAgent {
                     let sessionID = ["full": "session-1", "nomodel": "session-n", "auth": "session-a",
                                      "load": "session-l", "resume": "session-r", "basic": "session-b",
                                      "stuck": "session-s", "image": "session-i",
+                                     "quota": "session-q",
                                      "premode": "session-pre", "badmode": "session-bad"][script]
                     guard let sessionID else { exit(1) }
                     var result: [String: Any] = ["sessionId": sessionID]
+                    if script == "quota" {
+                        // The agent's own usage report; only a connected session carries it.
+                        reply(id, result)
+                        write(["jsonrpc": "2.0", "method": "quota/status_update", "params": [
+                            "sessionId": sessionID,
+                            "pools": [["id": "main", "label": "Plan", "meters": [
+                                ["id": "primary", "label": "Prompts", "usedPercent": 36.5,
+                                 "window": "5h"]]]]]])
+                        continue
+                    }
                     if script == "premode" || script == "badmode" {
                         result["modes"] = ["currentModeId": "ask", "availableModes": [
                             ["id": "ask", "name": "Ask"], ["id": "code", "name": "Code"]]]
