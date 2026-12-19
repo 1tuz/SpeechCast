@@ -78495,6 +78495,7 @@
       }
     },
     "github-source-at-ref": {
+      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -138123,7 +138124,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ロールアウト"
+            "value": "展開"
           }
         },
         "ko": {

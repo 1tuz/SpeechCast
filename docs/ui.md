@@ -444,7 +444,7 @@ under a `keyCap` title row — and compose shared faces: `WidgetStatus` (the dot
 Kubernetes and AI cards render from plain-value faces (`KubernetesRolloutFacts`,
 `AgentSessionCardRow`, `AgentUsageCardRow`), so offscreen renders can host them without a
 coordinator. The Kubernetes card's two fact rows share the label column
-`Theme.Widget.factLabelWidth 56`, so the "Pods" and "Rollout" values align whatever they say.
+`Theme.Widget.factLabelWidth 44`, so the "Pods" and "Rollout" values align whatever they say.
 
 ---
 
