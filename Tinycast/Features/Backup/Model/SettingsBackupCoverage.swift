@@ -217,6 +217,9 @@ enum SettingsBackupCoverage {
         AppSettingsKey.notesFolder.rawValue:
             "Names a folder on this Mac; the one a backup lands on may not have it.",
         AppSettingsKey.settingsFileEnabled.rawValue:
-            "Lets a file on this Mac change its settings; an import must not hand that to another."
+            "Lets a file on this Mac change its settings; an import must not hand that to another.",
+        AppSettingsKey.livePreferences.rawValue:
+            "Names the agent adapter, the MCP servers and the Computer Use backend this Mac may launch, "
+            + "with machine-local folders and apps; a flag that grants a capability is never carried by a backup."
     ]
 }

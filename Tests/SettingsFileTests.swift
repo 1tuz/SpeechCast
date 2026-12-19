@@ -45,7 +45,7 @@ struct SettingsFileTests {
             "sections follow the Settings sidebar",
             SettingsFileKey.sections == [
                 "widgets", "general", "appearance", "hyperKey", "calculator", "search", "applications",
-                "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai",
+                "systemSettings", "systemActions", "commands", "quicklinks", "appleShortcuts", "ai", "live",
                 "quickActions", "fileSearch", "fileShelf", "notes", "snippets", "navigation",
                 "windowManagement", "clipboard", "emoji", "calendar", "voice", "extensions"
             ])

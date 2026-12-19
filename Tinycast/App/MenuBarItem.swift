@@ -23,6 +23,7 @@ struct MenuBarMenu: View {
                 AppCore.shared.paletteCoordinator.showPalette(mode: .clipboard)
             }
         }
+        Button("SpeechCast Live") { AppCore.shared.live.toggle() }
         Button("SpeechCast Agents") { AppCore.shared.agents.show() }
         Menu("Focus", systemImage: "timer") {
             if AppCore.shared.focus.isActive {

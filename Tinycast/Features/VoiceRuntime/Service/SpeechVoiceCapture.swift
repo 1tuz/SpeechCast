@@ -9,7 +9,7 @@ import Foundation
 @MainActor
 final class SpeechVoiceCapture {
     enum Owner: Equatable {
-        case voiceAsk, dictation
+        case voiceAsk, dictation, live
     }
 
     struct Handlers {

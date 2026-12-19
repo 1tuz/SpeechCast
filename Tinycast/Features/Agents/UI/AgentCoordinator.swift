@@ -95,6 +95,68 @@ final class AgentCoordinator {
         observeComputerUseChoice()
     }
 
+    private static let liveHarness = AgentHarness(
+        id: "speechcast-live", title: "SpeechCast Live", command: "", arguments: [],
+        baseCommand: nil, installHint: nil, isBuiltIn: false)
+
+    func makeLiveSession() -> AgentSession {
+        loadHistory()
+        let id = UUID()
+        let folder = FileManager.default.homeDirectoryForCurrentUser
+        let now = Date()
+        let record = AgentSessionRecord(id: id, harness: Self.liveHarness.id, folder: folder,
+                                        sessionID: nil, canReconnect: false, title: "SpeechCast Live",
+                                        createdAt: now, updatedAt: now, harnessTitle: "SpeechCast Live")
+        let session = AgentSession(id: id, harness: Self.liveHarness, folder: folder, record: record)
+        observe(session)
+        sessions.append(session)
+        session.liveState(.ready)
+        return session
+    }
+
+    func stageLiveDraft(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        draft += (draft.isEmpty ? "" : "\n\n") + text
+        selection = nil
+        show()
+    }
+
+    /// Sessions Live drives: its panel reports them, so the activity panel stays out of the way.
+    @ObservationIgnored private var liveDriven: Set<UUID> = []
+
+    /// A Live session opens like a new task from the Live picks, minus the composer's own state.
+    func startLiveAgent(_ preferences: LivePreferences) async -> AgentSession? {
+        guard ProcessRole.current == .main,
+              let harness = harnesses.first(where: { $0.id == preferences.agent }) else { return nil }
+        if installations.isEmpty { await scanAdapters() }
+        guard let executable = enabledExecutable(harness) else { return nil }
+        let folder = preferences.folder.isEmpty
+            ? FileManager.default.homeDirectoryForCurrentUser
+            : URL(fileURLWithPath: preferences.folder, isDirectory: true)
+        let granted = Set(preferences.toolServerIDs)
+        var computerUse: AgentMCPServer?
+        if preferences.agentComputerUse, let id = computerServerID,
+           let server = computerServers.first(where: { $0.id == id }) {
+            computerUse = server
+        }
+        let session = AgentSession(harness: harness, folder: folder)
+        observe(session)
+        sessions.insert(session, at: 0)
+        liveDriven.insert(session.id)
+        _ = await session.start(
+            executable: executable, servers: servers.filter { granted.contains($0.id.uuidString) },
+            computerUse: computerUse, worktree: false, prompt: nil, model: nil, mode: nil)
+        return session
+    }
+
+    /// The first Live start may precede the Agents window, so discovery runs on demand.
+    private func scanAdapters() async {
+        rescan()
+        for _ in 0..<200 where scanning {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
     // MARK: - Derived
 
     var selected: AgentSession? { sessions.first { $0.id == selection } }
@@ -485,6 +547,10 @@ final class AgentCoordinator {
         return true
     }
 
+    func toggleLive() {
+        core.live.toggle()
+    }
+
     func showSettings() {
         core.settingsCoordinator.showSettings(tab: .agents)
     }
@@ -562,7 +628,7 @@ final class AgentCoordinator {
     /// A removed adapter's records wait in `retainedRecords`; re-adding relinks.
     private func relinkRetainedRecords() {
         guard loaded, !retainedRecords.isEmpty else { return }
-        let adapters = core.agentSettings.configuration.all
+        let adapters = core.agentSettings.configuration.all + [Self.liveHarness]
         let plan = AgentSessionRecord.restorePlan(
             records: retainedRecords, adapterIDs: Set(adapters.map(\.id)))
         guard !plan.restorable.isEmpty else { return }
@@ -989,6 +1055,7 @@ final class AgentCoordinator {
     }
 
     func cancel(_ session: AgentSession) {
+        if session.isLive { core.live.stop(); return }
         session.cancel()
     }
 
@@ -999,6 +1066,7 @@ final class AgentCoordinator {
     }
 
     func close(_ session: AgentSession) async {
+        if session.isLive { core.live.stop(); return }
         await session.close()
     }
 
@@ -1017,6 +1085,7 @@ final class AgentCoordinator {
 
     /// Forgetting deletes the transcript, so it asks first like every irreversible action.
     func forget(_ session: AgentSession) async {
+        guard !session.isLive || !session.liveActive else { return }
         guard await core.confirm(
             title: String(localized: "Forget this session?"),
             message: String(
@@ -1027,6 +1096,7 @@ final class AgentCoordinator {
 
     /// Forget wins over a scheduled or in-save transcript write, so no orphan file returns.
     func forgetConfirmed(_ session: AgentSession) async {
+        guard !session.isLive || !session.liveActive else { return }
         session.stop()
         selectionTasks[session.id]?.task.cancel()
         selectionTasks[session.id] = nil
@@ -1139,7 +1209,9 @@ final class AgentCoordinator {
             scheduleSave(of: session)
             // Connecting counts: a session is out of the user's hands from the first handshake.
             activity.update(
-                sessions.filter { $0.state.isBusy || $0.isConnecting },
+                sessions.filter {
+                    !$0.isLive && !liveDriven.contains($0.id) && ($0.state.isBusy || $0.isConnecting)
+                },
                 open: { [weak self] in self?.show($0) },
                 cancel: { [weak self] in self?.cancel($0) })
         }
@@ -1208,7 +1280,7 @@ final class AgentCoordinator {
                 let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
                 // Read after the await: a store edit mid-load must not plan on a stale set.
-                let adapters = core.agentSettings.configuration.all
+                let adapters = core.agentSettings.configuration.all + [Self.liveHarness]
                 let plan = AgentSessionRecord.restorePlan(
                     records: snapshot.records, adapterIDs: Set(adapters.map(\.id)))
                 retainedRecords = plan.retained
@@ -1224,6 +1296,7 @@ final class AgentCoordinator {
                 }
                 reorderSessions()
                 loaded = true
+                for session in sessions where session.isLive { scheduleSave(of: session) }
             } catch {
                 self?.historyError = error.localizedDescription
             }

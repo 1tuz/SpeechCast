@@ -107,7 +107,17 @@ final class DialogController: NSObject, NSWindowDelegate {
         return state.text
     }
 
+    /// A caller that stops waiting takes its question off screen with the cancel answer.
     private func present(_ request: DialogRequest) async -> Int {
+        let cancelIndex = request.cancelIndex
+        return await withTaskCancellationHandler {
+            await show(request)
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish(cancelIndex) }
+        }
+    }
+
+    private func show(_ request: DialogRequest) async -> Int {
         guard continuation == nil else { return request.cancelIndex }
         return await withCheckedContinuation { continuation in
             self.continuation = continuation

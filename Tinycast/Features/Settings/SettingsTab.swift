@@ -1,7 +1,7 @@
 enum SettingsTab: CaseIterable, Identifiable {
     case general, applications, systemSettings, systemActions, commands, quicklinks, appleShortcuts,
         fallbacks, clipboard, snippets, fileSearch, fileShelf, windowManagement, navigation, notes, calendar, focus,
-        widgets, emoji, voice, ai, agents, quickActions, extensions, permissions, backup, about
+        widgets, emoji, voice, ai, agents, live, quickActions, extensions, permissions, backup, about
     /// The case, never an index: a selectable `List` flattens section and row IDs together.
     var id: Self { self }
 
@@ -35,6 +35,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .voice: "voice"
         case .ai: "ai"
         case .agents: "agents"
+        case .live: "live"
         case .quickActions: "quick-actions"
         case .extensions: "extensions"
         case .permissions: "permissions"
@@ -55,6 +56,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .fallbacks: return String(localized: "Fallbacks")
         case .ai: return String(localized: "AI")
         case .agents: return String(localized: "Agents")
+        case .live: return String(localized: "Live")
         case .quickActions: return String(localized: "Quick Actions")
         case .fileSearch: return String(localized: "File Search")
         case .fileShelf: return String(localized: "File Shelf")
@@ -87,6 +89,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .fallbacks: return "arrow.turn.down.right"
         case .ai: return "sparkles"
         case .agents: return "chevron.left.forwardslash.chevron.right"
+        case .live: return "waveform"
         case .quickActions: return "wand.and.sparkles"
         case .fileSearch: return "doc.text.magnifyingglass"
         case .fileShelf: return "tray"
@@ -112,7 +115,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .general, .systemSettings, .fallbacks, .about: return .gray
         case .commands, .navigation: return .graphite
         case .permissions, .quicklinks, .fileSearch, .fileShelf: return .blue
-        case .applications, .agents, .backup: return .cyan
+        case .applications, .agents, .live, .backup: return .cyan
         case .windowManagement: return .mint
         case .extensions: return .green
         case .notes: return .yellow
@@ -153,7 +156,7 @@ enum SettingsSection: CaseIterable, Identifiable {
             // Everyday tools first; AI, agents and extensions are opt-in extras.
             return [
                 .clipboard, .snippets, .fileSearch, .fileShelf, .windowManagement, .navigation, .notes,
-                .calendar, .focus, .widgets, .emoji, .voice, .ai, .agents, .quickActions, .extensions
+                .calendar, .focus, .widgets, .emoji, .voice, .ai, .agents, .live, .quickActions, .extensions
             ]
         case .advanced: return [.backup, .about]
         }

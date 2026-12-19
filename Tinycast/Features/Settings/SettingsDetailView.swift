@@ -17,6 +17,7 @@ struct SettingsDetailView: View {
             case .fallbacks: FallbacksSettingsView()
             case .ai: AISettingsView()
             case .agents: AgentsSettingsView()
+            case .live: LiveSettingsView()
             case .quickActions: QuickActionsSettingsView()
             case .fileSearch: FileSearchSettingsView()
             case .fileShelf: FileShelfSettingsView()

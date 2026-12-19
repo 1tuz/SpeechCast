@@ -182,6 +182,9 @@ final class LauncherCoordinator {
         case .speechCastAgents:
             dismissPalette()
             core.agents.show()
+        case .speechCastLive:
+            dismissPalette()
+            core.live.toggle()
         case .agentVoiceTask:
             dismissPalette()
             core.agents.toggleVoiceTask()

@@ -15,6 +15,12 @@ struct SettingsAnchor: Hashable, Codable, Sendable {
 
 // Named `<pane><Section>` throughout, so the constant for a section is always guessable from it.
 extension SettingsAnchor {
+    static let liveAgent = Self(tab: .live, title: "Agent")
+    static let liveVoice = Self(tab: .live, title: "Voice")
+    static let liveLocal = Self(tab: .live, title: "Local Commands")
+    static let livePrivacy = Self(tab: .live, title: "Privacy")
+    static let liveDiagnostics = Self(tab: .live, title: "Diagnostics")
+    static let liveShortcuts = Self(tab: .live, title: "Shortcuts")
     static let generalGlobalShortcuts = Self(tab: .general, title: "Global Shortcuts")
     static let generalSearch = Self(tab: .general, title: "Search")
     static let generalHyperKey = Self(tab: .general, title: "Hyper Key")

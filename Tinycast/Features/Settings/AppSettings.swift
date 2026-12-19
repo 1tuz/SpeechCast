@@ -402,6 +402,14 @@ final class AppSettings {
     var mcpEnabled: Bool {
         didSet { defaults.set(mcpEnabled, forKey: Key.mcpEnabled.rawValue) }
     }
+    var livePreferences: LivePreferences {
+        didSet {
+            if let data = try? JSONEncoder().encode(livePreferences) {
+                defaults.set(data, forKey: Key.livePreferences.rawValue)
+            }
+        }
+    }
+
     var agentComputerUse: String {
         didSet { defaults.set(agentComputerUse, forKey: Key.agentComputerUse.rawValue) }
     }
@@ -832,6 +840,7 @@ final class AppSettings {
         case .hideCurrentEvent: adopt(\.hideCurrentEvent, from: stored)
         case .aiEnabled: adopt(\.aiEnabled, from: stored)
         case .agentComputerUse: adopt(\.agentComputerUse, from: stored)
+        case .livePreferences: adopt(\.livePreferences, from: stored)
         case .mcpEnabled: adopt(\.mcpEnabled, from: stored)
         case .quickActionsEnabled: adopt(\.quickActionsEnabled, from: stored)
         case .dictationEnabled: adopt(\.dictationEnabled, from: stored)
@@ -999,6 +1008,8 @@ final class AppSettings {
         notesFolder = defaults.string(forKey: Key.notesFolder.rawValue)
         aiEnabled = defaults.bool(forKey: Key.aiEnabled.rawValue)
         agentComputerUse = defaults.string(forKey: Key.agentComputerUse.rawValue) ?? ""
+        livePreferences = defaults.data(forKey: Key.livePreferences.rawValue)
+            .flatMap { try? JSONDecoder().decode(LivePreferences.self, from: $0) } ?? LivePreferences()
         dictationEnabled = defaults.bool(forKey: Key.dictationEnabled.rawValue)
         dictationModel = defaults.string(forKey: Key.dictationModel.rawValue) ?? ""
         // Cleanup defaults on, so absence must be distinguished from a stored `false`.

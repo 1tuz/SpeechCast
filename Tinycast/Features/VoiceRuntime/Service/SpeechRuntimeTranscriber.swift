@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 final class SpeechRuntimeTranscriber {
     var onFinal: ((String) -> Void)?
+    var onFailure: ((String) -> Void)?
     private let http = SpeechRuntimeHTTP()
     private var stream: String?
     private var upload = Data()
@@ -37,7 +38,14 @@ final class SpeechRuntimeTranscriber {
         self.stream = stream
         polling = Task { [weak self] in
             guard let self else { return }
-            try await self.pollEvents(stream: stream, generation: generation)
+            do {
+                try await self.pollEvents(stream: stream, generation: generation)
+            } catch {
+                if generation == self.generation, !(error is CancellationError) {
+                    self.onFailure?(error.localizedDescription)
+                }
+                throw error
+            }
         }
     }
 
@@ -45,7 +53,9 @@ final class SpeechRuntimeTranscriber {
         guard stream != nil, !isFinishing, uploadFailure == nil, !data.isEmpty else { return }
         // Do not drop packets on a slow server: fail explicitly instead of corrupting the transcript.
         if pendingBytes + upload.count + data.count > 4 * 16_000 * 4 {
-            uploadFailure = SpeechVoiceFailure(detail: "Speech Runtime audio upload fell behind by four seconds")
+            let error = SpeechVoiceFailure(detail: "Speech Runtime audio upload fell behind by four seconds")
+            uploadFailure = error
+            onFailure?(error.localizedDescription)
             return
         }
         upload.append(data)
@@ -60,13 +70,21 @@ final class SpeechRuntimeTranscriber {
         let previous = uploadTail
         let generation = self.generation
         uploadTail = Task { [weak self] in
-            try await previous?.value
-            guard !Task.isCancelled, let self, generation == self.generation else {
-                throw CancellationError()
+            do {
+                try await previous?.value
+                guard !Task.isCancelled, let self, generation == self.generation else {
+                    throw CancellationError()
+                }
+                try await self.http.audio(stream, pcm: data)
+                guard generation == self.generation else { throw CancellationError() }
+                self.pendingBytes -= data.count
+            } catch {
+                if let self, generation == self.generation, !(error is CancellationError), self.uploadFailure == nil {
+                    self.uploadFailure = error
+                    self.onFailure?(error.localizedDescription)
+                }
+                throw error
             }
-            try await self.http.audio(stream, pcm: data)
-            guard generation == self.generation else { throw CancellationError() }
-            self.pendingBytes -= data.count
         }
     }
 

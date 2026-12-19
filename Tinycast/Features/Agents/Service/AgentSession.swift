@@ -65,6 +65,49 @@ final class AgentSession: Identifiable {
         options = restored?.options
     }
 
+    var isLive: Bool { harness.id == "speechcast-live" }
+    private(set) var liveActive = false
+
+    func liveUser(_ text: String) {
+        guard isLive else { return }
+        transcript.userDidSend(text)
+        changed()
+    }
+
+    func liveReply(_ text: String) {
+        guard isLive else { return }
+        transcript.apply(.agentMessage(id: UUID().uuidString, .text(text)))
+        transcript.endTurn()
+        changed()
+    }
+
+    func liveTool(id: String, title: String, finished: Bool, failed: Bool) {
+        guard isLive, let call = ACPToolCall(.object([
+            "toolCallId": .string(id), "title": .string(title),
+            "status": .string(failed ? "failed" : finished ? "completed" : "in_progress")
+        ])) else { return }
+        transcript.apply(.toolCall(call))
+        updateActivity()
+        changed()
+    }
+
+    func liveState(_ state: AgentSessionState) {
+        guard isLive else { return }
+        liveActive = true
+        settledState = state
+        updateActivity()
+        changed()
+    }
+
+    func liveEnd() {
+        guard isLive else { return }
+        transcript.endTurn()
+        liveActive = false
+        settledState = .idle
+        clearActivity()
+        changed()
+    }
+
     var state: AgentSessionState {
         switch settledState {
         case .running:
@@ -588,6 +631,7 @@ final class AgentSession: Identifiable {
     }
 
     private func changed() {
+        if isLive { record?.updatedAt = Date() }
         onChange?()
     }
 

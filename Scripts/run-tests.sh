@@ -834,6 +834,17 @@ run UpdateCheckTests       Tinycast/Features/Updates/Model/*.swift \
                            Tinycast/Features/Updates/Service/UpdateCheckStore.swift \
                            Tinycast/Platform/AppPaths.swift
 run FocusProfileTests  Tinycast/Features/Focus/Model/FocusProfile.swift
+run LiveIntentTests Tinycast/Features/Live/Model/LiveIntent.swift Tinycast/Features/Live/Model/LiveScope.swift Tinycast/Features/Live/Model/LiveElement.swift
+run LiveBargeInTests Tinycast/Features/Live/Model/LiveBargeInDetector.swift
+run LiveRoutingTests Tinycast/Features/Live/Model/LiveRouting.swift \
+                       Tinycast/Features/Live/Model/LivePreferences.swift \
+                       Tinycast/Features/Live/Model/LiveIntent.swift \
+                       Tinycast/Features/Live/Model/LiveScope.swift \
+                       Tinycast/Features/Live/Model/LiveElement.swift
+run LiveSpeechTextTests Tinycast/Features/Live/Model/LiveSpeechText.swift \
+                           Tinycast/Features/Live/Model/LiveConsent.swift \
+                           Tinycast/Features/Agents/Model/AgentMCPServer.swift \
+                           Tinycast/Features/Agents/Model/AgentComputerUseConsent.swift
 
 agentSupport=(Tinycast/Features/AI/Model/JSONValue.swift Tinycast/Platform/ProcessExit.swift
               Tinycast/Platform/ExecutableLocator.swift)

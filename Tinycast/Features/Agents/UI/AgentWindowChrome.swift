@@ -123,6 +123,9 @@ final class AgentWindowChrome: NSObject, WindowChrome, NSToolbarDelegate {
     /// Window level only: a session's own actions stay on its header and its sidebar row.
     private func menu() -> NSMenu {
         let menu = NSMenu()
+        menu.addItem(ClosureMenuItem(String(localized: "SpeechCast Live"), symbol: "waveform.circle.fill") {
+            self.coordinator.toggleLive()
+        })
         if let session = coordinator.selected, session.isRunning {
             menu.addItem(
                 ClosureMenuItem(String(localized: "Stop"), symbol: "stop.fill", key: ".") {

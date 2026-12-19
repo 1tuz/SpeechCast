@@ -44,7 +44,7 @@ enum DeepLinkConsentPolicy {
     /// No `default`, so a new command has to be classed before it builds.
     private static func requiresConsent(_ id: CommandID) -> Bool {
         switch id {
-        case .agentVoiceTask, .fixGrammar, .rewrite, .translate, .summarize, .pasteSequentially, .openCamera,
+        case .speechCastLive, .agentVoiceTask, .fixGrammar, .rewrite, .translate, .summarize, .pasteSequentially, .openCamera,
             .joinNextMeeting, .copyMeetingLink, .openInCalendar, .captureWindowLayout, .openInBrowser,
             .runShellCommand, .switchToPreviousRoom, .tidyCurrentRoom, .quit, .focusTime,
             .base64Decode, .base64Encode, .convertCase, .convertColor, .formatJSON, .generateLoremIpsum,

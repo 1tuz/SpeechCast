@@ -108,7 +108,7 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + fileShelf + windowManagement
-        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + agents + quickActions + extensions
+        + navigation + notes + calendar + focus + widgets + emoji + voice + ai + agents + live + quickActions + extensions
         + permissions + backup + about
 
     private static let general: [SettingsSearchEntry] = [
@@ -368,6 +368,19 @@ enum SettingsSearchCatalog {
         .init(
             group: .agentsDiagnostics, "Diagnostics",
             keywords: ["check", "handshake", "reachable", "probe", "capabilities"])
+    ]
+
+    private static let live: [SettingsSearchEntry] = [
+        .init(pane: .live, keywords: ["assistant", "continuous", "listening", "barge-in", "speak", "interrupt"]),
+        .init(group: .liveAgent, "Agent", keywords: ["acp", "adapter", "codex", "claude", "opencode", "harness"]),
+        .init(group: .liveAgent, "Working Folder", keywords: ["project", "directory", "cwd"]),
+        .init(group: .liveAgent, "Mac Control", keywords: ["computer use", "peekaboo", "freefall", "screen", "click"]),
+        .init(group: .liveAgent, "Tools", keywords: ["mcp", "server", "grant"]),
+        .init(group: .liveVoice, "Voice", keywords: ["speech", "recognition", "model", "language", "microphone", "timeout"]),
+        .init(group: .liveLocal, "Local Commands", keywords: ["guide", "background", "dry run", "target", "allow", "block"]),
+        .init(group: .livePrivacy, "Privacy", keywords: ["confirm", "consent", "history", "drafts", "sensitive"]),
+        .init(group: .liveDiagnostics, "Diagnostics", keywords: ["check", "status", "version", "install", "connection"]),
+        .init(group: .liveShortcuts, "Live commands", keywords: ["shortcut", "launcher"])
     ]
 
     private static let quickActions: [SettingsSearchEntry] = [

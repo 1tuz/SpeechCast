@@ -4,6 +4,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
     /// The palette's chat keeps the id it shipped with, so its hotkeys and fallback still reach it.
     case quickAI = "command:ai-chat"
     case speechCastAgents = "command:speechcast-agents"
+    case speechCastLive = "command:speechcast-live"
     case agentVoiceTask = "command:agent-voice-task"
     case aiChat = "command:ai-chat-window"
     case fixGrammar = "command:fix-grammar"
@@ -99,6 +100,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         switch self {
         case .quickAI: return "Quick AI"
         case .speechCastAgents: return "SpeechCast Agents"
+        case .speechCastLive: return "SpeechCast Live"
         case .agentVoiceTask: return "Dictate Agent Task"
         case .aiChat: return "AI Chat"
         case .fixGrammar: return "Fix Grammar"
@@ -170,6 +172,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         switch self {
         case .quickAI: return "sparkles"
         case .speechCastAgents: return "terminal.fill"
+        case .speechCastLive: return "waveform.circle.fill"
         case .agentVoiceTask: return "mic.fill"
         case .aiChat: return "bubble.left.and.bubble.right.fill"
         case .fixGrammar: return BuiltInQuickAction.fixGrammar.symbol
@@ -236,7 +239,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
 
     var tint: IconTint {
         switch self {
-        case .quickAI, .aiChat, .speechCastAgents, .agentVoiceTask: return .purple
+        case .quickAI, .aiChat, .speechCastAgents, .speechCastLive, .agentVoiceTask: return .purple
         case .fixGrammar, .rewrite, .translate, .summarize, .clipboardHistory, .pasteSequentially:
             return .indigo
         case .calculatorHistory, .checkForUpdates: return .green
@@ -321,6 +324,7 @@ enum CommandID: String, CaseIterable, Codable, Sendable {
         case .quickAI: ["ai"]
         case .aiChat: ["chat"]
         case .speechCastAgents: ["agents", "acp"]
+        case .speechCastLive: ["live", "voice", "голос", "freefall"]
         case .agentVoiceTask: ["agents", "voice", "computer use"]
         default: []
         }

@@ -71,6 +71,7 @@ final class AppCore {
     let aiSettings = AISettingsStore(
         environmentStore: .keychain,
         isAppleIntelligenceAvailable: { AppleIntelligenceProvider.status().isAvailable })
+    @ObservationIgnored private(set) lazy var live = LiveCoordinator(core: self)
     @ObservationIgnored private(set) lazy var agents = AgentCoordinator(core: self)
     @ObservationIgnored private(set) lazy var agentSettings = AgentSettingsStore()
     let mcpSettings = MCPSettingsStore()
@@ -488,6 +489,10 @@ final class AppCore {
                 showMessage(String(localized: "Updated to SpeechCast \(version.description)"))
             }
         }
+        #if DEBUG
+        // A verification run starts Live from its environment; no shipped build reads it.
+        if ProcessInfo.processInfo.environment["SPEECHCAST_LIVE_AUTOSTART"] == "1" { live.toggle() }
+        #endif
         openPendingURLs()
     }
 
@@ -706,6 +711,7 @@ final class AppCore {
         snippetListener.stop()
         snippetsStore.stop()
         aiChats.reset()
+        live.stop()
         agents.stop()
         chatGPTSubscription.stop()
         mcpOAuth.stop()

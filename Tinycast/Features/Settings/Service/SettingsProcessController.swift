@@ -58,6 +58,8 @@ final class SettingsProcessController {
         link.onClose = { [weak self] error in self?.didClose(error: error) }
         self.link = link
         self.mirror = mirror
+        // The panes read adapter facts the Agents window would otherwise be first to discover.
+        core.agents.rescan()
         link.start()
         mirror.start()
         show(request)

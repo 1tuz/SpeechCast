@@ -37,6 +37,10 @@ final class MCPServerConnection {
             let transport = try makeTransport()
             self.transport = transport
             try await transport.connect()
+            guard self.generation == generation, !Task.isCancelled else {
+                transport.close()
+                return
+            }
             _ = try await transport.request("initialize", Self.handshake)
             guard self.generation == generation, !Task.isCancelled else { return }
             try transport.notify("notifications/initialized", nil)

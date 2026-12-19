@@ -18,7 +18,7 @@ final class SpeechVoiceMicrophone {
         self.inputAvailable = inputAvailable
     }
 
-    func start() async throws {
+    func start(voiceProcessing: Bool = false) async throws {
         stop()
         epoch &+= 1
         let mine = epoch
@@ -38,6 +38,7 @@ final class SpeechVoiceMicrophone {
             throw SpeechVoiceFailure(detail: "No microphone available")
         }
         try engine.start(
+            voiceProcessing: voiceProcessing,
             deliver: { [weak self] data, level in
                 Task { @MainActor [weak self] in self?.onAudio?(data, level) }
             },
@@ -59,12 +60,14 @@ final class SpeechVoiceAudioEngine: @unchecked Sendable {
     private var configurationObserver: NSObjectProtocol?
 
     func start(
+        voiceProcessing: Bool = false,
         deliver: @escaping @Sendable (Data, Float) -> Void,
         onDeviceLost: @escaping @Sendable () -> Void
     ) throws {
         stop()
         let audioEngine = AVAudioEngine()
         let input = audioEngine.inputNode
+        if voiceProcessing { try? input.setVoiceProcessingEnabled(true) }
         let inputFormat = input.outputFormat(forBus: 0)
         guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
               let targetFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
