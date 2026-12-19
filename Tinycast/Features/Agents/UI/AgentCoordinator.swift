@@ -1001,8 +1001,19 @@ final class AgentCoordinator {
         await session.rename(title)
     }
 
-    /// Forget wins over a scheduled or in-save transcript write, so no orphan file returns.
+    /// Forgetting deletes the transcript and cannot be undone, so it asks first, like every
+    /// other irreversible action; Remove Worktree already confirmed and goes straight to the purge.
     func forget(_ session: AgentSession) async {
+        guard await core.confirm(
+            title: String(localized: "Forget this session?"),
+            message: String(
+                localized: "Its transcript is deleted from this Mac and cannot be recovered."),
+            symbol: "trash", confirmTitle: String(localized: "Forget")) else { return }
+        await forgetConfirmed(session)
+    }
+
+    /// Forget wins over a scheduled or in-save transcript write, so no orphan file returns.
+    func forgetConfirmed(_ session: AgentSession) async {
         session.stop()
         selectionTasks[session.id]?.task.cancel()
         selectionTasks[session.id] = nil
@@ -1032,7 +1043,7 @@ final class AgentCoordinator {
             guard !session.state.isBusy, !session.isConnected, sessions.contains(where: { $0 === session }) else { return }
             do {
                 try await AgentWorkspace.remove(folder: session.folder, id: session.id)
-                await forget(session)
+                await forgetConfirmed(session)
             } catch {
                 historyError = error.localizedDescription
             }

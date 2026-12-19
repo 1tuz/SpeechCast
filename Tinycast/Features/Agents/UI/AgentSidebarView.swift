@@ -135,7 +135,7 @@ struct AgentSessionActions: View {
                 Task { await coordinator.close(session) }
             }
         } else {
-            Button("Forget Session", systemImage: "trash", role: .destructive) {
+            Button("Forget Session…", systemImage: "trash", role: .destructive) {
                 Task { await coordinator.forget(session) }
             }
         }
