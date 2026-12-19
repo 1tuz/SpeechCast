@@ -9,7 +9,7 @@ final class AgentCoordinator {
     private unowned let core: AppCore
     private let window: AppWindowController
     private let store = AgentSessionStore()
-    private let activity = AgentActivityPanel()
+    private let activity = AgentActivityController()
 
     /// Active first, then by recency; the sidebar and the widgets read it in this order.
     private(set) var sessions: [AgentSession] = []
@@ -50,6 +50,9 @@ final class AgentCoordinator {
     private(set) var isConfirming = false
     var recordingTask: Bool { core.speechVoice.recordingTask }
 
+    /// The interim transcript while the composer's dictation records; the final text lands later.
+    var voiceTranscript: String { core.speechVoice.transcript }
+
     var computerServerID: UUID? {
         get { computerServers.first { $0.name == core.settings.agentComputerUse }?.id }
         set { core.settings.agentComputerUse = computerServers.first { $0.id == newValue }?.name ?? "" }
@@ -74,6 +77,8 @@ final class AgentCoordinator {
     @ObservationIgnored private var probeTransport: ACPTransport?
     @ObservationIgnored private var gitCheck: (path: String, isRepository: Bool)?
     @ObservationIgnored private var detected: [AgentMCPServer] = []
+    /// One owned task per session: a newer choice cancels the older request.
+    @ObservationIgnored private var selectionTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private static let saveDelay = Duration.milliseconds(500)
 
     init(core: AppCore) {
@@ -127,9 +132,12 @@ final class AgentCoordinator {
     /// The capability facts behind one composer; the pure state decides what may show.
     func composerState(in session: AgentSession?) -> AgentComposerState {
         if let session {
+            // A stored session's live grants were emptied by stop(); the record still holds them.
+            let hasComputerUse = session.computerUseServer != nil
+                || session.record?.computerUseServer != nil
             return AgentComposerState.make(
                 report: nil, state: session.state, options: session.options,
-                capabilities: session.capabilities, hasComputerServers: session.computerUseServer != nil,
+                capabilities: session.capabilities, hasComputerServers: hasComputerUse,
                 isGitRepository: false, draft: drafts[session.id] ?? "",
                 isRecording: false, isConfirming: false)
         }
@@ -250,7 +258,15 @@ final class AgentCoordinator {
         _ composer: AgentComposerState, in session: AgentSession?
     ) -> AgentToolsMenu.Facts? {
         guard composer.grantsAreEditable else {
-            let granted = session?.servers ?? []
+            // A stored session's live list was emptied by stop(); its record holds the truth.
+            let granted: [AgentMCPServer]
+            if let session {
+                granted = session.isConnected
+                    ? session.servers
+                    : session.record?.servers ?? session.servers
+            } else {
+                granted = []
+            }
             return AgentToolsMenu.Facts(
                 rows: granted.map(Self.toolRow(isOn: true, onToggle: nil)),
                 notice: granted.isEmpty
@@ -279,13 +295,17 @@ final class AgentCoordinator {
     ) -> AgentComputerUseMenu.Facts? {
         guard composer.showsComputerUse else { return nil }
         guard composer.grantsAreEditable else {
-            guard let session, let name = session.computerUseServer,
+            // A stored session's live grants were emptied by stop(); its record holds the truth.
+            guard let session,
+                let name = session.computerUseServer ?? session.record?.computerUseServer,
                 let granted = session.servers.first(where: { $0.name == name })
+                    ?? session.record?.servers?.first(where: { $0.name == name })
             else { return nil }
             return AgentComputerUseMenu.Facts(rows: [
                 .init(server: .init(id: granted.id, name: granted.name, command: granted.command),
                       isOn: true, onSelect: nil)
-            ])
+            ], screenRecording: Permissions.hasScreenRecording(),
+               accessibility: Permissions.isAccessibilityTrusted())
         }
         return AgentComputerUseMenu.Facts(
             rows: computerServers.map { server in
@@ -293,7 +313,9 @@ final class AgentCoordinator {
                     server: .init(id: server.id, name: server.name, command: server.command),
                     isOn: computerServerID == server.id,
                     onSelect: { [weak self] _, added in self?.toggleComputerServer(server.id, added) })
-            })
+            },
+            screenRecording: Permissions.hasScreenRecording(),
+            accessibility: Permissions.isAccessibilityTrusted())
     }
 
     private static func toolRow(
@@ -407,6 +429,13 @@ final class AgentCoordinator {
         else { return nil }
         let enabled = core.agentSettings.configuration.resolved().contains { $0.id == session.harness.id }
         return enabled ? "Adapter not installed" : "Adapter off"
+    }
+
+    /// The recorded grants still eligible today; nil leaves Resume with no tools to offer.
+    func reconnectOffer(for session: AgentSession) -> AgentReconnectOffer? {
+        guard canResume(session) else { return nil }
+        return AgentReconnectPolicy.offer(
+            for: session.record, availableServers: servers, availableComputerUse: computerServers)
     }
 
     // MARK: - The window
@@ -706,11 +735,13 @@ final class AgentCoordinator {
         var computerUse: AgentMCPServer?
         if let computerServerID {
             guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
-            let command = ([server.command] + server.arguments).joined(separator: " ")
             isConfirming = true
             let confirmed = await core.confirm(
                 title: String(localized: "This session can see and control your Mac."),
-                message: [harness.title, folder.path, command].joined(separator: "\n"),
+                message: AgentComputerUseConsent.message(
+                    harness: harness.title, folder: folder.path, server: server,
+                    screenRecording: Permissions.hasScreenRecording(),
+                    accessibility: Permissions.isAccessibilityTrusted()),
                 symbol: "desktopcomputer", confirmTitle: String(localized: "Allow once"),
                 tone: .neutral, confirmRole: .standard)
             isConfirming = false
@@ -771,8 +802,6 @@ final class AgentCoordinator {
             try await session.select(mode: id)
         }
     }
-
-    @ObservationIgnored private var selectionTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
 
     /// One owned task per session: a newer choice cancels the older request, so two rapid
     /// choices cannot arrive out of order, and a forgotten session never grows a failure row.
@@ -893,29 +922,39 @@ final class AgentCoordinator {
         return draftImages[id] ?? []
     }
 
-    private static func refusalMessage(for outcome: ChatAttachmentReader.Outcome) -> String {
-        guard case .failed(let refusal) = outcome else { return "" }
-        return refusal.message
-    }
-
+    /// A resume never re-grants silently: the reconnect bar passes the user's choice, and a
+    /// Computer Use choice confirms exactly as a new task does before anything is sent.
     func resume(_ session: AgentSession, servers granted: [AgentMCPServer] = [],
                 computerUse: AgentMCPServer? = nil) async {
         guard ProcessRole.current == .main, session.record?.sessionID != nil,
+            !session.isConnected, !session.isRunning,
             let executable = enabledExecutable(session.harness)
         else { return }
         if let computerUse {
-            let command = ([computerUse.command] + computerUse.arguments).joined(separator: " ")
-            guard await core.confirm(
+            isConfirming = true
+            let confirmed = await core.confirm(
                 title: String(localized: "This session can see and control your Mac."),
-                message: [session.harness.title, session.folder.path, command].joined(separator: "\n"),
+                message: AgentComputerUseConsent.message(
+                    harness: session.harness.title, folder: session.folder.path, server: computerUse,
+                    screenRecording: Permissions.hasScreenRecording(),
+                    accessibility: Permissions.isAccessibilityTrusted()),
                 symbol: "desktopcomputer", confirmTitle: String(localized: "Allow once"),
-                tone: .neutral, confirmRole: .standard),
-                !Task.isCancelled, enabledExecutable(session.harness) == executable
+                tone: .neutral, confirmRole: .standard)
+            isConfirming = false
+            // Everything the dialog could have outlived is asked for again before granting.
+            guard confirmed, !Task.isCancelled, enabledExecutable(session.harness) == executable,
+                session.record?.sessionID != nil, !session.isConnected, !session.isRunning,
+                granted.allSatisfy({ server in servers.contains(where: { $0.id == server.id }) }),
+                computerServers.contains(where: { $0.id == computerUse.id })
             else { return }
         }
-        _ = await session.start(executable: executable, servers: granted + (computerUse.map { [$0] } ?? []),
-                                computerUse: computerUse, worktree: false, prompt: nil, model: nil,
-                                mode: nil)
+        let resumed = granted + (computerUse.map { [$0] } ?? [])
+        let promptWentOut = await session.start(
+            executable: executable, servers: resumed, computerUse: computerUse, worktree: false,
+            prompt: nil, model: nil, mode: nil)
+        if promptWentOut, resumed.isEmpty {
+            session.note(.info(String(localized: "This session runs without extra MCP servers.")))
+        }
     }
 
     func cancel(_ session: AgentSession) {
@@ -1019,6 +1058,7 @@ final class AgentCoordinator {
         }
         probeWorker?.cancel()
         probeWorker = nil
+        activity.stop()
         indexSave?.cancel()
         for save in transcriptSaves.values { save.task.cancel() }
         transcriptSaves.removeAll()
@@ -1038,7 +1078,11 @@ final class AgentCoordinator {
             guard let self, let session else { return }
             reorderSessions()
             scheduleSave(of: session)
-            activity.update(sessions.filter { $0.isBusy }) { [weak self] in self?.show($0) }
+            // Connecting counts: a session is out of the user's hands from the first handshake.
+            activity.update(
+                sessions.filter { $0.isBusy || $0.isConnecting },
+                open: { [weak self] in self?.show($0) },
+                cancel: { [weak self] in self?.cancel($0) })
         }
     }
 

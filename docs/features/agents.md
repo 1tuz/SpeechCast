@@ -106,8 +106,14 @@ ACP entry point for ZCode, so it is not listed. The GLM agent is independent of 
 
 With AI and MCP enabled, select local stdio servers explicitly for a new session. Eligible servers
 have Always Allow trust and no configured environment keys. No Keychain credentials are supplied.
-Removing or disabling a selected server stops the session that received it. A resumed session
-receives an empty server list. Harnesses may independently use their own configured servers.
+Removing or disabling a selected server stops the session that received it. Resuming a stored
+session asks what to reconnect: the bar above the composer lists the recorded grants that are
+still eligible — matched by name and command — with "Resume" (the offered tools) and "Resume
+Without Tools". Nothing is re-granted that is no longer eligible, and a Computer Use choice
+confirms exactly as a new task does. A resumed session that receives no servers says so once in
+a status row. A stored session's Tools and Computer Use menus read the record, so a session that
+ran with tools keeps stating them after it closes. Harnesses may independently use their own
+configured servers.
 
 AI Sessions shows the manager's sessions and any context usage reported through ACP `usage_update`.
 AI Usage separates connected session contexts from fresh ChatGPT and Claude plan windows supplied
@@ -123,21 +129,31 @@ SpeechCast keeps its own session transport and delegates model and tool executio
 ## Voice tasks and Computer Use
 
 Choose **Dictate Agent Task** in the launcher or set its shortcut in Settings › Agents › Shortcuts.
-Press once to record and again to finish. The microphone button uses the same flow. Enable AI and
-Voice Ask and configure Speech Runtime first. Recognition uses the existing capture owner and
-microphone permissions. The transcript goes to the new-task draft for review, or to the selected
-session's draft when one is selected. It bypasses command matching, Quick AI auto-send and
-dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
+Press once to record and again to finish. The microphone button uses the same flow and turns into
+Stop while recording. Enable AI and Voice Ask and configure Speech Runtime first. Recognition uses
+the existing capture owner and microphone permissions. While recording, the composer shows the
+interim transcript in a listening strip above the field; the interim text is never sent, staged or
+committed to the draft — the finished transcript goes to the new-task draft for review, or to the
+selected session's draft when one is selected. It bypasses command matching, Quick AI auto-send
+and dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
+No voice phrase starts a task or a dictation; the phrase "покажи агентов" only opens the Agents
+window, like any other built-in voice command.
 
 Computer Use is the feature's name everywhere SpeechCast offers it; "Mac control" is only the
 per-call badge marking an action a backend took. With AI and MCP enabled, choose one Computer Use
 server in Settings › Agents › Computer Use. The default is Off, and the pane lists the permissions a backend needs (Screen Recording and
 Accessibility) with buttons that open the system panes. Only the preferred server name is
-remembered (ai.agentComputerUse in settings.json). Each new
-session requires a separate confirmation showing the harness, working directory and command.
-Discovery finds local executables without launching them. Review the displayed command before
+remembered (ai.agentComputerUse in settings.json). Toggling Mac Control on never prompts by
+itself: the confirmation happens at Send. Each new
+session requires a separate confirmation titled "This session can see and control your Mac."
+whose message states what the session can do, the harness, the working directory, the backend
+command, and which of the two macOS permissions are still missing, read through the system at the
+moment the dialog opens. The Computer Use menu's footer states both permissions and opens System
+Settings for a missing one. A session header carries a "Used Mac control" note once the backend
+has actuated. Discovery finds local executables without launching them. Review the displayed command before
 sending. If a matching stdio command already exists in MCP settings, its trust, enablement and
-arguments take precedence over discovery. No additional server is saved or granted on resume.
+arguments take precedence over discovery. No additional server is saved on resume; reconnecting a
+recorded backend asks for the same confirmation again.
 
 - [Peekaboo](https://github.com/openclaw/Peekaboo/blob/main/docs/MCP.md) uses
   `peekaboo mcp serve --transport stdio`. The ACP harness launches the server. Screen capture and
@@ -148,9 +164,11 @@ arguments take precedence over discovery. No additional server is saved or grant
   [Open-Skydive](https://github.com/Steelman-Labs/open-skydive) describe standalone voice and
   planning apps. No documented local MCP tool server was identified for either.
 
-The floating panel shows busy sessions, including waits for approval.
-Click a task to review the request or Stop to cancel the ACP turn.
-The indicator reflects session activity. It cannot verify whether a harness used a particular tool.
+The floating activity panel shows one row per busy session, connecting ones included, dressed in
+the same glass as the HUDs. A working row carries a spinner, "Waiting for approval" a raised hand
+and "Controlling your Mac" a Mac glyph in the attention colour, so working and Mac control read
+apart at a glance. Click a row to open the session, or Stop to cancel the ACP turn.
+The panel reflects session activity. It cannot verify whether a harness used a particular tool.
 External actions already performed or independently scheduled by tools may persist. A harness
 can use its own configured tools even when SpeechCast passes no servers. Only ACP requests
 forwarded by the harness are shown for approval. Treat screenshots and tool input as sensitive.

@@ -10186,6 +10186,12 @@
         "es": {
           "variations": {
             "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "No se pudieron adjuntar %lld archivos."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -10197,12 +10203,6 @@
                   "state": "translated",
                   "value": "No se pudieron adjuntar %lld archivos."
                 }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "No se pudieron adjuntar %lld archivos."
-                }
               }
             }
           }
@@ -10210,6 +10210,12 @@
         "fr": {
           "variations": {
             "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Impossible de joindre %lld fichiers."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -10217,12 +10223,6 @@
                 }
               },
               "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Impossible de joindre %lld fichiers."
-                }
-              },
-              "many": {
                 "stringUnit": {
                   "state": "translated",
                   "value": "Impossible de joindre %lld fichiers."
@@ -10258,6 +10258,12 @@
         "pt": {
           "variations": {
             "plural": {
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Não foi possível anexar %lld ficheiros."
+                }
+              },
               "one": {
                 "stringUnit": {
                   "state": "translated",
@@ -10269,12 +10275,6 @@
                   "state": "translated",
                   "value": "Não foi possível anexar %lld ficheiros."
                 }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Não foi possível anexar %lld ficheiros."
-                }
               }
             }
           }
@@ -10282,12 +10282,6 @@
         "ru": {
           "variations": {
             "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Не удалось прикрепить %lld файл."
-                }
-              },
               "few": {
                 "stringUnit": {
                   "state": "translated",
@@ -10298,6 +10292,12 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "Не удалось прикрепить %lld файлов."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Не удалось прикрепить %lld файл."
                 }
               },
               "other": {
@@ -21031,6 +21031,162 @@
           "stringUnit": {
             "state": "translated",
             "value": "辅助功能"
+          }
+        }
+      }
+    },
+    "Accessibility is granted.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedienungshilfen sind erlaubt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accesibilidad está concedida."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accessibilité est autorisée."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセシビリティは許可されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손쉬운 사용이 허용되어 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Acessibilidade está concedida."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Универсальный доступ предоставлен."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权辅助功能。"
+          }
+        }
+      }
+    },
+    "Accessibility is missing.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedienungshilfen fehlen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta Accesibilidad."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accessibilité manque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセシビリティがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손쉬운 사용이 없습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta a Acessibilidade."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Универсальный доступ отсутствует."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未授权辅助功能。"
+          }
+        }
+      }
+    },
+    "Accessibility is still missing, so the backend cannot click or type yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedienungshilfen fehlen noch, deshalb kann das Backend noch nicht klicken oder tippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta Accesibilidad, así que el backend aún no puede hacer clic ni escribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accessibilité manque encore, le backend ne peut donc pas encore cliquer ni taper."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アクセシビリティがまだないため、バックエンドはまだクリックや入力を行えません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "손쉬운 사용이 아직 없어서 백엔드가 아직 클릭하거나 입력할 수 없습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta a Acessibilidade, por isso o backend ainda não consegue clicar nem escrever."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Универсальный доступ ещё не предоставлен, поэтому бэкенд пока не может нажимать и вводить текст."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "辅助功能尚未授权，因此后端还无法点击和键入。"
           }
         }
       }
@@ -34731,6 +34887,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回"
+          }
+        }
+      }
+    },
+    "Backend command: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backend-Befehl: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando del backend: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Commande du backend : %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックエンドコマンド: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백엔드 명령: %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comando do backend: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Команда бэкенда: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后端命令：%@"
           }
         }
       }
@@ -78171,7 +78379,6 @@
       }
     },
     "github-source-at-ref": {
-      "extractionState": "extracted_with_value",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -79518,6 +79725,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "标识"
+          }
+        }
+      }
+    },
+    "Harness: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adapter: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaptador: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaptateur : %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アダプタ: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "어댑터: %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adaptador: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Адаптер: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适配器：%@"
           }
         }
       }
@@ -136811,6 +137070,58 @@
         }
       }
     },
+    "Resume Without Tools": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Werkzeuge fortsetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reanudar sin herramientas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reprendre sans outils"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ツールなしで再開"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도구 없이 재개"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retomar sem ferramentas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Продолжить без инструментов"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不使用工具继续"
+          }
+        }
+      }
+    },
     "Retry": {
       "comment": "Dialog button",
       "localizations": {
@@ -140922,6 +141233,318 @@
           "stringUnit": {
             "state": "translated",
             "value": "屏幕录制"
+          }
+        }
+      }
+    },
+    "Screen Recording and Accessibility are both still missing, so the backend can neither see your screen nor click or type.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme und Bedienungshilfen fehlen noch, deshalb kann das Backend weder deinen Bildschirm sehen noch klicken oder tippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltan la Grabación de la pantalla y Accesibilidad, así que el backend no puede ver tu pantalla ni hacer clic ni escribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran et l’accessibilité manquent encore ; le backend ne peut ni voir votre écran, ni cliquer, ni taper."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録とアクセシビリティがどちらもまだないため、バックエンドは画面を見ることもクリックや入力を行うこともできません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록과 손쉬운 사용이 모두 아직 없어서 백엔드가 화면을 보거나 클릭하거나 입력할 수 없습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faltam a Gravação da tela e a Acessibilidade, por isso o backend não consegue ver a sua tela, clicar nem escrever."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана и Универсальный доступ ещё не предоставлены, поэтому бэкенд не может ни видеть ваш экран, ни нажимать и вводить текст."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制和辅助功能均尚未授权，因此后端既无法查看您的屏幕，也无法点击和键入。"
+          }
+        }
+      }
+    },
+    "Screen Recording and Accessibility are granted in System Settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme und Bedienungshilfen sind in den Systemeinstellungen erlaubt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grabación de la pantalla y Accesibilidad están concedidos en Ajustes del Sistema."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran et l’accessibilité sont autorisés dans Réglages Système."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録とアクセシビリティはシステム設定で許可されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록과 손쉬운 사용이 시스템 설정에서 허용되어 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Gravação da tela e a Acessibilidade estão concedidas nos Ajustes do Sistema."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана и Универсальный доступ предоставлены в Системных настройках."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制和辅助功能已在系统设置中授权。"
+          }
+        }
+      }
+    },
+    "Screen Recording is granted.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme ist erlaubt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Grabación de la pantalla está concedida."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran est autorisé."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録は許可されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록이 허용되어 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Gravação da tela está concedida."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана предоставлена."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权屏幕录制。"
+          }
+        }
+      }
+    },
+    "Screen Recording is missing.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme fehlt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta la Grabación de la pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran manque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録がありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록이 없습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta a Gravação da tela."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана отсутствует."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未授权屏幕录制。"
+          }
+        }
+      }
+    },
+    "Screen Recording is still missing, so the backend cannot see your screen yet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme fehlt noch, deshalb kann das Backend deinen Bildschirm noch nicht sehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta la Grabación de la pantalla, así que el backend aún no puede ver tu pantalla."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran manque encore, le backend ne peut donc pas encore voir votre écran."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録がまだないため、バックエンドはまだ画面を見られません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록이 아직 없어서 백엔드가 아직 화면을 볼 수 없습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falta a Gravação da tela, por isso o backend ainda não consegue ver a sua tela."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана ещё не предоставлена, поэтому бэкенд пока не может видеть ваш экран."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制尚未授权，因此后端还无法查看您的屏幕。"
+          }
+        }
+      }
+    },
+    "Screen Recording lets the backend see your screen; Accessibility lets it click and type.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirmaufnahme erlaubt dem Backend, deinen Bildschirm zu sehen; Bedienungshilfen, zu klicken und zu tippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La Grabación de la pantalla permite al backend ver tu pantalla; Accesibilidad, hacer clic y escribir."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement de l’écran permet au backend de voir votre écran ; l’accessibilité lui permet de cliquer et de taper."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面収録はバックエンドによる画面の表示を、アクセシビリティはクリックと入力を可能にします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 기록은 백엔드가 화면을 볼 수 있게 하고, 손쉬운 사용은 클릭과 입력을 가능하게 합니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Gravação da tela permite ao backend ver a sua tela; a Acessibilidade, clicar e escrever."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запись экрана позволяет бэкенду видеть ваш экран; Универсальный доступ — нажимать и вводить текст."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制让后端可以查看您的屏幕；辅助功能让它可以点击和键入。"
           }
         }
       }
@@ -160873,6 +161496,58 @@
         }
       }
     },
+    "The %@ backend may see your screen and click and type while this session runs.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Backend %@ darf in dieser Sitzung deinen Bildschirm sehen sowie klicken und tippen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El backend %@ puede ver tu pantalla y hacer clic y escribir mientras esta sesión se ejecuta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le backend %@ peut voir votre écran, cliquer et taper pendant l’exécution de cette session."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションの実行中、%@ のバックエンドは画面を見て、クリックや入力を行えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 세션이 실행되는 동안 %@ 백엔드는 화면을 보고 클릭하고 입력할 수 있습니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O backend %@ pode ver a sua tela e clicar e escrever enquanto esta sessão é executada."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока выполняется эта сессия, бэкенд %@ может видеть ваш экран, нажимать и вводить текст."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话运行期间，%@ 后端可以查看您的屏幕并进行点击和键入。"
+          }
+        }
+      }
+    },
     "The %lld you don't have yet are already ticked. Ticking one you have updates it.": {
       "localizations": {
         "de": {
@@ -161157,16 +161832,16 @@
     },
     "The agent rejected the %@ mode: %@": {
       "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The agent rejected the %1$@ mode: %2$@"
-          }
-        },
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Der Agent hat den Modus %@ abgelehnt: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The agent rejected the %1$@ mode: %2$@"
           }
         },
         "es": {
@@ -170982,6 +171657,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "此会话在没有额外 MCP 服务器的情况下运行。"
+          }
+        }
+      }
+    },
+    "This task used tools. Reconnect them?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Auftrag nutzte Werkzeuge. Wieder verbinden?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarea usó herramientas. ¿Reconectarlas?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette tâche a utilisé des outils. Les reconnecter ?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタスクはツールを使用していました。再接続しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 작업은 도구를 사용했습니다. 다시 연결할까요?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta tarefa usou ferramentas. Reconectar?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эта задача использовала инструменты. Подключить их снова?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此任务曾使用工具。要重新连接吗？"
           }
         }
       }
@@ -182113,6 +182840,58 @@
         }
       }
     },
+    "Used Mac control": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac-Steuerung verwendet"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ha usado el control del Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A utilisé le contrôle du Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Macを操作しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 제어 사용됨"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Usou o Controlo do Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Использовалось управление Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已控制 Mac"
+          }
+        }
+      }
+    },
     "User": {
       "localizations": {
         "de": {
@@ -187188,6 +187967,58 @@
           "stringUnit": {
             "state": "translated",
             "value": "工作中"
+          }
+        }
+      }
+    },
+    "Working directory: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arbeitsverzeichnis: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carpeta de trabajo: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dossier de travail : %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作業フォルダ: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업 폴더: %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pasta de trabalho: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рабочая папка: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作目录：%@"
           }
         }
       }

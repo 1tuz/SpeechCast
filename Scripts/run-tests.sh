@@ -873,6 +873,9 @@ run AgentSessionListTests "$model/AgentSessionList.swift" "$model/AgentRelativeT
                           "$model/AgentResumePolicy.swift" "$model/AgentPreflightPolicy.swift" \
                           "$model/AgentProbeQueue.swift" \
                           "$model/AgentSessionState.swift"
+run AgentReconnectPolicyTests "$model/AgentReconnectPolicy.swift" "$model/AgentMCPServer.swift" \
+                              "$model/AgentSessionRecord.swift"
+run AgentComputerUseConsentTests "$model/AgentComputerUseConsent.swift" "$model/AgentMCPServer.swift"
 run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "$model/ACPCapabilities.swift" \
                            "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
                            "$model/ACPSessionOptions.swift" "$model/AgentHarnessReport.swift" \

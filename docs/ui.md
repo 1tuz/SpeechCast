@@ -195,7 +195,8 @@ AI Chat adds `aiChatWindow 960×660` (opening size), `aiChatWindowMinimum 680×4
 slot, `chatContextGauge 14` for the composer's context ring, and `chatContextCard 300` for the card it
 raises on hover. The row's glyphs are `Typography.composerSymbol`; Send's arrow is `composerSend` and
 Stop's square `composerStop`. The Agents window, on the same tokens, adds `transcriptGlyph 16`
-for its rows' glyph slot and `toolRowHeight 22` for one tool row.
+for its rows' glyph slot, `toolRowHeight 22` for one tool row, and `agentActivityPanelWidth 300`
+for the floating activity panel — which, like the window itself, does not scale with Interface Size.
 
 The AI Providers panel adds `aiProvidersPanel 840×520` (the height is its two columns', stated so
 that selecting a longer provider never resizes the panel), `aiProvidersList 262`, `aiUsageBar 110`
@@ -401,10 +402,35 @@ The composer's controls row wears the shared face from `AIComposerControls.swift
 `controlSurface` fill at `barControl` under the pointer. Every control is a stock `Menu` in that
 face — agent, image attachment, Tools, Computer Use, project, model, mode — decided by the pure
 `AgentComposerState` from what the harness advertised, so a harness that cannot do something shows
-no control for it. The session's context readout is the chat's `ContextRing` beside the
+no control for it. The Computer Use menu's footer states both macOS permissions and offers
+"Open System Settings" for a missing one, over the command the confirmation shows. The session's
+context readout is the chat's `ContextRing` beside the
 `used / size` figures; the new task instead shows the recent projects as `chatChip` capsules under
 the composer, and a user message that carried pictures shows them as `chatImageThumb` thumbnails
-above its bubble.
+above its bubble. While dictation records, a listening strip of `cardFill` at `row` corners sits
+above the field — a `waveform` glyph in `progress` beside the interim transcript, "Listening…"
+while none has landed yet. A session header repeats the "Mac control" badge as a "Used Mac
+control" note once the backend has actuated, and a resumable session that ran with tools carries
+the reconnect bar above the composer: a `cardFill` card holding the question, one checkbox per
+offered server (the backend's wearing its "Mac control" badge) and plain bordered buttons, with
+"Resume" prominent — the titled window's own controls, not palette chrome.
+
+## The floating activity panel
+
+Source: `Features/Agents/UI/AgentActivityController.swift`.
+
+The Agents feature owns one borderless non-activating panel at `.floating`, built from the same
+pieces as the HUDs — a `HUDPanel` that accepts mouse events, the `panelScrim` → `GlassEffectView()`
+→ one `dialog`-radius continuous clip recipe, `fadeIn`/`fadeOut` on `Theme.Duration.enter`/`exit`,
+and `.panelEntrance()` on the content. It lists one row per busy session and hides when none is
+busy; it keeps its top-left corner across updates and clamps inside the visible screen. It is a
+listing, not a replaceable readout, which is why it keeps its own controller instead of joining
+`HUDPresenter`. Like the Agents window it does not scale with Interface Size: `Theme` tokens
+throughout, width `agentActivityPanelWidth 300`. Working reads blue (`progress`, the state glyph
+plus the `progress.indicator` spinner-symbol), approval and Mac control read in the attention
+colour — `hand.raised` and `desktopcomputer` respectively — so working and "Controlling your Mac"
+separate at a glance by glyph, tint and caption. Stop is a plain destructive button; clicking the
+row opens the session.
 
 ---
 

@@ -43,6 +43,14 @@ private struct AgentSessionDetailView: View {
                 .padding(.horizontal, Theme.Spacing.xxl)
                 .padding(.bottom, Theme.Spacing.sm)
             }
+            if let offer = coordinator.reconnectOffer(for: session) {
+                AgentReconnectBar(offer: offer) { servers, computerUse in
+                    Task { await coordinator.resume(session, servers: servers, computerUse: computerUse) }
+                }
+                .frame(maxWidth: Theme.Size.aiChatReadingWidth)
+                .padding(.horizontal, Theme.Spacing.xxl)
+                .padding(.bottom, Theme.Spacing.sm)
+            }
             composer
                 .frame(maxWidth: Theme.Size.aiChatReadingWidth)
                 .frame(maxWidth: .infinity)
@@ -121,6 +129,14 @@ private struct AgentSessionDetailView: View {
                 Text(blocker)
                     .font(.caption)
                     .foregroundStyle(Theme.Widget.statusPending)
+            }
+            if session.hasControlledComputer {
+                Text("Used Mac control")
+                    .font(Theme.Typography.badge)
+                    .foregroundStyle(Theme.Widget.statusPending)
+                    .padding(.horizontal, Theme.Spacing.sm)
+                    .padding(.vertical, Theme.Spacing.xxs)
+                    .background(Capsule().fill(Theme.Colors.controlSurface))
             }
             Spacer(minLength: 0)
             if coordinator.canResume(session) {

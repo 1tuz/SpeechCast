@@ -144,6 +144,8 @@ final class AgentSession: Identifiable {
             do {
                 try await select(mode: mode)
                 guard connection === transport else { return false }
+            } catch is CancellationError {
+                return false
             } catch {
                 guard connection === transport else { return false }
                 noteSelectionFailure(String(
@@ -424,6 +426,12 @@ final class AgentSession: Identifiable {
     /// A refused model or mode choice is told here, where this session's transcript reads.
     func noteSelectionFailure(_ message: String) {
         transcript.note(.failure(message))
+        changed()
+    }
+
+    /// A fact the coordinator owes the transcript — a resumed session's missing grants, say.
+    func note(_ status: ACPTranscript.Status) {
+        transcript.note(status)
         changed()
     }
 

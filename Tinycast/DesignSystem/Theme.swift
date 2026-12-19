@@ -247,6 +247,8 @@ enum Theme {
         static let transcriptGlyph: CGFloat = 16
         /// The resting height of one Agents tool row.
         static let toolRowHeight: CGFloat = 22
+        /// The floating activity panel's fixed width, a HUD-width surface holding rows.
+        static let agentActivityPanelWidth: CGFloat = 300
         static let settingsControlHeight: CGFloat = 28
         static let emojiSkinToneGlyph: CGFloat = 13
         /// One density preview; five fit across the Emoji settings detail pane.

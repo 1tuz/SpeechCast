@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The Computer Use backend a task may actuate: one choice on the new task, the session's own
-/// backend stated read-only, with the command the confirmation shows as the footer line.
+/// backend stated read-only, with the command the confirmation shows and the macOS permissions
+/// the backend needs as the footer.
 struct AgentComputerUseMenu: View {
     struct Row: Identifiable {
         let server: AgentToolsMenu.Server
@@ -13,8 +14,11 @@ struct AgentComputerUseMenu: View {
     }
 
     /// The facts and the single-choice actions, built by the coordinator from the composer state.
+    /// The two permissions are read when the facts are built, not by this menu itself.
     struct Facts {
         let rows: [Row]
+        let screenRecording: Bool
+        let accessibility: Bool
     }
 
     let facts: Facts
@@ -36,6 +40,8 @@ struct AgentComputerUseMenu: View {
                 Divider()
                 Text(verbatim: selected.server.command)
             }
+            Divider()
+            Footer(facts: facts)
         } label: {
             ComposerControlLabel(title: String(localized: "Computer Use")) {
                 ComposerSymbol(name: "desktopcomputer")
@@ -44,5 +50,27 @@ struct AgentComputerUseMenu: View {
         .composerMenu()
         .help("Choose the backend that can control your Mac")
         .accessibilityLabel("Computer Use")
+    }
+
+    /// The macOS permissions the backend needs, each with its way into System Settings.
+    struct Footer: View {
+        let facts: Facts
+
+        var body: some View {
+            Text(facts.screenRecording
+                ? String(localized: "Screen Recording is granted.")
+                : String(localized: "Screen Recording is missing."))
+            if !facts.screenRecording {
+                Button("Open System Settings") { Permissions.openScreenRecordingSettings() }
+            }
+            Text(facts.accessibility
+                ? String(localized: "Accessibility is granted.")
+                : String(localized: "Accessibility is missing."))
+            if !facts.accessibility {
+                Button("Open System Settings") { Permissions.openAccessibilitySettings() }
+            }
+            Divider()
+            Text("Screen Recording lets the backend see your screen; Accessibility lets it click and type.")
+        }
     }
 }
