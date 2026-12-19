@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One file a tool changed: the old text struck and deleted-coloured, the new text inserted-coloured.
+/// One file a tool changed: old text struck, new text inserted-coloured.
 struct AgentFileChangeView: View {
     let path: String
     let oldText: String?
@@ -12,6 +12,7 @@ struct AgentFileChangeView: View {
                 // An edit, additions and deletions alike: a plus would lie about a deletion.
                 Image(systemName: "pencil")
                     .font(.caption)
+                    .foregroundStyle(Theme.Colors.textTertiary)
                 Text(verbatim: path)
                     .font(.caption)
                     .lineLimit(1)

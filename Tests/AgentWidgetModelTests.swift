@@ -74,8 +74,7 @@ struct AgentWidgetModelTests {
         tryExpect(rest.map(\.id) == [UUID(1), UUID(3), UUID(4)], "an undated idle row comes last")
     }
 
-    /// The usage card's composition: live sessions first — contexts, then meters — then plans,
-    /// only connected sessions report, and two sessions sharing meter ids stay distinct rows.
+    /// The usage card's rows: contexts, then meters, then plans; only connected sessions report.
     static func usageRows() {
         let now = Date()
         func pool(id: String, meterID: String, label: String? = "Prompts", percent: Double? = 36,
@@ -154,6 +153,14 @@ struct AgentWidgetModelTests {
         let disconnected = AgentWidgetModel.usageRows(sessions: [closed, silent], plans: fresh, at: now)
         tryExpect(disconnected.count == 2 && disconnected.allSatisfy { $0.sessionID == nil },
                   "a disconnected session reports neither context nor meters")
+        let over = AgentSessionSummary(
+            id: UUID(5), title: "Over the roof", project: "tinycast", harness: "Codex",
+            state: .running, activity: nil, usage: nil,
+            quota: pool(id: "main", meterID: "primary", percent: 128.5),
+            updatedAt: nil, isConnected: true)
+        tryExpect(
+            AgentWidgetModel.usageRows(sessions: [over], plans: [:], at: now).first?.fraction == 1,
+            "a meter over 100 clamps like a context does")
     }
 
     static func summary(_ number: Int, state: AgentSessionState, updatedAt: Date?) -> AgentSessionSummary {

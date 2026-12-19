@@ -1,7 +1,7 @@
+import Darwin
 import Foundation
 
-/// The fake ACP agent the service harnesses re-execute themselves as (`--acp`); the behaviour is
-/// selected per process with the `FAKE_ACP_SCRIPT` environment variable.
+/// The fake ACP agent the harnesses re-execute as (`--acp`); `FAKE_ACP_SCRIPT` picks the behaviour.
 enum FakeACPAgent {
     static func runIfRequested() {
         guard CommandLine.arguments.contains("--acp") else { return }
@@ -60,6 +60,18 @@ enum FakeACPAgent {
         func finishTurn(_ reason: String, _ id: Any?) {
             reply(id, ["stopReason": reason])
         }
+        /// Holds the reply like a slow harness but notices stdin closing, so cancellation ends it.
+        func stallNoticingStdinEOF(_ seconds: Double) {
+            let deadline = Date().addingTimeInterval(seconds)
+            while Date() < deadline {
+                var watched = [pollfd(fd: 0, events: Int16(POLLIN), revents: 0)]
+                _ = poll(&watched, 1, 100)
+                guard watched[0].revents & Int16(POLLIN) != 0
+                    || watched[0].revents & Int16(POLLHUP) != 0 else { continue }
+                var byte = UInt8(0)
+                if read(0, &byte, 1) == 0 { return }
+            }
+        }
 
         while let line = readLine(), let data = line.data(using: .utf8),
               let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
@@ -96,6 +108,8 @@ enum FakeACPAgent {
                         reply(id, result)
                     case "load":
                         reply(id, capabilities(["loadSession": true]))
+                    case "holdapproval":
+                        reply(id, capabilities(["loadSession": true]))
                     case "resume":
                         reply(id, capabilities(["sessionCapabilities": ["resume": [String: Any]()]]))
                     case "basic", "customkind":
@@ -122,14 +136,18 @@ enum FakeACPAgent {
                         result["authMethods"] = [["id": "api-key", "name": "API Key",
                                                   "description": "Use an API key"]]
                         reply(id, result)
+                    case "probeslow":
+                        reply(id, capabilities(["auth": ["status": [String: Any]()]]))
                     default: exit(1)
                     }
                 case "auth/status":
-                    guard script == "auth" || script == "probe" else { exit(13) }
+                    guard script == "auth" || script == "probe" || script == "probeslow" else { exit(13) }
                     if script == "probe" {
                         reply(id, ["state": "authenticated",
                                    "accounts": [["label": "Probe account", "active": true]]])
                     } else {
+                        // The slow probe stalls here, so a cancellation lands inside the await.
+                        if script == "probeslow" { stallNoticingStdinEOF(1.5) }
                         reply(id, ["state": "authenticated"])
                     }
                 case "authenticate":
@@ -156,7 +174,7 @@ enum FakeACPAgent {
                     let sessionID = ["full": "session-1", "nomodel": "session-n", "auth": "session-a",
                                      "load": "session-l", "resume": "session-r", "basic": "session-b",
                                      "stuck": "session-s", "image": "session-i",
-                                     "quota": "session-q",
+                                     "quota": "session-q", "holdapproval": "session-h",
                                      "premode": "session-pre", "badmode": "session-bad",
                                      "customkind": "session-k"][script]
                     guard let sessionID else { exit(1) }
@@ -261,6 +279,10 @@ enum FakeACPAgent {
                     case ("customkind", "hello"):
                         customPermission(session, "perm-1", "Run tool")
                         promptID = id
+                    case ("holdapproval", "hold"):
+                        // The turn ends only when the permission is answered, cancelled or not.
+                        permission(session, "perm-h", "Run tool")
+                        promptID = id
                     case ("full", "computer"):
                         update(session, ["sessionUpdate": "tool_call", "toolCallId": "cu-1",
                                          "title": "peekaboo: click", "status": "pending",
@@ -309,7 +331,7 @@ enum FakeACPAgent {
                     guard script == "full" || script == "premode" || script == "badmode" else { exit(19) }
                     if script != "full" { modeApplied = true }
                     if computerTurnID != nil {
-                        // The ladder advances one step per mode change, so the test drives it without timing.
+                        // One ladder step per mode change, so the test drives it without timing.
                         computerStep += 1
                         switch computerStep {
                         case 1:
@@ -362,14 +384,25 @@ enum FakeACPAgent {
                     }
                     promptID = nil
                 } else if answerID == "perm-a" {
-                    // The first queued request decides the turn; the queued one is answered cancelled after it.
+                    // The first request decides the turn; the queued one answers cancelled next.
                     guard kind == "selected", let pending = promptID else { exit(21) }
                     finishTurn("end_turn", pending)
+                    promptID = nil
+                } else if answerID == "perm-h" {
+                    guard let pending = promptID else { exit(21) }
+                    if kind == "cancelled" {
+                        FileManager.default.createFile(atPath: "cancel-answer-received", contents: nil)
+                        finishTurn("cancelled", pending)
+                    } else if kind == "selected", outcome?["optionId"] as? String == "yes" {
+                        finishTurn("end_turn", pending)
+                    } else {
+                        exit(9)
+                    }
                     promptID = nil
                 }
             }
         }
-        if script == "stuck" || script == "probe" {
+        if script == "stuck" || script == "probe" || script == "probeslow" {
             try? Data("exited".utf8).write(to: URL(fileURLWithPath: "fixture-exited"))
         }
     }

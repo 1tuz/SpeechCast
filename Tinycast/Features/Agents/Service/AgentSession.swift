@@ -88,8 +88,7 @@ final class AgentSession: Identifiable {
 
     // MARK: Starting
 
-    /// Opens the session and, when a prompt was given, runs the first turn. True only when that
-    /// prompt went out: a refused precondition holds the turn, so the caller keeps the draft.
+    /// Opens and runs the first turn; true only when the prompt went out.
     func start(executable: URL, servers: [AgentMCPServer], computerUse: AgentMCPServer?, worktree: Bool,
                prompt: [ACPContentBlock]?, model: String?, mode: String?) async -> Bool {
         guard connection == nil, !removingWorktree, !harness.command.isEmpty,
@@ -130,8 +129,7 @@ final class AgentSession: Identifiable {
             return false
         }
         guard connection === transport else { return false }
-        // A chosen mode is a precondition: applied before the first prompt, since `session/set_mode`
-        // needs only the session. A refusal holds the turn instead of tearing the session down.
+        // A chosen mode is a precondition; a refusal holds the turn, not the teardown.
         if let mode, options?.mode?.id != mode {
             let name = Self.modeName(mode, in: options)
             guard options != nil else {
@@ -247,6 +245,7 @@ final class AgentSession: Identifiable {
         if var updated = record {
             updated.sessionID = sessionID
             updated.title = title
+            updated.canReconnect = capabilities?.canReconnect
             // The offer basis only grows; the last-run facts state what THIS run received.
             updated.servers = AgentReconnectPolicy.merging(received, into: updated.servers ?? [])
             if let backend { updated.computerUseServer = backend }
@@ -256,8 +255,9 @@ final class AgentSession: Identifiable {
         } else {
             record = AgentSessionRecord(
                 id: id, harness: harness.id, folder: folder, sessionID: sessionID,
+                canReconnect: capabilities?.canReconnect,
                 title: title,
-                createdAt: created && capabilities?.canReconnect == true ? Date() : nil,
+                createdAt: created ? Date() : nil,
                 updatedAt: nil,
                 harnessTitle: harness.title,
                 launchCommand: ([harness.command] + harness.arguments).joined(separator: " "),
@@ -281,8 +281,13 @@ final class AgentSession: Identifiable {
         operation = Task { await runTurn(blocks, over: transport) }
     }
 
+    /// Stop answers pending approvals cancelled at once; the turn ends at the harness.
     func cancel() {
         guard isRunning, let remoteID else { return }
+        for request in permissions { try? connection?.respond(id: request.requestID, result: Self.cancelled) }
+        permissions.removeAll()
+        updateActivity()
+        changed()
         try? connection?.notify("session/cancel", ["sessionId": remoteID])
     }
 
@@ -565,7 +570,7 @@ final class AgentSession: Identifiable {
     private func updateActivity() {
         let updated = AgentActivity.make(state: state, running: transcript.runningToolCalls.last,
                                          computerUse: computerUseServer, planProgress: plans.progress)
-        // An equal write still fires Observation, so a streamed chunk must not re-render the header.
+        // An equal write still fires Observation; a streamed chunk must not re-render.
         if updated != activity { activity = updated }
     }
 

@@ -5,7 +5,7 @@ struct AgentNewTaskView: View {
     @Environment(AgentCoordinator.self) private var coordinator
     let composerHeight: CGFloat
 
-    /// One key per (adapter, folder, scan) triple, so a retained pick is asked again after a rescan.
+    /// One key per (adapter, folder, scan) triple; a rescan re-asks a retained pick.
     private var preflightKey: String {
         "\(coordinator.selectedHarnessID ?? "")|\(coordinator.effectiveFolder.path)|\(coordinator.scanning)"
     }
@@ -15,6 +15,12 @@ struct AgentNewTaskView: View {
             Spacer(minLength: 0)
             VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
                 heading
+                if let failure = coordinator.selectedReport?.failure {
+                    Text(verbatim: failure)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
                 composer
                 if coordinator.voiceUnavailable {
                     Text("Check Voice Ask settings and microphone availability.")

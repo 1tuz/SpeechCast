@@ -1,14 +1,15 @@
 import Foundation
 
-/// One row of the session history: everything a resumed session and its panel need, and nothing the
-/// agent holds secret — no approval, stderr, server environment or credential is ever carried here.
+/// One history row: what a resumed session needs, and no secret the agent holds.
 struct AgentSessionRecord: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
 
-    /// The harness id, so a prototype bookmark file (`id`, `harness`, `folder`, `sessionID`) decodes as-is.
+    /// The harness id, so a prototype bookmark file decodes as-is.
     let harness: String
     var folder: URL
     var sessionID: String?
+    /// Whether the last handshake could reconnect; nil on older records reads unknown.
+    var canReconnect: Bool?
     var title: String?
     var createdAt: Date?
     var updatedAt: Date?
@@ -17,15 +18,12 @@ struct AgentSessionRecord: Identifiable, Codable, Equatable, Sendable {
     /// The full launch line used at start, so history can show and restart the exact command.
     var launchCommand: String?
 
-    /// Servers granted at start: names, commands and arguments only — never an environment.
-    /// The offer basis: everything the task has ever been granted, merged by name and command.
+    /// Servers granted at start, names and commands only: the ever-growing offer basis.
     var servers: [AgentMCPServer]?
     var computerUseServer: String?
     var isWorktree: Bool?
 
-    /// What the most recent run actually received; written on every run, `[]` for none.
-    /// Optional so records written before the split decode: a missing field means the basis
-    /// IS the latest run's fact, which is what `latestServers` reads out.
+    /// This run's grants, `[]` for none; missing reads as the basis (pre-split records).
     var lastRunServers: [AgentMCPServer]?
     var lastRunComputerUseServer: String?
 
@@ -41,8 +39,7 @@ struct AgentSessionRecord: Identifiable, Codable, Equatable, Sendable {
         return lastRunComputerUseServer
     }
 
-    /// Adapter state never deletes history: records resolve against every adapter id that exists
-    /// today, enabled or not, and the rest are kept and written back until their adapter returns.
+    /// Records resolve against every adapter id today; the rest are kept until it returns.
     static func restorePlan(
         records: [AgentSessionRecord], adapterIDs: Set<String>
     ) -> (restorable: [AgentSessionRecord], retained: [AgentSessionRecord]) {

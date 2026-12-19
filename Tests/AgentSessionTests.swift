@@ -21,6 +21,7 @@ struct AgentSessionTests {
         try await chosenModeIsPrecondition()
         try await refusedModeHoldsTheTurn()
         try await customKindRequestStaysPending()
+        try await cancelAnswersPendingApprovals()
         print("Agent session: passed")
     }
 
@@ -62,6 +63,7 @@ struct AgentSessionTests {
         try expect(session.options?.model?.currentValue == "m1")
         try expect(session.options?.mode?.id == "ask")
         try expect(session.record?.sessionID == "session-1")
+        try expect(session.record?.canReconnect == true, "the full harness advertises reconnect")
         try expect(session.record?.createdAt != nil)
         try expect(session.record?.updatedAt == nil)
         try expect(session.record?.servers == [server])
@@ -85,8 +87,7 @@ struct AgentSessionTests {
         try expect(request.title == "Run tool" && request.options.count == 2)
         session.answer(request, option: request.options[0])
         try await wait { session.state == .ready || session.failure != nil }
-        // The lifecycle fires exactly eight times: connecting, record, ready, running, permission,
-        // answer, generated title, turn end — streamed chunks, tools, plans and usage never do.
+        // The lifecycle fires exactly eight times; chunks, tools and plans never notify.
         try expect(changes == 8, "the turn notified \(changes) times")
         try expect(session.title == "Hello title" && session.record?.title == "Hello title")
         try expect(session.failure == nil && session.permissions.isEmpty)
@@ -133,13 +134,13 @@ struct AgentSessionTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let session = makeSession("basic", in: root)
         defer { session.stop() }
-        // The harness advertises no `sessionCapabilities.options`: the model is dropped, so
-        // `session/new` carries no `configOptions` at all (the fixture exits otherwise).
+        // No options advertised: the model is dropped and `session/new` carries no configOptions.
         let sent = await session.start(executable: executable, servers: [], computerUse: nil,
                                        worktree: false, prompt: [.text("plain")], model: "m1", mode: nil)
         try expect(sent)
         try expect(session.failure == nil && session.state == .ready)
-        try expect(session.record?.sessionID == "session-b" && session.record?.createdAt == nil)
+        try expect(session.record?.sessionID == "session-b" && session.record?.canReconnect == false)
+        try expect(session.record?.createdAt != nil, "createdAt says when, not whether")
         await session.rename("Local name")
         try expect(session.title == "Local name" && session.failure == nil)
         await session.close()
@@ -222,8 +223,7 @@ struct AgentSessionTests {
         try expect(rejected.record?.sessionID == nil)
     }
 
-    /// The record keeps two facts: the ever-granted offer basis, which only grows, and what the
-    /// most recent run received, which the stored session's menus state.
+    /// The record keeps two facts: the only-grows offer basis, and this run's grants.
     @MainActor
     static func resumeRecordsThisRunsGrants() async throws {
         let root = try makeRoot("session-grants")
@@ -320,9 +320,7 @@ struct AgentSessionTests {
                                 prompt: [.text("computer")], model: nil, mode: nil)
         try expect(session.failure == nil)
         try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])
-        // The fixture holds cu-1 pending and advances the ladder on each mode change, so no timing
-        // applies. Five lifecycle fires precede it; the Mac-control flip is the fifth and settles
-        // exactly once, the way back is the sixth, and only the turn's own end is the seventh.
+        // The fixture advances the ladder per mode change, so the test drives it without timing.
         try await wait { session.transcript.toolCall(withID: "cu-1")?.status == .pending }
         try expect(changes == 5 && session.state == .controllingComputer && session.isControllingComputer,
                    "changes \(changes), state \(session.state)")
@@ -341,8 +339,7 @@ struct AgentSessionTests {
         try expect(session.record?.computerUseServer == "peekaboo")
     }
 
-    /// The agent's quota report belongs to the connection: stop clears it, so no meter of a
-    /// disconnected session keeps ticking as if an agent were still reporting.
+    /// The quota report belongs to the connection: stop clears it with the session.
     @MainActor
     static func quotaStopsWithTheSession() async throws {
         let root = try makeRoot("session-quota")
@@ -370,8 +367,7 @@ struct AgentSessionTests {
                                 prompt: [.text("plain")], model: nil, mode: nil)
         try await wait { changes >= 5 }
         try expect(session.failure == nil && session.state == .ready)
-        // Connecting, the record, ready, the turn's start and its end: the streamed chunk between
-        // start and end never notifies, so each turn end fires exactly once.
+        // Connecting, record, ready, turn start, turn end: streamed chunks never notify.
         try expect(changes == 5, "the first turn notified \(changes) times")
         changes = 0
         session.send("plain")
@@ -422,8 +418,7 @@ struct AgentSessionTests {
         try await wait { session.state == .ready }
     }
 
-    /// A permission whose kind the client does not know reaches the user answerable, never
-    /// auto-cancelled: the parser carries it and the card renders it as a plain button.
+    /// A permission with an unknown kind stays answerable, never auto-cancelled.
     @MainActor
     static func customKindRequestStaysPending() async throws {
         let root = try makeRoot("session-customkind")
@@ -443,6 +438,30 @@ struct AgentSessionTests {
         session.answer(request, option: request.options[0])
         try await wait { (session.permissions.isEmpty && session.state == .ready) || session.failure != nil }
         try expect(session.failure == nil)
+    }
+
+    /// Stop answers a pending approval cancelled at once; the turn still ends at the harness.
+    @MainActor
+    static func cancelAnswersPendingApprovals() async throws {
+        let root = try makeRoot("session-cancel")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let session = makeSession("holdapproval", in: root)
+        defer { session.stop() }
+        _ = await session.start(executable: executable, servers: [], computerUse: nil, worktree: false,
+                                prompt: [.text("hold")], model: nil, mode: nil)
+        try await wait { session.state == .awaitingApproval }
+        session.cancel()
+        try expect(session.permissions.isEmpty, "the pending approval is answered at once")
+        let answerDeadline = ContinuousClock.now + .seconds(5)
+        while !FileManager.default.fileExists(atPath: root.appending(path: "cancel-answer-received").path) {
+            guard ContinuousClock.now < answerDeadline else { throw TestFailure.timeout }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await wait { session.state == .ready || session.failure != nil }
+        try expect(session.failure == nil && session.state == .ready)
+        try expect(session.transcript.items.contains {
+            if case .status(_, .cancelled) = $0 { return true } else { return false }
+        })
     }
 
     /// A prompt with content blocks reaches the agent whole and echoes back as the user sent it.

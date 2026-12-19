@@ -11,6 +11,7 @@ struct AgentHarnessProbeTests {
         try await handshake()
         try await refusesSessions()
         try await deadProcess()
+        try await cancellation()
         print("Agent harness probe: passed")
     }
 
@@ -64,6 +65,29 @@ struct AgentHarnessProbeTests {
         try expect(report.failure?.contains("probe-boom") == true)
     }
 
+    /// A cancelled probe closes its harness at once, not at the exit-wait cap with it alive.
+    @MainActor
+    static func cancellation() async throws {
+        let folder = makeRoot("probe-cancel")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        setenv("FAKE_ACP_SCRIPT", "probeslow", 1)
+        let began = Date()
+        let task = Task { await AgentHarnessProbe.inspect(harnessID: "probe", executable: executable,
+                                                          arguments: ["--acp"], folder: folder) }
+        try await Task.sleep(for: .milliseconds(300))
+        task.cancel()
+        let report = await task.value
+        let elapsed = Date().timeIntervalSince(began)
+        try expect(elapsed < 4.5, "the cancelled probe returned after \(elapsed)s")
+        try expect(!report.isReachable, "a cancelled handshake answers no capabilities")
+        let deadline = ContinuousClock.now + .seconds(4)
+        while !FileManager.default.fileExists(atPath: folder.appending(path: "fixture-exited").path) {
+            guard ContinuousClock.now < deadline else { throw TestFailure.timeout }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     static func makeRoot(_ name: String) -> URL {
         let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent(".build/review/\(name)-\(UUID().uuidString)")
@@ -79,7 +103,7 @@ struct AgentHarnessProbeTests {
         }
     }
 
-    enum TestFailure: Error { case assertion }
+    enum TestFailure: Error { case assertion, timeout }
 
     static var executable: URL { URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL }
 }

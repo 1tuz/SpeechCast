@@ -3,7 +3,7 @@ import Foundation
 @main
 struct ACPTranscriptTests {
     static func main() throws {
-        // Builds an event the way the transport delivers one, so parse and reducer are exercised together.
+        // Built the way the transport delivers one, so parse and reducer are exercised together.
         func parse(_ update: [String: JSONValue], session: String = "s") -> ACPEvent {
             guard let event = ACPEvent.parse(.object(["sessionId": .string(session), "update": .object(update)]),
                                              sessionID: "s") else { preconditionFailure("unparsed") }
@@ -55,8 +55,7 @@ struct ACPTranscriptTests {
         precondition(user(item(transcript, 0))?.isStreaming == false)
         precondition(user(item(transcript, 0))?.id.isEmpty == false)
 
-        // Rule 2: a user chunk with an id joins the last .user item with that id, else opens one;
-        // an id-less chunk joins the last item while it is a streaming .user.
+        // Rule 2: an id joins the last item carrying it; an id-less chunk joins the streaming tail.
         transcript = ACPTranscript()
         transcript.apply(textChunk("user_message_chunk", "one ", "u1"))
         transcript.apply(textChunk("user_message_chunk", "two", "u1"))
@@ -75,8 +74,7 @@ struct ACPTranscriptTests {
         transcript.apply(textChunk("agent_message_chunk", "agent"))
         precondition(transcript.items.count == 5 && message(item(transcript, 4))?.text == "agent")
 
-        // Rule 3: agent messages and thoughts follow the same rule; a new item closes the item before it;
-        // a tool call between two id-less chunks starts a new message.
+        // Rule 3: messages and thoughts follow it too; a new item closes the one before it.
         transcript = ACPTranscript()
         transcript.apply(textChunk("agent_message_chunk", "Hel"))
         transcript.apply(textChunk("agent_message_chunk", "lo"))
@@ -103,8 +101,7 @@ struct ACPTranscriptTests {
         transcript.apply(textChunk("agent_message_chunk", "Second", "m9"))
         precondition(transcript.items.count == 6 && message(item(transcript, 5))?.id == "m9")
 
-        // Rule 4: a tool call replaces the item with the same id, else appends; updates apply in place
-        // and an unknown id is ignored.
+        // Rule 4: a tool call replaces its id or appends; an unknown update id is ignored.
         transcript = ACPTranscript()
         transcript.apply(textChunk("agent_message_chunk", "Working"))
         transcript.apply(toolCall("t1", "Write file", body: ["kind": .string("edit"),
@@ -129,7 +126,7 @@ struct ACPTranscriptTests {
         transcript.apply(toolCall("t1", "Write file", body: ["status": .string("completed")]))
         precondition(transcript.items.count == 2)
 
-        // Rule 5: a notice appends; plan, mode, config, session info and usage events leave it alone.
+        // Rule 5: a notice appends; plan, mode, config, info and usage events leave it alone.
         transcript = ACPTranscript()
         transcript.apply(parse(["sessionUpdate": .string("notice"), "severity": .string("warning"),
                                 "title": .string("MCP server unavailable")]))
@@ -171,7 +168,7 @@ struct ACPTranscriptTests {
                                                        "locations": .array([.object(["path": .string("/c")])])]))
         precondition(transcript.changedPaths == ["/b", "/a", "/c"])
 
-        // The real live sequence from refs/acp/observed-shapes.md §5: message, tool call, update, new message id.
+        // The live sequence from observed-shapes §5: message, tool call, update, new message id.
         transcript = ACPTranscript()
         transcript.apply(textChunk("agent_message_chunk", "I'll write hello.txt and read it back.", "m1"))
         transcript.apply(toolCall("exec-090e", "printf '%s\\n' 'hello' > hello.txt && cat hello",
@@ -197,7 +194,7 @@ struct ACPTranscriptTests {
         precondition(message(item(transcript, 2))?.isStreaming == false)
         precondition(transcript.runningToolCalls.isEmpty)
 
-        // The session/load replay sequence from §7: whole messages, completed calls, top-level text.
+        // The session/load replay from §7: whole messages, completed calls, top-level text.
         transcript = ACPTranscript()
         transcript.apply(parse(["sessionUpdate": .string("user_message_chunk"), "messageId": .string("u1"),
                                 "text": .string("create a file named hello.txt")]))
@@ -282,6 +279,28 @@ struct ACPTranscriptTests {
             "an input naming no command or path falls back to the request details")
         precondition(rawCall(["rawInput": .null]).inputSummary == nil)
         precondition(rawCall([:]).inputSummary == nil)
+
+        // The storage bound caps tool input and content text; the raw input keeps its JSON shape.
+        transcript = ACPTranscript()
+        let fileBody = String(repeating: "f", count: 20_000)
+        transcript.apply(toolCall("w1", "Write file", body: [
+            "rawInput": .object(["path": .string("/tmp/hello.txt"), "content": .string(fileBody)]),
+            "content": .array([.object(["type": .string("content"),
+                                        "content": .object(["type": .string("text"),
+                                                            "text": .string(String(repeating: "c",
+                                                                                   count: 20_000))])])]),
+        ]))
+        let bound = transcript.bounded(itemCount: 400, textLimit: 16_384, mediaLimit: 32_768)
+        guard case .tool(let stored) = bound.items[0] else { preconditionFailure("not a tool call") }
+        precondition(stored.rawInput?.objectValue?["path"]?.stringValue == "/tmp/hello.txt",
+                     "the shape around a capped leaf survives")
+        precondition(
+            stored.rawInput?.objectValue?["content"]?.stringValue == String(repeating: "f", count: 16_384),
+            "a long input leaf is prefix-capped")
+        precondition(stored.content == [.content(.text(String(repeating: "c", count: 16_384)))])
+        let boundedData = try JSONEncoder().encode(bound)
+        let boundedDecoded = try JSONDecoder().decode(ACPTranscript.self, from: boundedData)
+        precondition(boundedDecoded == bound)
 
         // Statuses render by consequence: known stop reasons translate, failures keep the card.
         precondition(AgentStatusPresentation(status: .stopReason("end_turn")) == .hidden)

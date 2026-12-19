@@ -11,7 +11,7 @@ struct AgentAttachmentMenu: View {
             ComposerControlLabel(showsChevron: false) { ComposerSymbol(name: "plus") }
         }
         .composerMenu()
-        .help("Attach an image")
-        .accessibilityLabel("Add")
+        .help(String(localized: "Attach an image"))
+        .accessibilityLabel(String(localized: "Attach an image"))
     }
 }

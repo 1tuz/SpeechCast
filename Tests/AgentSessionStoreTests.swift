@@ -40,8 +40,10 @@ struct AgentSessionStoreTests {
         }
         let longOutput = String(repeating: "y", count: 20_000)
         let longTerminal = String(repeating: "z", count: 20_000)
+        let longInput = String(repeating: "i", count: 20_000)
         transcript.apply(.toolCall(ACPToolCall(.object([
             "toolCallId": .string("t1"), "title": .string("Tool"),
+            "rawInput": .object(["path": .string("/tmp/in.txt"), "content": .string(longInput)]),
             "rawOutput": .string(longOutput),
             "_meta": .object(["terminal_output_delta": .object(["data": .string(longTerminal)])])
         ]))!))
@@ -72,6 +74,9 @@ struct AgentSessionStoreTests {
         guard case .tool(let call) = items[items.count - 3] else { throw TestFailure.assertion }
         try expect(call.rawOutput == .string(String(repeating: "y", count: 16_384)))
         try expect(call.terminalOutput == String(repeating: "z", count: 16_384))
+        try expect(call.rawInput?.objectValue?["path"]?.stringValue == "/tmp/in.txt")
+        try expect(call.rawInput?.objectValue?["content"]?.stringValue
+            == String(repeating: "i", count: 16_384))
         try expect(loaded.transcripts[record.id]!.usage?.used == 42)
         try expect(loaded.transcripts[record.id]!.savedAt == savedAt)
     }
@@ -92,6 +97,7 @@ struct AgentSessionStoreTests {
         try expect(loaded.records == [AgentSessionRecord(id: id, harness: "gemini", folder: root,
                                                          sessionID: "old-1")])
         try expect(loaded.records[0].title == nil && loaded.records[0].sessionID == "old-1")
+        try expect(loaded.records[0].canReconnect == nil, "a record before the fact reads unknown")
         // Records written before the split carry one fact: a missing last run reads as the basis.
         let basis = [AgentMCPServer(id: UUID(), name: "example", command: "/bin/example", arguments: [])]
         var legacyRecord = loaded.records[0]
@@ -142,8 +148,7 @@ struct AgentSessionStoreTests {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = store(in: root)
-        // A retained record rides the write at the tail; the cap must still drop the oldest
-        // records overall, never the tail — its newest member is the newest record of all.
+        // A retained record rides at the tail; the cap drops the oldest overall, never the tail.
         var records: [AgentSessionRecord] = []
         for index in 0..<AgentSessionStore.maximumRecords {
             var record = AgentSessionRecord(id: UUID(), harness: "codex", folder: root,

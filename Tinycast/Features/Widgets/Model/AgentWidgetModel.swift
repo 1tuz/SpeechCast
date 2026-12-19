@@ -1,7 +1,6 @@
 import Foundation
 
-/// The one session an AI Sessions card draws. The pick order is the card's point: a session
-/// that needs the user outranks one that merely works, and Mac control outranks plain running.
+/// The one session an AI Sessions card draws; the pick order is the card's point.
 struct AgentWidgetModel: Equatable {
     let id: UUID
     let title: String
@@ -41,8 +40,7 @@ struct AgentWidgetModel: Equatable {
         self.fraction = min(1, fraction)
     }
 
-    /// The compact card's pick: approval, then Mac control, then any working turn, then the
-    /// first of what the caller gave — the coordinator's active-first, most-recent order.
+    /// The compact card's pick: approval, Mac control, working, then the caller's first.
     static func compact(sessions: [AgentWidgetModel]) -> AgentWidgetModel? {
         sessions.first { $0.state == .awaitingApproval }
             ?? sessions.first { $0.state == .controllingComputer }
@@ -50,8 +48,7 @@ struct AgentWidgetModel: Equatable {
             ?? sessions.first
     }
 
-    /// The expanded card's rows: active sessions first, then recent ones, capped at the count
-    /// the card can show.
+    /// The expanded card's rows: active first, then recent, capped at the count.
     static func rows(from sessions: [AgentSessionSummary], limit: Int) -> [AgentWidgetModel] {
         let entries = sessions.map {
             AgentSessionList.Entry(id: $0.id, state: $0.state, updatedAt: $0.updatedAt)
@@ -80,8 +77,7 @@ struct AgentWidgetModel: Equatable {
         var sessionID: UUID?
     }
 
-    /// The usage card's rows: the live sessions first — contexts, then the agents' quota meters —
-    /// then the plan windows. Only a connected session reports context or meters.
+    /// The usage card's rows: contexts, meters, then plan windows; connected sessions only.
     static func usageRows(
         sessions: [AgentSessionSummary], plans: [PlanUsage.Provider: PlanUsageEntry], at now: Date
     ) -> [UsageRow] {
@@ -98,12 +94,12 @@ struct AgentWidgetModel: Equatable {
             return summary.quota.flatMap { pool in
                 pool.meters.compactMap { meter in
                     guard let percent = meter.usedPercent else { return nil }
-                return UsageRow(
-                    id: summary.id.uuidString + "/" + pool.id + "/" + meter.id,
-                    title: meter.label ?? pool.label ?? meter.id,
-                    caption: meter.resetsAt.map(UsageRow.Caption.reset)
-                        ?? .label(String(localized: "Quota")),
-                    fraction: percent / 100, sessionID: summary.id)
+                    return UsageRow(
+                        id: summary.id.uuidString + "/" + pool.id + "/" + meter.id,
+                        title: meter.label ?? pool.label ?? meter.id,
+                        caption: meter.resetsAt.map(UsageRow.Caption.reset)
+                            ?? .label(String(localized: "Quota")),
+                        fraction: min(1, percent / 100), sessionID: summary.id)
                 }
             }
         }

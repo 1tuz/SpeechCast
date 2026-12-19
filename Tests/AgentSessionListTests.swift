@@ -170,31 +170,47 @@ struct AgentSessionListTests {
             "clock skew clamps to Now")
     }
 
-    /// The one resume fact the menu, header and blocker share: a stored, stopped, enabled session.
+    /// The one resume fact: a stored, stopped, enabled session whose harness can reconnect.
     static func resumePolicy() {
         tryExpect(
             AgentResumePolicy.canResume(
-                hasSessionID: true, isConnected: false, isRunning: false, enabled: true, installed: true),
+                canReconnect: true, hasSessionID: true, isConnected: false, isRunning: false,
+                enabled: true, installed: true),
             "the plain stored session resumes")
         tryExpect(
+            AgentResumePolicy.canResume(
+                canReconnect: nil, hasSessionID: true, isConnected: false, isRunning: false,
+                enabled: true, installed: true),
+            "no recorded fact anywhere still offers Resume, for the prototype-era records")
+        tryExpect(
             !AgentResumePolicy.canResume(
-                hasSessionID: true, isConnected: true, isRunning: false, enabled: true, installed: true),
+                canReconnect: false, hasSessionID: true, isConnected: false, isRunning: false,
+                enabled: true, installed: true),
+            "a harness that recorded no reconnect is not offered Resume")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                canReconnect: true, hasSessionID: true, isConnected: true, isRunning: false,
+                enabled: true, installed: true),
             "a connected session is not offered Resume")
         tryExpect(
             !AgentResumePolicy.canResume(
-                hasSessionID: true, isConnected: false, isRunning: true, enabled: true, installed: true),
+                canReconnect: true, hasSessionID: true, isConnected: false, isRunning: true,
+                enabled: true, installed: true),
             "a running session is not offered Resume")
         tryExpect(
             !AgentResumePolicy.canResume(
-                hasSessionID: false, isConnected: false, isRunning: false, enabled: true, installed: true),
+                canReconnect: true, hasSessionID: false, isConnected: false, isRunning: false,
+                enabled: true, installed: true),
             "a session without a stored id is not offered Resume")
         tryExpect(
             !AgentResumePolicy.canResume(
-                hasSessionID: true, isConnected: false, isRunning: false, enabled: false, installed: true),
+                canReconnect: true, hasSessionID: true, isConnected: false, isRunning: false,
+                enabled: false, installed: true),
             "a disabled adapter is not offered Resume")
         tryExpect(
             !AgentResumePolicy.canResume(
-                hasSessionID: true, isConnected: false, isRunning: false, enabled: true, installed: false),
+                canReconnect: true, hasSessionID: true, isConnected: false, isRunning: false,
+                enabled: true, installed: false),
             "a missing executable is not offered Resume")
 
         // A resume sends no prompt, so the connection is what proves it went through.

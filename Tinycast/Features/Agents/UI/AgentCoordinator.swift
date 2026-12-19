@@ -68,7 +68,7 @@ final class AgentCoordinator {
     @ObservationIgnored private var indexSave: Task<Void, Never>?
     /// Kept until the write returns, so Forget's await covers the save itself, not just the wait.
     @ObservationIgnored private var transcriptSaves: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
-    /// Harnesses whose handshake failed since this pick, so the failure is never retried on its own.
+    /// Harnesses whose handshake failed this pick; never retried on its own.
     @ObservationIgnored private var failedPicks: Set<String> = []
     /// The pure probe queue plus its one worker task; `probesInFlight` mirrors the queue's ids.
     @ObservationIgnored private var queue = AgentProbeQueue()
@@ -172,8 +172,7 @@ final class AgentCoordinator {
             onSelect: { [weak self] in self?.selectedHarnessID = $0 })
     }
 
-    /// The model menu's facts, built only when the state offers it: the session's own option, or
-    /// the pick's report's, which `AgentComposerState` already gated on the capability.
+    /// The model menu's facts: the session's option, or the pick's report's, pre-gated.
     func modelFacts(
         _ composer: AgentComposerState, in session: AgentSession?
     ) -> AgentOptionMenu.Facts? {
@@ -201,17 +200,16 @@ final class AgentCoordinator {
                 : String(localized: "Switch this session's model"))
     }
 
-    /// The mode menu's facts, built only when the state offers it: `modes` first, else the
-    /// `mode` config option.
+    /// The mode menu's facts: `modes` first, else the `mode` config option.
     func modeFacts(
         _ composer: AgentComposerState, in session: AgentSession?
     ) -> AgentOptionMenu.Facts? {
         guard composer.showsModeMenu else { return nil }
-            if let session {
-                let options = session.options
-                if let modes = options?.modes, !modes.isEmpty {
-                    return AgentOptionMenu.Facts(
-                        symbol: "switch.2", title: options?.mode?.name,
+        if let session {
+            let options = session.options
+            if let modes = options?.modes, !modes.isEmpty {
+                return AgentOptionMenu.Facts(
+                    symbol: "switch.2", title: options?.mode?.name,
                     choices: modes.map {
                         AgentOptionMenu.Choice(
                             id: $0.id, name: $0.name, isCurrent: $0.id == options?.currentModeID)
@@ -263,8 +261,7 @@ final class AgentCoordinator {
             onSelect: onSelect, help: help)
     }
 
-    /// The Tools menu's facts from the state: a new task's editable toggles, or a session's
-    /// stated grants with the explanatory row when there is nothing to list.
+    /// The Tools menu's facts: a new task's toggles, or a session's stated grants.
     func toolsFacts(
         _ composer: AgentComposerState, in session: AgentSession?
     ) -> AgentToolsMenu.Facts? {
@@ -299,8 +296,7 @@ final class AgentCoordinator {
             notice: nil)
     }
 
-    /// The Computer Use menu's facts from the state: this session's own backend, or the new
-    /// task's single choice among the eligible servers.
+    /// The Computer Use menu's facts: this session's backend, or the new task's choice.
     func computerUseFacts(
         _ composer: AgentComposerState, in session: AgentSession?
     ) -> AgentComputerUseMenu.Facts? {
@@ -428,17 +424,24 @@ final class AgentCoordinator {
     func canResume(_ session: AgentSession) -> Bool {
         let enabled = core.agentSettings.configuration.resolved().contains { $0.id == session.harness.id }
         return AgentResumePolicy.canResume(
+            canReconnect: reconnectFact(session),
             hasSessionID: session.record?.sessionID != nil,
             isConnected: session.isConnected, isRunning: session.isRunning,
             enabled: enabled, installed: enabledExecutable(session.harness) != nil)
     }
 
-    /// Why a stored, stopped session cannot reconnect; nil when it can or has nothing to resume.
+    /// The record's fact first; a record without one falls to the cached report, else unknown.
+    private func reconnectFact(_ session: AgentSession) -> Bool? {
+        if let recorded = session.record?.canReconnect { return recorded }
+        return harnessReports[session.harness.id]?.capabilities?.canReconnect
+    }
+
+    /// Why a stored, stopped session cannot reconnect; a missing offer needs no reason line.
     func resumeBlocker(for session: AgentSession) -> LocalizedStringResource? {
-        guard session.record?.sessionID != nil, !session.isConnected, !session.isRunning,
-            !canResume(session)
-        else { return nil }
         let enabled = core.agentSettings.configuration.resolved().contains { $0.id == session.harness.id }
+        guard session.record?.sessionID != nil, !session.isConnected, !session.isRunning,
+            !canResume(session), !enabled || enabledExecutable(session.harness) == nil
+        else { return nil }
         return enabled ? "Adapter not installed" : "Adapter off"
     }
 
@@ -477,8 +480,7 @@ final class AgentCoordinator {
         core.settingsCoordinator.showSettings(tab: .agents)
     }
 
-    /// Discovery locates executables and launches nothing, so it covers disabled adapters too;
-    /// only a new task's choices are filtered to the enabled ones.
+    /// Discovery locates executables without launching, so it covers disabled adapters.
     func rescan() {
         guard ProcessRole.current == .main else { return }
         guard !scanning else {
@@ -514,14 +516,14 @@ final class AgentCoordinator {
         }
     }
 
-    /// A picker lists installed enabled adapters, so a lost one clears the pick; never a substitute.
+    /// A lost adapter clears the pick; never a substitute.
     private func refreshNewTaskSelection() {
         guard let id = selectedHarnessID else { return }
         let usable = enabledInstallations.contains { $0.harness.id == id && $0.executable != nil }
         if !usable { selectedHarnessID = nil }
     }
 
-    /// Re-resolves on a store edit, so an adapter added in Settings is scannable before its window opens.
+    /// Re-resolves on a store edit, so a new adapter is scannable at once.
     private func observeHarnesses() {
         withObservationTracking { [weak self] in
             _ = self?.core.agentSettings.configuration
@@ -536,7 +538,7 @@ final class AgentCoordinator {
         }
     }
 
-    /// A removed adapter's records wait in `retainedRecords`; re-adding it relinks them without a relaunch.
+    /// A removed adapter's records wait in `retainedRecords`; re-adding relinks.
     private func relinkRetainedRecords() {
         guard loaded, !retainedRecords.isEmpty else { return }
         let adapters = core.agentSettings.configuration.all
@@ -564,8 +566,7 @@ final class AgentCoordinator {
         }
     }
 
-    /// One handshake for the new-task screen: the fresh/failed decision is asked here, then the
-    /// request queues; a later pick supersedes it and a screen that goes away cancels the rest.
+    /// The new-task screen's one handshake; a later pick supersedes, leaving cancels.
     func preflight() {
         guard ProcessRole.current == .main, let harness = selectedHarness,
             let executable = enabledExecutable(harness)
@@ -633,8 +634,7 @@ final class AgentCoordinator {
         probeWorker = nil
     }
 
-    /// One handshake's whole life; revalidated after every suspension, so a superseded or stopped
-    /// request spawns nothing and records nothing.
+    /// One handshake's life, revalidated after every suspension.
     private func run(_ request: AgentProbeQueue.Request) async {
         defer {
             queue.finishRunning()
@@ -776,8 +776,7 @@ final class AgentCoordinator {
         let promptWentOut = await session.start(
             executable: executable, servers: granted, computerUse: computerUse,
             worktree: worktree, prompt: blocks, model: chosenModel, mode: chosenMode)
-        // Only what went out is cleared; a refused precondition leaves the composer untouched
-        // and hands the draft to the opened session, so the task can be sent again.
+        // Only what went out is cleared; a refused precondition keeps the draft for the retry.
         guard promptWentOut else {
             drafts[session.id] = draft
             if newTaskImages.isEmpty == false { draftImages[session.id] = newTaskImages }
@@ -801,7 +800,7 @@ final class AgentCoordinator {
         draftImages[session.id] = nil
     }
 
-    /// A model or mode change is applied by the agent; a refusal is told in the session's transcript.
+    /// A model or mode change is applied by the agent; a refusal is told in-transcript.
     func select(option id: String, value: String, in session: AgentSession) {
         runSelection(for: session) {
             try await session.select(option: id, value: value)
@@ -814,8 +813,7 @@ final class AgentCoordinator {
         }
     }
 
-    /// One owned task per session: a newer choice cancels the older request, so two rapid
-    /// choices cannot arrive out of order, and a forgotten session never grows a failure row.
+    /// One owned task per session, so rapid choices never arrive out of order.
     private func runSelection(
         for session: AgentSession, _ request: @escaping () async throws -> Void
     ) {
@@ -933,8 +931,7 @@ final class AgentCoordinator {
         return draftImages[id] ?? []
     }
 
-    /// A resume never re-grants silently: the reconnect bar passes the user's choice, and a
-    /// Computer Use choice confirms exactly as a new task does before anything is sent.
+    /// A resume never re-grants silently; a Computer Use choice confirms like a new task.
     func resume(_ session: AgentSession, servers granted: [AgentMCPServer] = [],
                 computerUse: AgentMCPServer? = nil) async {
         guard ProcessRole.current == .main, session.record?.sessionID != nil,
@@ -980,10 +977,6 @@ final class AgentCoordinator {
         cancel(session)
     }
 
-    func stop(_ session: AgentSession) {
-        session.stop()
-    }
-
     func close(_ session: AgentSession) async {
         await session.close()
     }
@@ -1001,8 +994,7 @@ final class AgentCoordinator {
         await session.rename(title)
     }
 
-    /// Forgetting deletes the transcript and cannot be undone, so it asks first, like every
-    /// other irreversible action; Remove Worktree already confirmed and goes straight to the purge.
+    /// Forgetting deletes the transcript, so it asks first like every irreversible action.
     func forget(_ session: AgentSession) async {
         guard await core.confirm(
             title: String(localized: "Forget this session?"),
@@ -1086,8 +1078,7 @@ final class AgentCoordinator {
         history?.cancel()
         for selection in selectionTasks.values { selection.task.cancel() }
         selectionTasks.removeAll()
-        // Nothing recorded afterwards: the running request is no longer queue.running, so the
-        // discarded handshake's report never reaches the cache. No continuation to resume.
+        // Nothing recorded afterwards: a cancelled handshake's report lands nowhere.
         probesStopped = true
         let cancelled = queue.cancelAll()
         syncProbesInFlight()
@@ -1187,7 +1178,7 @@ final class AgentCoordinator {
             do {
                 let snapshot = try await store.load()
                 guard let self, !Task.isCancelled else { return }
-                // Read after the await: a store edit during the load must not plan against a stale set.
+                // Read after the await: a store edit mid-load must not plan on a stale set.
                 let adapters = core.agentSettings.configuration.all
                 let plan = AgentSessionRecord.restorePlan(
                     records: snapshot.records, adapterIDs: Set(adapters.map(\.id)))

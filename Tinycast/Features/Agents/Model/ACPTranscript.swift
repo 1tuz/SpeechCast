@@ -131,7 +131,7 @@ struct ACPTranscript: Equatable, Sendable, Codable {
         return call
     }
 
-    /// A storage-bound copy: the item tail, tool output text truncated, oversized media elided.
+    /// A storage-bound copy: the item tail, tool text truncated, oversized media elided.
     func bounded(itemCount: Int, textLimit: Int, mediaLimit: Int) -> ACPTranscript {
         var copy = self
         if copy.items.count > itemCount { copy.items.removeFirst(copy.items.count - itemCount) }
@@ -153,10 +153,42 @@ struct ACPTranscript: Equatable, Sendable, Codable {
             return item
         case .tool(var call):
             call.terminalOutput = call.terminalOutput.map { String($0.prefix(textLimit)) }
+            call.rawInput = call.rawInput.map { Self.bounded($0, textLimit: textLimit) }
             if case .string(let text) = call.rawOutput, text.utf8.count > textLimit {
                 call.rawOutput = .string(String(text.prefix(textLimit)))
             }
+            call.content = call.content.map {
+                Self.bounded($0, textLimit: textLimit, mediaLimit: mediaLimit)
+            }
             return .tool(call)
+        }
+    }
+
+    /// The stored input keeps its JSON shape; only its long string leaves are capped.
+    private static func bounded(_ value: JSONValue, textLimit: Int) -> JSONValue {
+        switch value {
+        case .string(let text):
+            .string(capped(text, limit: textLimit))
+        case .array(let items):
+            .array(items.map { Self.bounded($0, textLimit: textLimit) })
+        case .object(let object):
+            .object(object.mapValues { Self.bounded($0, textLimit: textLimit) })
+        case .null, .bool, .number:
+            value
+        }
+    }
+
+    private static func bounded(
+        _ content: ACPToolCall.Content, textLimit: Int, mediaLimit: Int
+    ) -> ACPToolCall.Content {
+        switch content {
+        case .content(let block):
+            .content(Self.bounded(block, textLimit: textLimit, mediaLimit: mediaLimit))
+        case .diff(let path, let oldText, let newText):
+            .diff(path: path, oldText: oldText.map { String($0.prefix(textLimit)) },
+                  newText: String(newText.prefix(textLimit)))
+        case .terminal, .session:
+            content
         }
     }
 
@@ -171,8 +203,30 @@ struct ACPTranscript: Equatable, Sendable, Codable {
         }
     }
 
-    /// Appends a chunk to the newest item with that id, or to the last item when it is a streaming
-    /// message of the same kind; opening a new item closes the streaming flag of the item before it.
+    private static func bounded(
+        _ block: ACPContentBlock, textLimit: Int, mediaLimit: Int
+    ) -> ACPContentBlock {
+        switch block {
+        case .text(let text):
+            .text(capped(text, limit: textLimit))
+        case .image(let data, let mimeType):
+            data.utf8.count > mediaLimit ? .image(data: "", mimeType: mimeType) : block
+        case .audio(let data, let mimeType):
+            data.utf8.count > mediaLimit ? .audio(data: "", mimeType: mimeType) : block
+        case .resourceLink:
+            block
+        case .embeddedResource(let uri, let mimeType, let text):
+            .embeddedResource(uri: uri, mimeType: mimeType, text: capped(text, limit: textLimit))
+        case .embeddedBlob(let uri, let mimeType, let blob):
+            .embeddedBlob(uri: uri, mimeType: mimeType, blob: capped(blob, limit: textLimit))
+        }
+    }
+
+    private static func capped(_ text: String, limit: Int) -> String {
+        text.utf8.count > limit ? String(text.prefix(limit)) : text
+    }
+
+    /// Appends to the item with that id, or the streaming tail of the same kind.
     private mutating func mergeMessage(_ block: ACPContentBlock, id: String?,
                                        kind: (Item) -> Bool, opens make: (Message) -> Item) {
         let index: Int?
