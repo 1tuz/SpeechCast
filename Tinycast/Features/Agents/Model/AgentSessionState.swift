@@ -25,10 +25,10 @@ enum AgentSessionState: Equatable, Sendable, Codable {
         }
     }
 
-    /// The sidebar's Active section: busy, or a live connection waiting to be used. `ready` only
-    /// exists while the transport is open, so the state alone decides without the session.
+    /// The sidebar's Active section: busy, connecting, or a live connection waiting to be used.
+    /// `ready` only exists while the transport is open, so the state alone decides.
     var isActive: Bool {
-        isBusy || self == .ready
+        isBusy || self == .connecting || self == .ready
     }
 
     var title: String {
@@ -49,10 +49,11 @@ enum AgentSessionState: Equatable, Sendable, Codable {
         case .idle: "circle.dashed"
         case .connecting: "hourglass"
         case .ready: "checkmark.circle"
-        case .running: "sparkles"
+        // The turn's own mark: sparkles stay the agent's, not a state's.
+        case .running: "bolt"
         case .awaitingApproval: "hand.raised"
         case .controllingComputer: "desktopcomputer"
-        case .needsSignIn: "person.crop.circle.badge.exclamationmark"
+        case .needsSignIn: "person.badge.key"
         case .failed: "exclamationmark.triangle"
         }
     }

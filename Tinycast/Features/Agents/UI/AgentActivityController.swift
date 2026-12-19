@@ -164,13 +164,10 @@ struct AgentActivityRow: View {
     @ViewBuilder private var mark: some View {
         switch session.state {
         case .running, .connecting:
-            HStack(spacing: Theme.Spacing.xxs) {
-                SymbolImage(name: session.state.symbol, size: Theme.Size.transcriptGlyph)
-                    .foregroundStyle(Theme.Colors.progress)
-                SymbolImage(name: "progress.indicator", size: Theme.Size.chatMessageAction)
-                    .foregroundStyle(Theme.Colors.progress)
-                    .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing)
-            }
+            // The spinner is the whole mark for a working row; a second glyph reads as noise.
+            SymbolImage(name: "progress.indicator", size: Theme.Size.transcriptGlyph)
+                .foregroundStyle(Theme.Colors.progress)
+                .symbolEffect(.variableColor.iterative.dimInactiveLayers.nonReversing)
         case .awaitingApproval:
             SymbolImage(name: "hand.raised", size: Theme.Size.transcriptGlyph)
                 .foregroundStyle(Theme.Widget.statusPending)

@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One sidebar row: the state's glyph, the task title, and where and when it last ran.
+/// One sidebar row: the state's glyph, the task title, and where and when it last ran. An approval
+/// pending turns the state glyph itself into the raised hand, so there is one mark, not two.
 struct AgentSessionRow: View {
     let session: AgentSession
     let now: Date
@@ -18,37 +19,40 @@ struct AgentSessionRow: View {
                     .lineLimit(1)
                     .truncationMode(.tail)
                 HStack(spacing: Theme.Spacing.sm) {
-                    Text(verbatim: subtitle)
+                    Text(verbatim: session.harness.title)
                         .lineLimit(1)
-                        .truncationMode(.tail)
+                    if !session.folder.lastPathComponent.isEmpty {
+                        Text(verbatim: "·")
+                        Text(verbatim: session.folder.lastPathComponent)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    if !time.isEmpty {
+                        Text(verbatim: "·")
+                        // The time is the fact the row exists to state; the folder yields instead.
+                        Text(verbatim: time)
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                    }
                     Spacer(minLength: 0)
                     if let blocker {
                         // The blocker reads whole; the subtitle is the side that yields.
                         Text(blocker)
                             .foregroundStyle(Theme.Widget.statusPending)
                             .lineLimit(1)
-                            .layoutPriority(1)
+                            .layoutPriority(2)
                     }
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
             }
-            if !session.permissions.isEmpty {
-                // The state glyph is the hand already; this filled one marks "needs you" at the end.
-                SymbolImage(name: "hand.raised.fill", size: Theme.Size.transcriptGlyph)
-                    .foregroundStyle(Theme.Widget.statusPending)
-                    .accessibilityLabel("Waiting for approval")
-            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
         }
         .padding(.vertical, Theme.Spacing.xxs)
         .help(session.title)
     }
 
-    private var subtitle: String {
-        [session.harness.title, session.folder.lastPathComponent,
-         AgentRelativeTime.string(from: session.record?.updatedAt, now: now)]
-            .filter { !$0.isEmpty }
-            .joined(separator: " · ")
+    private var time: String {
+        AgentRelativeTime.string(from: session.record?.updatedAt, now: now)
     }
 }
 

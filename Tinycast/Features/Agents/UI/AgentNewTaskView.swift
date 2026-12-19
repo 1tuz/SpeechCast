@@ -79,7 +79,7 @@ struct AgentNewTaskView: View {
                 Text("No ACP agent found")
                     .font(.callout)
                     .foregroundStyle(.secondary)
-                Button("Agents Settings…") { coordinator.showSettings() }
+                Button("Agents Settings") { coordinator.showSettings() }
                     .controlSize(.small)
             }
         } else {

@@ -174,7 +174,9 @@ struct KubernetesRunnerTests {
         }
         precondition(scoped.rows.map(\.id) == ["included"] && scoped.workloads == ["api"])
         precondition(scoped.podCounts.pending == 1 && scoped.podCounts.error == 0)
-        precondition(scoped.rollout == .progressing && scoped.replicaProgress == "1/2 · 2/2")
+        precondition(
+            scoped.rollout == .progressing
+                && scoped.replicaProgress == "2 desired · 1/2 ready · 2/2 updated")
         precondition(scoped.replicas.ready == 1 && scoped.replicas.updated == 2 && scoped.replicas.desired == 2)
         let completeDeployment = Data(String(decoding: deployments, as: UTF8.self)
             .replacingOccurrences(of: "\"readyReplicas\": 1,", with: "\"replicas\": 2, \"availableReplicas\": 2, \"readyReplicas\": 2,").utf8)

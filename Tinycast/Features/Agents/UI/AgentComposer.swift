@@ -156,16 +156,17 @@ struct AgentComposer: View {
         Button {
             onDictate?()
         } label: {
-            Image(systemName: isRecording ? "stop.circle.fill" : "mic")
+            // A square stop in the destructive tone: a circled one reads as "record".
+            Image(systemName: isRecording ? "stop.fill" : "mic")
                 .font(Theme.Typography.composerSymbol)
-                .foregroundStyle(isRecording ? Theme.Widget.statusPending : Theme.Colors.textSecondary)
+                .foregroundStyle(isRecording ? Theme.Colors.destructive : Theme.Colors.textSecondary)
                 .frame(width: Theme.Size.aiChatComposerControl, height: Theme.Size.aiChatComposerControl)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .composerControl()
-        .help("Dictate Agent Task")
-        .accessibilityLabel("Dictate Agent Task")
+        .help(isRecording ? "Stop" : "Dictate Agent Task")
+        .accessibilityLabel(isRecording ? "Stop" : "Dictate Agent Task")
     }
 
     private func submit() {

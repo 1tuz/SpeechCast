@@ -63,13 +63,13 @@ struct AgentComputerUseMenu: View {
                 ? String(localized: "Screen Recording is granted.")
                 : String(localized: "Screen Recording is missing."))
             if !facts.screenRecording {
-                Button("Open System Settings") { Permissions.openScreenRecordingSettings() }
+                Button("Open Screen Recording Settings…") { Permissions.openScreenRecordingSettings() }
             }
             Text(facts.accessibility
                 ? String(localized: "Accessibility is granted.")
                 : String(localized: "Accessibility is missing."))
             if !facts.accessibility {
-                Button("Open System Settings") { Permissions.openAccessibilitySettings() }
+                Button("Open Accessibility Settings…") { Permissions.openAccessibilitySettings() }
             }
             Divider()
             Text("Screen Recording lets the backend see your screen; Accessibility lets it click and type.")

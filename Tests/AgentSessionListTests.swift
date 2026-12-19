@@ -133,9 +133,9 @@ struct AgentSessionListTests {
 
         // Active is busy or connected: a failed or sign-in session stays Recent at any recency.
         let mixed = [
-            entry(11, .failed, now),
+            entry(11, .failed, now.addingTimeInterval(-1)),
             entry(12, .ready, now.addingTimeInterval(-7_200)),
-            entry(13, .needsSignIn, now.addingTimeInterval(-1)),
+            entry(13, .needsSignIn, now),
         ]
         tryExpect(
             AgentSessionList.activeFirst(mixed).map(\.id) == [UUID(12), UUID(13), UUID(11)],

@@ -91,10 +91,11 @@ struct AgentReconnectBar: View {
             }
             if let computerUse = offer.computerUse {
                 Toggle(isOn: $computerUseOn) {
-                    HStack(spacing: Theme.Spacing.sm) {
+                    // The feature's own name: this toggle re-grants it, it does not report a call.
+                    HStack(spacing: Theme.Spacing.md) {
                         Text(verbatim: computerUse.name)
                             .lineLimit(1)
-                        Text("Mac control")
+                        Text("Computer Use")
                             .font(Theme.Typography.badge)
                             .foregroundStyle(Theme.Widget.statusPending)
                             .padding(.horizontal, Theme.Spacing.sm)

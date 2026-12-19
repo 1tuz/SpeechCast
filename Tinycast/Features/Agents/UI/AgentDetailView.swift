@@ -114,7 +114,6 @@ private struct AgentSessionDetailView: View {
                 AgentOptionMenu(facts: mode)
             }
             AgentProjectMenu(facts: coordinator.projectFacts(in: session), showsTitle: showsProjectTitle)
-            factsMenu
             actionsMenu
         }
     }
@@ -153,6 +152,14 @@ private struct AgentSessionDetailView: View {
                     .padding(.vertical, Theme.Spacing.xxs)
                     .background(Capsule().fill(Theme.Colors.controlSurface))
             }
+            if let facts {
+                // Read-only words, so they are a caption here rather than a menu of their own.
+                Text(verbatim: facts)
+                    .font(.caption)
+                    .foregroundStyle(Theme.Colors.textTertiary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
             Spacer(minLength: 0)
             if coordinator.canResume(session) {
                 Button("Resume") {
@@ -170,23 +177,15 @@ private struct AgentSessionDetailView: View {
     }
 
     /// Harness facts this session's own handshake learned: the agent's title and version, the account.
-    private var factsMenu: some View {
-        Menu {
-            if let agent = sessionReport?.agent {
-                Text(verbatim: [agent.title ?? agent.name, agent.version].compactMap { $0 }.joined(separator: " · "))
-            } else {
-                Text(verbatim: session.harness.title)
-            }
-            if let account = accountLabel {
-                Text(verbatim: account)
-            }
-        } label: {
-            ComposerControlLabel(title: session.harness.title, showsChevron: true) {
-                ComposerSymbol(name: "sparkles")
-            }
+    private var facts: String? {
+        var parts: [String] = []
+        if let agent = sessionReport?.agent {
+            parts = [agent.title ?? agent.name, agent.version].compactMap { $0 }
+        } else {
+            parts = [session.harness.title]
         }
-        .composerMenu()
-        .help("This agent")
+        if let account = accountLabel { parts.append(account) }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// The report of the session's own harness — never the new-task picker's `selectedReport`.

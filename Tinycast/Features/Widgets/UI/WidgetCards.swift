@@ -1464,8 +1464,10 @@ private struct KubernetesWidget: View {
                                         }
                                     }.menuStyle(.borderlessButton).fixedSize()
                                     if let snapshot = widgets.kubernetes[slot.id], snapshot.error == nil {
-                                        Text(verbatim: "\(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")")
+                                        // Labelled like the compact card's facts; bare digits read as noise.
+                                        Text("\(resourceTitle(slot)): \(snapshot.rows.count)\(snapshot.hasMore ? "+" : "")")
                                             .font(.caption2.monospacedDigit()).foregroundStyle(Theme.Colors.textSecondary)
+                                            .lineLimit(1)
                                         if let replicaProgress = snapshot.replicaProgress {
                                             Text(replicaProgress).font(.caption2.monospacedDigit())
                                                 .foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
@@ -1506,6 +1508,10 @@ private struct KubernetesWidget: View {
                 WidgetConfigureButton(action: onConfigure)
             }
         }
+    }
+
+    private func resourceTitle(_ slot: WidgetSlot) -> String {
+        (slot.settings.kubernetesResource ?? .pods).title
     }
 
     private func resourceRow(_ row: KubernetesWidgetRow) -> some View {

@@ -88,11 +88,9 @@ struct AgentPlanCard: View {
                 .font(.caption)
                 .foregroundStyle(Theme.Colors.textTertiary)
                 .accessibilityLabel("Medium priority")
+        // Low wears no mark: a minus reads as a list bullet, and the absence is the rank.
         case .low:
-            Image(systemName: "minus")
-                .font(.caption)
-                .foregroundStyle(Theme.Colors.textTertiary)
-                .accessibilityLabel("Low priority")
+            EmptyView()
         }
     }
 }

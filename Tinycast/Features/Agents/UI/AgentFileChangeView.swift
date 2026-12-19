@@ -9,7 +9,8 @@ struct AgentFileChangeView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             HStack(spacing: Theme.Spacing.sm) {
-                Image(systemName: "doc.badge.plus")
+                // An edit, additions and deletions alike: a plus would lie about a deletion.
+                Image(systemName: "pencil")
                     .font(.caption)
                 Text(verbatim: path)
                     .font(.caption)

@@ -228,7 +228,8 @@ struct KubernetesWidgetSnapshot: Sendable {
         var snapshot = parse(result, resource: resource)
         snapshot.workloads = names
         snapshot.rollout = rollout
-        snapshot.replicaProgress = "\(ready)/\(desired) · \(updated)/\(desired)"
+        snapshot.replicaProgress = String(
+            localized: "\(desired) desired · \(ready)/\(desired) ready · \(updated)/\(desired) updated")
         snapshot.replicas = (ready: ready, updated: updated, desired: desired)
         snapshot.podCounts = counts
         return snapshot
