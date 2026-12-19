@@ -5,6 +5,8 @@ struct AgentSessionListTests {
     static func main() {
         activeFirst()
         relativeTime()
+        resumePolicy()
+        preflightDecision()
         print("Agent session list: passed")
     }
 
@@ -59,6 +61,56 @@ struct AgentSessionListTests {
         tryExpect(
             AgentRelativeTime.string(from: now.addingTimeInterval(120), now: now, locale: locale) == "Now",
             "clock skew clamps to Now")
+    }
+
+    /// The one resume fact the menu, header and blocker share: a stored, stopped, enabled session.
+    static func resumePolicy() {
+        tryExpect(
+            AgentResumePolicy.canResume(
+                hasSessionID: true, isConnected: false, isRunning: false, enabled: true, installed: true),
+            "the plain stored session resumes")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                hasSessionID: true, isConnected: true, isRunning: false, enabled: true, installed: true),
+            "a connected session is not offered Resume")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                hasSessionID: true, isConnected: false, isRunning: true, enabled: true, installed: true),
+            "a running session is not offered Resume")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                hasSessionID: false, isConnected: false, isRunning: false, enabled: true, installed: true),
+            "a session without a stored id is not offered Resume")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                hasSessionID: true, isConnected: false, isRunning: false, enabled: false, installed: true),
+            "a disabled adapter is not offered Resume")
+        tryExpect(
+            !AgentResumePolicy.canResume(
+                hasSessionID: true, isConnected: false, isRunning: false, enabled: true, installed: false),
+            "a missing executable is not offered Resume")
+    }
+
+    /// Fresh skips, stale success re-asks on the next open, and only a re-picked failure retries.
+    static func preflightDecision() {
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: true, failedThisPick: false, isProbing: false)
+                == .skip, "a fresh report skips the handshake")
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: false, failedThisPick: false, isProbing: false)
+                == .probe, "a stale successful report is re-probed on the next open")
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: false, failedThisPick: true, isProbing: false)
+                == .skip, "a failure this pick is never retried on its own")
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: false, failedThisPick: false, isProbing: false)
+                == .probe, "a failure whose harness was picked again is probed")
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: false, failedThisPick: false, isProbing: true)
+                == .skip, "an in-flight handshake is never doubled")
+        tryExpect(
+            AgentPreflightPolicy.decision(isFresh: true, failedThisPick: true, isProbing: false)
+                == .skip, "fresh answers even over a stale failure mark")
     }
 
     static func tryExpect(

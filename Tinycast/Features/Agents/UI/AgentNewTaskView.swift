@@ -6,9 +6,9 @@ struct AgentNewTaskView: View {
     @Environment(AgentCoordinator.self) private var coordinator
     let composerHeight: CGFloat
 
-    /// One key per (adapter, folder) pair, so a re-picked adapter runs its handshake again.
+    /// One key per (adapter, folder, scan) triple, so a retained pick is asked again after a rescan.
     private var preflightKey: String {
-        "\(coordinator.selectedHarnessID ?? "")|\(coordinator.effectiveFolder.path)"
+        "\(coordinator.selectedHarnessID ?? "")|\(coordinator.effectiveFolder.path)|\(coordinator.scanning)"
     }
 
     var body: some View {
@@ -22,6 +22,7 @@ struct AgentNewTaskView: View {
                         get: { coordinator.draft },
                         set: { coordinator.draft = $0 }),
                     isRecording: coordinator.recordingTask, maximumTextHeight: composerHeight,
+                    canStart: coordinator.canStartNewTask,
                     onStart: { prompt in
                         Task { await coordinator.start(prompt) }
                     },

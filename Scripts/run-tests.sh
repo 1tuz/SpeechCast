@@ -870,6 +870,7 @@ run AgentSessionStoreTests Tinycast/Features/AI/Model/JSONValue.swift Tinycast/P
                            "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \
                            "$agents/Service/AgentSessionStore.swift"
 run AgentSessionListTests "$model/AgentSessionList.swift" "$model/AgentRelativeTime.swift" \
+                          "$model/AgentResumePolicy.swift" "$model/AgentPreflightPolicy.swift" \
                           "$model/AgentSessionState.swift"
 run AgentHarnessProbeTests "${agentSupport[@]}" "$model/ACPConfigOption.swift" "$model/ACPCapabilities.swift" \
                            "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" \

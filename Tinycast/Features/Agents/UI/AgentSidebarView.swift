@@ -75,7 +75,7 @@ struct AgentSidebarView: View {
                 guard let id = selection.wrappedValue,
                     let session = coordinator.sessions.first(where: { $0.id == id })
                 else { return }
-                coordinator.forget(session)
+                Task { await coordinator.forget(session) }
             }
         }
         if let message = coordinator.historyError {
@@ -93,10 +93,8 @@ struct AgentSidebarView: View {
             ContentUnavailableView(
                 "No Sessions Yet", systemImage: "sparkles",
                 description: Text("Give an agent a task and it will run here."))
-        } else if !query.isEmpty {
-            ContentUnavailableView.search(text: query)
         } else {
-            ContentUnavailableView("No Recent Sessions", systemImage: "clock.arrow.circlepath")
+            ContentUnavailableView.search(text: query)
         }
     }
 
@@ -122,7 +120,8 @@ struct AgentSessionActions: View {
             Text(blocker).foregroundStyle(.secondary)
             Divider()
         }
-        if blocker == nil {
+        // The same explicit question the header asks, so the row never offers a silent no-op.
+        if coordinator.canResume(session) {
             Button("Resume", systemImage: "play") {
                 Task { await coordinator.resume(session, servers: [], computerUse: nil) }
             }
@@ -137,7 +136,7 @@ struct AgentSessionActions: View {
             }
         } else {
             Button("Forget Session", systemImage: "trash", role: .destructive) {
-                coordinator.forget(session)
+                Task { await coordinator.forget(session) }
             }
         }
         Button("Reveal in Finder", systemImage: "folder") {

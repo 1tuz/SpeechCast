@@ -24,10 +24,15 @@ final class AgentCoordinator {
     // MARK: New-task state
 
     var selectedHarnessID: String? {
-        didSet { autoProbed.removeAll() }
+        didSet { failedPicks.removeAll() }
     }
     /// Nil means the default project; the worktree switch appears only for a Git repository.
-    var folder: URL?
+    var folder: URL? {
+        didSet {
+            // A switch away from Git hides the switch, so the flag must not survive it unseen.
+            if worktree, !isGitRepository { worktree = false }
+        }
+    }
     var worktree = false
     var chosenModel: String?
     var chosenMode: String?
@@ -50,8 +55,10 @@ final class AgentCoordinator {
     @ObservationIgnored private var retainedTranscripts: [UUID: ACPTranscriptSnapshot] = [:]
     @ObservationIgnored private var indexSave: Task<Void, Never>?
     @ObservationIgnored private var transcriptSaves: [UUID: Task<Void, Never>] = [:]
-    /// Harnesses preflight or Check already tried, so a failure is never retried on its own.
-    @ObservationIgnored private var autoProbed: Set<String> = []
+    /// Harnesses whose handshake failed since this pick, so the failure is never retried on its own.
+    @ObservationIgnored private var failedPicks: Set<String> = []
+    /// The one handshake in flight; later requests queue behind it instead of racing it.
+    @ObservationIgnored private var probeRun: (token: UUID, task: Task<AgentHarnessReport, Never>)?
     @ObservationIgnored private var gitCheck: (path: String, isRepository: Bool)?
     @ObservationIgnored private var detected: [AgentMCPServer] = []
     @ObservationIgnored private static let saveDelay = Duration.milliseconds(500)
@@ -92,6 +99,11 @@ final class AgentCoordinator {
 
     var selectedReport: AgentHarnessReport? {
         selectedHarnessID.flatMap { harnessReports[$0] }
+    }
+
+    /// Send on the new-task screen stays dark until a pick can actually start a task.
+    var canStartNewTask: Bool {
+        selectedHarness.map { enabledExecutable($0) != nil } == true
     }
 
     // Only explicitly trusted local servers without credentials can leave the chat permission flow.
@@ -154,15 +166,22 @@ final class AgentCoordinator {
         return isRepository
     }
 
-    /// Why a stored session cannot reconnect right now; nil when nothing blocks it.
-    func resumeBlocker(for session: AgentSession) -> LocalizedStringResource? {
-        guard session.record?.sessionID != nil, !session.isConnected, !session.isRunning else {
-            return nil
-        }
+    /// The one resume fact: the menu, header button and blocker all ask this policy.
+    func canResume(_ session: AgentSession) -> Bool {
         let enabled = core.agentSettings.configuration.resolved().contains { $0.id == session.harness.id }
-        if !enabled { return "Adapter off" }
-        if enabledExecutable(session.harness) == nil { return "Adapter not installed" }
-        return nil
+        return AgentResumePolicy.canResume(
+            hasSessionID: session.record?.sessionID != nil,
+            isConnected: session.isConnected, isRunning: session.isRunning,
+            enabled: enabled, installed: enabledExecutable(session.harness) != nil)
+    }
+
+    /// Why a stored, stopped session cannot reconnect; nil when it can or has nothing to resume.
+    func resumeBlocker(for session: AgentSession) -> LocalizedStringResource? {
+        guard session.record?.sessionID != nil, !session.isConnected, !session.isRunning,
+            !canResume(session)
+        else { return nil }
+        let enabled = core.agentSettings.configuration.resolved().contains { $0.id == session.harness.id }
+        return enabled ? "Adapter not installed" : "Adapter off"
     }
 
     // MARK: - The window
@@ -280,34 +299,38 @@ final class AgentCoordinator {
         }
     }
 
-    /// One handshake for the new-task screen, run once per pick unless a day-fresh report answers.
+    /// One handshake for the new-task screen: a day-fresh report skips, a stale one re-asks on the
+    /// next open, and a failure this pick is never retried on its own.
     func preflight() async {
-        guard ProcessRole.current == .main, !scanning, let harness = selectedHarness,
+        guard ProcessRole.current == .main, let harness = selectedHarness,
             let executable = enabledExecutable(harness)
         else { return }
         loadReportsIfNeeded()
         let id = harness.id
-        guard !autoProbed.contains(id),
-            !AgentHarnessReport.isFresh(
-                harnessReports[id], for: id, executable: executable.path, now: Date())
-        else { return }
-        await probe(harness.id)
+        let decision = AgentPreflightPolicy.decision(
+            isFresh: AgentHarnessReport.isFresh(
+                harnessReports[id], for: id, executable: executable.path, now: Date()),
+            failedThisPick: failedPicks.contains(id),
+            isProbing: probesInFlight.contains(id) || probeRun != nil)
+        guard decision == .probe else { return }
+        await probe(id)
     }
 
     /// One bounded handshake for the Settings pane; the executable and a scratch folder stay ours.
     func probe(_ harnessID: String) async {
-        guard ProcessRole.current == .main, !probesInFlight.contains(harnessID) else { return }
+        guard ProcessRole.current == .main else { return }
+        // Whoever asked first runs alone; a second request queues instead of racing the first.
+        if let run = probeRun { _ = await run.task.value }
+        guard !probesInFlight.contains(harnessID) else { return }
         probesInFlight.insert(harnessID)
         defer { probesInFlight.remove(harnessID) }
-        autoProbed.insert(harnessID)
         if !installations.contains(where: { $0.harness.id == harnessID }) { rescan() }
         while let scan = scan { await scan.value }
         guard !Task.isCancelled,
             let harness = core.agentSettings.configuration.all.first(where: { $0.id == harnessID })
         else { return }
         guard let executable = installations.first(where: { $0.harness.id == harnessID })?.executable else {
-            harnessReports[harnessID] = Self.report(harnessID: harnessID, failure: String(localized: "Not installed"))
-            saveReports()
+            record(Self.report(harnessID: harnessID, failure: String(localized: "Not installed")), for: harnessID)
             return
         }
         let folder = FileManager.default.temporaryDirectory
@@ -315,15 +338,36 @@ final class AgentCoordinator {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         } catch {
-            harnessReports[harnessID] = Self.report(harnessID: harnessID, failure: error.localizedDescription)
-            saveReports()
+            record(Self.report(harnessID: harnessID, failure: error.localizedDescription), for: harnessID)
             return
         }
         defer { try? FileManager.default.removeItem(at: folder) }
-        let report = await AgentHarnessProbe.inspect(
-            harnessID: harnessID, executable: executable, arguments: harness.arguments, folder: folder)
-        guard !Task.isCancelled else { return }
+        let token = UUID()
+        let run: Task<AgentHarnessReport, Never> = Task { [harness] in
+            await AgentHarnessProbe.inspect(
+                harnessID: harnessID, executable: executable, arguments: harness.arguments, folder: folder)
+        }
+        probeRun = (token: token, task: run)
+        // An abandoned pick cancels the handshake, which closes the harness process with it.
+        await withTaskCancellationHandler {
+            let report = await run.value
+            // A cancelled handshake produced a report of its own demise; it is never recorded.
+            guard !Task.isCancelled else { return }
+            record(report, for: harnessID)
+        } onCancel: {
+            run.cancel()
+        }
+        if probeRun?.token == token { probeRun = nil }
+    }
+
+    /// One landing place for handshake outcomes: the cache, the disk and the retry rule agree.
+    private func record(_ report: AgentHarnessReport, for harnessID: String) {
         harnessReports[harnessID] = report
+        if report.failure != nil {
+            failedPicks.insert(harnessID)
+        } else {
+            failedPicks.remove(harnessID)
+        }
         saveReports()
     }
 
@@ -355,7 +399,8 @@ final class AgentCoordinator {
 
     func start(_ prompt: String) async {
         guard ProcessRole.current == .main, selection == nil, !recordingTask,
-            let harness = selectedHarness, let executable = enabledExecutable(harness)
+            let harness = selectedHarness, let executable = enabledExecutable(harness),
+            !worktree || isGitRepository
         else { return }
         let folder = effectiveFolder
         var granted = servers.filter { selectedServers.contains($0.id) }
@@ -427,15 +472,17 @@ final class AgentCoordinator {
         await session.rename(title)
     }
 
-    func forget(_ session: AgentSession) {
+    /// Forget wins over a scheduled or in-flight transcript write, so no orphan file returns.
+    func forget(_ session: AgentSession) async {
         session.stop()
         sessions.removeAll { $0.id == session.id }
         drafts.removeValue(forKey: session.id)
         if selection == session.id { selection = nil }
-        transcriptSaves[session.id]?.cancel()
-        transcriptSaves[session.id] = nil
         let id = session.id
-        Task { [store] in try? await store.removeTranscript(for: id) }
+        transcriptSaves[id]?.cancel()
+        await transcriptSaves[id]?.value
+        transcriptSaves[id] = nil
+        try? await store.removeTranscript(for: id)
         writeIndex()
     }
 
@@ -452,7 +499,7 @@ final class AgentCoordinator {
             guard !session.isBusy, !session.isConnected, sessions.contains(where: { $0 === session }) else { return }
             do {
                 try await AgentWorkspace.remove(folder: session.folder, id: session.id)
-                forget(session)
+                await forget(session)
             } catch {
                 historyError = error.localizedDescription
             }
