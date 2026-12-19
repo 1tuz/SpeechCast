@@ -220,8 +220,8 @@ struct AgentSessionTests {
         try expect(rejected.record?.sessionID == nil)
     }
 
-    /// A resume's grants replace the stored ones, so menus and the next reconnect offer
-    /// describe what the last run really received.
+    /// The record keeps two facts: the ever-granted offer basis, which only grows, and what the
+    /// most recent run received, which the stored session's menus state.
     @MainActor
     static func resumeRecordsThisRunsGrants() async throws {
         let root = try makeRoot("session-grants")
@@ -229,20 +229,49 @@ struct AgentSessionTests {
         let docs = AgentMCPServer(id: UUID(), name: "docs-search", command: "/usr/local/bin/docs-search",
                                   arguments: ["--stdio"])
         let fetch = AgentMCPServer(id: UUID(), name: "fetch", command: "/usr/local/bin/fetch", arguments: [])
+        let other = AgentMCPServer(id: UUID(), name: "other", command: "/usr/local/bin/other", arguments: [])
         let session = makeSession("load", in: root)
         defer { session.stop() }
-        await session.start(executable: executable, servers: [docs], computerUse: nil, worktree: false,
-                            prompt: nil, model: nil, mode: nil)
-        try expect(session.failure == nil && session.record?.servers == [docs])
+        await session.start(executable: executable, servers: [docs, fetch], computerUse: nil,
+                            worktree: false, prompt: nil, model: nil, mode: nil)
+        try expect(session.failure == nil && session.record?.servers == [docs, fetch])
+        try expect(session.record?.lastRunServers == [docs, fetch])
         await session.close()
-        let resumed = makeSession("load", in: root, record: session.record)
-        defer { resumed.stop() }
-        await resumed.start(executable: executable, servers: [fetch], computerUse: nil, worktree: false,
-                            prompt: nil, model: nil, mode: nil)
-        try expect(resumed.failure == nil && resumed.isConnected)
-        try expect(resumed.record?.sessionID == "session-l")
-        try expect(resumed.record?.servers == [fetch])
-        try expect(resumed.record?.computerUseServer == nil)
+
+        // A reduced run keeps the basis and states the reduced truth as the latest run.
+        let reduced = makeSession("load", in: root, record: session.record)
+        defer { reduced.stop() }
+        await reduced.start(executable: executable, servers: [docs], computerUse: nil,
+                            worktree: false, prompt: nil, model: nil, mode: nil)
+        try expect(reduced.failure == nil && reduced.isConnected)
+        try expect(reduced.record?.servers == [docs, fetch])
+        try expect(reduced.record?.lastRunServers == [docs])
+        try expect(reduced.record?.latestServers == [docs])
+        try expect(reduced.record?.computerUseServer == nil && reduced.record?.latestComputerUseServer == nil)
+        await reduced.close()
+
+        // A run without servers leaves the basis untouched and records an empty latest run.
+        let plain = makeSession("load", in: root, record: reduced.record)
+        defer { plain.stop() }
+        await plain.start(executable: executable, servers: [], computerUse: nil,
+                          worktree: false, prompt: nil, model: nil, mode: nil)
+        try expect(plain.failure == nil && plain.isConnected)
+        try expect(plain.record?.servers == [docs, fetch])
+        try expect(plain.record?.lastRunServers == [])
+        try expect(plain.record?.latestServers == [])
+        try expect(plain.record?.latestComputerUseServer == nil)
+        await plain.close()
+
+        // A new grant grows the basis; the latest run names exactly what arrived.
+        let grown = makeSession("load", in: root, record: plain.record)
+        defer { grown.stop() }
+        await grown.start(executable: executable, servers: [other], computerUse: nil,
+                          worktree: false, prompt: nil, model: nil, mode: nil)
+        try expect(grown.failure == nil && grown.isConnected)
+        try expect(grown.record?.servers == [docs, fetch, other])
+        try expect(grown.record?.lastRunServers == [other])
+        try expect(grown.record?.latestServers == [other])
+        try expect(grown.record?.computerUseServer == nil && grown.record?.latestComputerUseServer == nil)
     }
 
     @MainActor

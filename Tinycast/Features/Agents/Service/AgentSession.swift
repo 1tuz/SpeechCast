@@ -244,12 +244,17 @@ final class AgentSession: Identifiable {
         if let openOptions = ACPSessionOptions(result) {
             options = openOptions
         }
+        // What this run received, and the facts the record keeps about it.
+        let received = servers
+        let backend = computerUseServer
         if var updated = record {
             updated.sessionID = sessionID
             updated.title = title
-            // A resume's grants replace the stored ones: the record states what THIS run received.
-            updated.servers = servers.isEmpty ? nil : servers
-            updated.computerUseServer = computerUseServer
+            // The offer basis only grows; the last-run facts state what THIS run received.
+            updated.servers = AgentReconnectPolicy.merging(received, into: updated.servers ?? [])
+            if let backend { updated.computerUseServer = backend }
+            updated.lastRunServers = received.isEmpty ? [] : received
+            updated.lastRunComputerUseServer = backend
             record = updated
         } else {
             record = AgentSessionRecord(
@@ -259,8 +264,10 @@ final class AgentSession: Identifiable {
                 updatedAt: nil,
                 harnessTitle: harness.title,
                 launchCommand: ([harness.command] + harness.arguments).joined(separator: " "),
-                servers: servers.isEmpty ? nil : servers,
-                computerUseServer: computerUseServer, isWorktree: isWorktree ? true : nil)
+                servers: received.isEmpty ? nil : received,
+                computerUseServer: backend, isWorktree: isWorktree ? true : nil,
+                lastRunServers: received.isEmpty ? [] : received,
+                lastRunComputerUseServer: backend)
         }
         changed()
     }

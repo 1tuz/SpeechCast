@@ -849,7 +849,8 @@ sessionModel=("${acpModel[@]}" "$model/ACPTranscript.swift" "$model/ACPPlans.swi
               "$model/ACPInitializeResponse.swift" "$model/ACPAuth.swift" "$model/AgentSessionState.swift" \
               "$model/AgentActivity.swift" "$model/AgentHarness.swift" "$model/AgentMCPServer.swift" \
               "$model/ComputerUseBackend.swift" "$model/ComputerUsePolicy.swift" \
-              "$model/AgentSessionRecord.swift" "$model/ACPTranscriptSnapshot.swift")
+              "$model/AgentSessionRecord.swift" "$model/ACPTranscriptSnapshot.swift" \
+              "$model/AgentReconnectPolicy.swift")
 run AgentDiscoveryTests "$model/AgentHarness.swift" "$model/AgentHarnessCatalog.swift" \
                         "$model/ComputerUseBackend.swift" Tinycast/Platform/ProcessExit.swift \
                         Tinycast/Platform/ExecutableLocator.swift "$agents/Service/AgentDiscovery.swift"

@@ -28,4 +28,12 @@ enum AgentReconnectPolicy {
         guard !servers.isEmpty || computerUse != nil else { return nil }
         return AgentReconnectOffer(servers: servers, computerUse: computerUse)
     }
+
+    /// The offer basis only grows: a run's grants merge into everything the task has ever been
+    /// granted, matched by name and command, so one tool-less run never withdraws the offer.
+    static func merging(_ received: [AgentMCPServer], into basis: [AgentMCPServer]) -> [AgentMCPServer] {
+        basis + received.filter { server in
+            !basis.contains { $0.name == server.name && $0.command == server.command }
+        }
+    }
 }

@@ -107,13 +107,14 @@ ACP entry point for ZCode, so it is not listed. The GLM agent is independent of 
 With AI and MCP enabled, select local stdio servers explicitly for a new session. Eligible servers
 have Always Allow trust and no configured environment keys. No Keychain credentials are supplied.
 Removing or disabling a selected server stops the session that received it. Resuming a stored
-session asks what to reconnect: the bar above the composer lists the grants of the session's last
-run that are still eligible — matched by name and command — with "Resume" (the offered tools) and
-"Resume Without Tools". Nothing is re-granted that is no longer eligible, and a Computer Use
-choice confirms exactly as a new task does. A resume writes that run's grants into the record, so
-the next reconnect offer is built from what the session last really received; a resumed session
-that receives no servers says so once in a status row. A stored session's Tools and Computer Use
-menus read the record, so a session that ran with tools keeps stating them after it closes.
+session asks what to reconnect: the bar above the composer lists the session's offer basis —
+everything its runs have ever been granted, matched by name and command and kept in the record —
+filtered to what is still eligible, with "Resume" (the offered tools) and "Resume Without Tools".
+Nothing is re-granted that is no longer eligible, and a Computer Use choice confirms exactly as a
+new task does. A run that receives servers merges them into the basis, which only grows; a run
+that receives none leaves it untouched, so a tool-less resume never withdraws the offer. The
+record also carries what the most recent run received, and a stored session's Tools and Computer
+Use menus state that; a resumed session that receives no servers says so once in a status row.
 Harnesses may independently use their own configured servers.
 
 AI Sessions shows the manager's sessions and any context usage reported through ACP `usage_update`.

@@ -134,7 +134,7 @@ final class AgentCoordinator {
         if let session {
             // A stored session's live grants were emptied by stop(); the record still holds them.
             let hasComputerUse = session.computerUseServer != nil
-                || session.record?.computerUseServer != nil
+                || session.record?.latestComputerUseServer != nil
             return AgentComposerState.make(
                 report: nil, state: session.state, options: session.options,
                 capabilities: session.capabilities, hasComputerServers: hasComputerUse,
@@ -263,7 +263,7 @@ final class AgentCoordinator {
             if let session {
                 granted = session.isConnected
                     ? session.servers
-                    : session.record?.servers ?? session.servers
+                    : session.record?.latestServers ?? session.servers
             } else {
                 granted = []
             }
@@ -295,11 +295,11 @@ final class AgentCoordinator {
     ) -> AgentComputerUseMenu.Facts? {
         guard composer.showsComputerUse else { return nil }
         guard composer.grantsAreEditable else {
-            // A stored session's live grants were emptied by stop(); its record holds the truth.
+            // A stored session states its latest run's backend; a live one states its own grants.
             guard let session,
-                let name = session.computerUseServer ?? session.record?.computerUseServer,
+                let name = session.computerUseServer ?? session.record?.latestComputerUseServer,
                 let granted = session.servers.first(where: { $0.name == name })
-                    ?? session.record?.servers?.first(where: { $0.name == name })
+                    ?? session.record?.latestServers.first(where: { $0.name == name })
             else { return nil }
             return AgentComputerUseMenu.Facts(rows: [
                 .init(server: .init(id: granted.id, name: granted.name, command: granted.command),

@@ -18,9 +18,28 @@ struct AgentSessionRecord: Identifiable, Codable, Equatable, Sendable {
     var launchCommand: String?
 
     /// Servers granted at start: names, commands and arguments only — never an environment.
+    /// The offer basis: everything the task has ever been granted, merged by name and command.
     var servers: [AgentMCPServer]?
     var computerUseServer: String?
     var isWorktree: Bool?
+
+    /// What the most recent run actually received; written on every run, `[]` for none.
+    /// Optional so records written before the split decode: a missing field means the basis
+    /// IS the latest run's fact, which is what `latestServers` reads out.
+    var lastRunServers: [AgentMCPServer]?
+    var lastRunComputerUseServer: String?
+
+    /// The latest run's server grants, for a stored session's read-only Tools menu.
+    var latestServers: [AgentMCPServer] {
+        lastRunServers ?? servers ?? []
+    }
+
+    /// The latest run's Computer Use backend, for a stored session's read-only menu.
+    var latestComputerUseServer: String? {
+        // Only records carrying the split have a truthful per-run backend fact.
+        guard lastRunServers != nil else { return computerUseServer }
+        return lastRunComputerUseServer
+    }
 
     /// Adapter state never deletes history: records resolve against every adapter id that exists
     /// today, enabled or not, and the rest are kept and written back until their adapter returns.

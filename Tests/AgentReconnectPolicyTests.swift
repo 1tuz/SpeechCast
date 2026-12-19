@@ -9,6 +9,7 @@ struct AgentReconnectPolicyTests {
         let renamed = AgentMCPServer(id: UUID(), name: "docs-search", command: "/opt/homebrew/bin/docs-search",
                                      arguments: ["--stdio"])
         let fetch = AgentMCPServer(id: UUID(), name: "fetch", command: "/usr/local/bin/fetch", arguments: [])
+        let other = AgentMCPServer(id: UUID(), name: "other", command: "/usr/local/bin/other", arguments: [])
         let peekaboo = AgentMCPServer(id: UUID(), name: "peekaboo",
                                       command: "/opt/homebrew/bin/peekaboo",
                                       arguments: ["mcp", "serve", "--transport", "stdio"])
@@ -68,6 +69,26 @@ struct AgentReconnectPolicyTests {
         tryExpect(AgentReconnectPolicy.offer(
             for: nil, availableServers: [docs], availableComputerUse: [peekaboo]) == nil,
                   "a missing record offers nothing", line: #line)
+
+        // The offer reads the offer basis, never the latest run: even a run that received
+        // nothing leaves the ever-granted servers on offer.
+        var basisOnly = record
+        basisOnly.lastRunServers = []
+        basisOnly.lastRunComputerUseServer = nil
+        tryExpect(AgentReconnectPolicy.offer(
+            for: basisOnly, availableServers: [docs, fetch], availableComputerUse: [peekaboo])
+                == AgentReconnectOffer(servers: [docs, fetch], computerUse: peekaboo),
+                  "the offer is built from the basis, not the latest run", line: #line)
+
+        // The merge appends what a run received and skips name+command duplicates.
+        tryExpect(AgentReconnectPolicy.merging([other], into: [docs, fetch]) == [docs, fetch, other],
+                  "a new grant is appended to the basis", line: #line)
+        tryExpect(AgentReconnectPolicy.merging([docs], into: [docs, fetch]) == [docs, fetch],
+                  "a re-received grant does not duplicate the basis", line: #line)
+        tryExpect(AgentReconnectPolicy.merging([renamed], into: [docs]) == [docs, renamed],
+                  "a same-name different-command grant is a distinct entry", line: #line)
+        tryExpect(AgentReconnectPolicy.merging([], into: [docs]) == [docs],
+                  "a run without grants leaves the basis as it is", line: #line)
 
         // A backend named but absent from the stored grants is not evidenced, so never offered.
         var cleared = record

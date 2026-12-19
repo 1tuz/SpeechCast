@@ -31,6 +31,8 @@ struct AgentSessionStoreTests {
         record.harnessTitle = "Codex"
         record.servers = [AgentMCPServer(id: UUID(), name: "example", command: "/bin/example", arguments: [])]
         record.isWorktree = true
+        record.lastRunServers = []
+        record.lastRunComputerUseServer = nil
         let plain = AgentSessionRecord(id: UUID(), harness: "cursor", folder: root, sessionID: "s-2")
         var transcript = ACPTranscript()
         for index in 0..<450 {
@@ -90,6 +92,13 @@ struct AgentSessionStoreTests {
         try expect(loaded.records == [AgentSessionRecord(id: id, harness: "gemini", folder: root,
                                                          sessionID: "old-1")])
         try expect(loaded.records[0].title == nil && loaded.records[0].sessionID == "old-1")
+        // Records written before the split carry one fact: a missing last run reads as the basis.
+        let basis = [AgentMCPServer(id: UUID(), name: "example", command: "/bin/example", arguments: [])]
+        var legacyRecord = loaded.records[0]
+        legacyRecord.servers = basis
+        try expect(legacyRecord.lastRunServers == nil)
+        try expect(legacyRecord.latestServers == basis)
+        try expect(legacyRecord.latestComputerUseServer == nil)
 
         try Data("not json".utf8).write(to: root.appending(path: "agent-sessions.json"))
         do {
