@@ -42,7 +42,8 @@ The Kubernetes card uses read-only kubectl invocations with an explicit kubeconf
 namespace. Use a trusted kubeconfig, as kubectl can run its credential plugins. The compact card
 reads as two labelled facts: Pods — the ready/pending/error scale and "3/3 ready" in the pods' own
 tone — and Rollout — "2/3 updated" with the status word Ready, Updating or Failed. The expanded
-card repeats that word beside the workload menu. Expand the card to
+card repeats that word beside the workload menu and states its counts labelled: the resource's
+title with its row count, then "3 desired · 3/3 ready · 3/3 updated". Expand the card to
 choose a Deployment, inspect ready and updated replica counts against the desired size, list pods
 matching its selector or read their recent logs. Events are scoped to that Deployment and those
 pods. Pod lists prioritize problems. Metrics require access to the cluster metrics API. Selecting
@@ -84,8 +85,9 @@ dictionary are not listed.
 AI Sessions opens [SpeechCast Agents](agents.md) and shows what a real session is doing. The
 compact card picks the session that needs the user first — awaiting approval, then controlling the
 Mac, then a running turn, then the most recent — and draws its status word, task, harness and
-project, live activity and context bar. The expanded card lists active sessions first, then recent
-ones, and a row's menu offers Cancel and Close. AI Usage shows a row per connected session's
+project, live activity and a context gauge captioned "Context" so its percentage cannot read as
+task progress. The expanded card lists active sessions first, then recent
+ones, and a row's menu offers Stop and Close. AI Usage shows a row per connected session's
 context, the agent's own quota meters when it reports them (label, percent, reset time), and
 current plan windows from the existing usage monitor. Failed,
 stale and expired readings are omitted. Neither card runs an agent.

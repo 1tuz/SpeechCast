@@ -200,7 +200,8 @@ for the floating activity panel — which, like the window itself, does not scal
 
 The AI Providers panel adds `aiProvidersPanel 840×520` (the height is its two columns', stated so
 that selecting a longer provider never resizes the panel), `aiProvidersList 262`, `aiUsageBar 110`
-and `aiVariableName 170`. `segmentLabelInset 13` is what the system leaves either side of a
+and `aiVariableName 170`. The Agents adapter editor adds `agentsAdapterEditor 560×420`, both
+stated for the same reason. `segmentLabelInset 13` is what the system leaves either side of a
 segment's label once a segmented control has settled.
 
 `keyCap` sizes the palette's keycap chips; `recorderKeyCap` (both size and radius) is the intentionally-smaller Settings shortcut-recorder chip.
@@ -396,24 +397,42 @@ glyph slot shared by its sidebar and transcript rows is `transcriptGlyph 16`, a 
 `toolRowHeight 22`, and badge text — the tool row's "Mac control" badge and the plan's progress
 caption — is `Typography.badge` (`caption2` semibold). A session's plan is a `cardFill` card pinned
 above the transcript so it stays visible while the agent works, and a pending approval is a
-`cardFill` card at the transcript's bottom edge, Cancel rendered leading.
+`cardFill` card at the transcript's bottom edge, Cancel rendered leading, then the deny-kind
+options, then the allow-kind options trailing with Allow prominent; the card shows the tool's
+input as the agent typed it — a command with its arguments, or a path — never raw JSON. Status
+rows read by consequence: a failure keeps its card, a stop reason, a cancellation or an
+informational note is a quiet glyph and line at a tool row's weight, and `end_turn` renders no
+row at all. An expanded thought wears the chat reasoning block: proportional secondary text
+beside a `border` quote bar, no card.
 
 The composer's controls row wears the shared face from `AIComposerControls.swift`: bare at rest, a
 `controlSurface` fill at `barControl` under the pointer. Every control is a stock `Menu` in that
 face — agent, image attachment, Tools, Computer Use, project, model, mode — decided by the pure
 `AgentComposerState` from what the harness advertised, so a harness that cannot do something shows
-no control for it. The Computer Use menu's footer states both macOS permissions and offers
-"Open System Settings" for a missing one, over the command the confirmation shows. The session's
+no control for it. `ViewThatFits` stages the row like the chat's: full labels, then Tools,
+Computer Use and project drop to glyphs, then the context figures give way to the bare ring — no
+stage drops a control. The Tools, Computer Use and project menus measure `fixedSize`, because a
+`Menu` misreports its ideal width and would defeat the fit test. The Computer Use menu's footer
+states both macOS permissions and offers "Open Screen Recording Settings…" or "Open Accessibility
+Settings…" for a missing one, over the command the confirmation shows. The session's
 context readout is the chat's `ContextRing` beside the
 `used / size` figures; the new task instead shows the recent projects as `chatChip` capsules under
 the composer, and a user message that carried pictures shows them as `chatImageThumb` thumbnails
 above its bubble. While dictation records, a listening strip of `cardFill` at `row` corners sits
 above the field — a `waveform` glyph in `progress` beside the interim transcript, "Listening…"
-while none has landed yet. A session header repeats the "Mac control" badge as a "Used Mac
-control" note once the backend has actuated, and a resumable session that ran with tools carries
+while none has landed yet, and the microphone control becomes a square stop in the destructive
+tone. A session header keeps its title, model and mode menus, project menu and the session's
+actions menu; the harness facts this session's own handshake learned — agent, version, account —
+are a caption in the status line, not a menu. A model or mode menu's label is capped, so a
+harness's long choice name cannot stretch a row; the menu's own rows carry the full name. A
+resumable session that ran with tools carries
 the reconnect bar above the composer: a `cardFill` card holding the question, one checkbox per
-offered server (the backend's wearing its "Mac control" badge) and plain bordered buttons, with
-"Resume" prominent — the titled window's own controls, not palette chrome.
+offered server (the backend's wearing its "Computer Use" badge) and plain bordered buttons, with
+"Resume" prominent — the titled window's own controls, not palette chrome. Ending a turn is
+"Stop" everywhere: the sidebar and header menus, the floating panel, the composer disc's tooltip,
+and "Stop ⌘." in the toolbar's window menu, whose other item is "Agents Settings"; a session's own
+actions stay on its header and its sidebar row. "Forget Session…" asks before it deletes, like
+every irreversible action.
 
 ## The floating activity panel
 
@@ -426,8 +445,8 @@ and `.panelEntrance()` on the content. It lists one row per busy session and hid
 busy; it keeps its top-left corner across updates and clamps inside the visible screen. It is a
 listing, not a replaceable readout, which is why it keeps its own controller instead of joining
 `HUDPresenter`. Like the Agents window it does not scale with Interface Size: `Theme` tokens
-throughout, width `agentActivityPanelWidth 300`. Working reads blue (`progress`, the state glyph
-plus the `progress.indicator` spinner-symbol), approval and Mac control read in the attention
+throughout, width `agentActivityPanelWidth 300`. Working reads blue (`progress`, the
+`progress.indicator` spinner-symbol alone), approval and Mac control read in the attention
 colour — `hand.raised` and `desktopcomputer` respectively — so working and "Controlling your Mac"
 separate at a glance by glyph, tint and caption. Stop is a plain destructive button; clicking the
 row opens the session.

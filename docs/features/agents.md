@@ -18,12 +18,14 @@
   feature. Agents can keep their own history.
 - Sign-in state comes from `auth/status` when the harness advertises it, or from a `-32000` error.
   Signing in sends `authenticate` and then reopens the session; the harness process stays alive
-  meanwhile. Cancel ends the current turn; Close ends the harness process.
+  meanwhile. Stop ends the current turn; Close ends the harness process.
 
 ## Using the manager
 
 Open **SpeechCast Agents** from the launcher or menu bar. The window is a split view: Active and
-Recent sessions in the sidebar, and the selected session's transcript, plan, approvals and composer
+Recent sessions in the sidebar — Active holds the sessions that are busy or connected, and a
+failed or sign-in session stays Recent under its own state glyph — and the selected session's
+transcript, plan, approvals and composer
 on the right; with nothing selected, the right side is the new-task screen — a short prompt, the
 composer, and the recent projects as capsules beneath it. The composer's controls row shows only
 what the selected harness can do: the agent (installed, enabled adapters), an image attachment
@@ -39,7 +41,8 @@ opens; a session reads its own `session/options`. The context readout shows the 
 dictation into the active draft on the new-task screen. Staged pictures ride the prompt as ACP
 image blocks after the text, capped like the chat attachments they reuse. The optional worktree
 starts at detached HEAD under the channel’s Application Support directory in
-`Agent Worktrees/<session UUID>/<folder>`. Stop and Forget Session keep it. Remove Worktree asks
+`Agent Worktrees/<session UUID>/<folder>`. Stop and Forget Session keep it. Remove Worktree and
+Forget Session each ask
 for confirmation. SpeechCast refuses removal when it contains changes or ignored files, or its HEAD
 history includes another commit. Reveal in Finder opens the folder. A worktree starts from
 committed files.
@@ -50,7 +53,9 @@ agent and account. A model or mode the agent refuses is reported as a status row
 transcript, never silently dropped.
 
 Select a session to see streaming text, thoughts, titled tool calls and pending approvals,
-including available tool input and locations. Only requests made through ACP appear here. Cancel
+including available tool input and locations — an approval shows the input as the agent typed it,
+a command with its arguments or a path, falling back to the harness's own details. Only requests
+made through ACP appear here. Stop
 ends the current turn; Close Session tells the harness to free the session and ends its process.
 Resume is offered only when the session's adapter is enabled and installed — the sidebar row and
 the header say why when it is not ("Adapter off", "Adapter not installed") — for sessions with an
@@ -59,7 +64,7 @@ agent session ID whose harness advertised `loadSession` or `sessionCapabilities.
 from the stored one. When the agent no longer has a session (`-32002`), the session ID is dropped
 so Resume is not offered again. The most recent 100 records are remembered across launches,
 retained ones competing by their own recency, so the cap never prefers live sessions over retained
-ones. Forget Session removes the local reference and its transcript.
+ones. Forget Session… asks first and then removes the local reference and its transcript.
 
 ## Installed adapters
 
@@ -119,7 +124,7 @@ Harnesses may independently use their own configured servers.
 
 AI Sessions shows the manager's sessions through the coordinator's summaries and picks the one that
 needs the user first — awaiting approval, then controlling the Mac, then a running turn, then the
-most recent — with any context usage reported through ACP `usage_update`; a row's menu cancels or
+most recent — with any context usage reported through ACP `usage_update`; a row's menu stops or
 closes that session by id. AI Usage separates connected session contexts and the agent's quota
 meters from fresh ChatGPT and Claude plan windows supplied by the existing usage monitor when
 enabled.
@@ -153,8 +158,8 @@ itself: the confirmation happens at Send. Each new
 session requires a separate confirmation titled "This session can see and control your Mac."
 whose message states what the session can do, the harness, the working directory, the backend
 command, and which of the two macOS permissions are still missing, read through the system at the
-moment the dialog opens. The Computer Use menu's footer states both permissions and opens System
-Settings for a missing one. A session header carries a "Used Mac control" note once the backend
+moment the dialog opens. The Computer Use menu's footer states both permissions and opens the
+matching System Settings pane for a missing one. A session header carries a "Used Mac control" note once the backend
 has actuated. Discovery finds local executables without launching them. Review the displayed command before
 sending. If a matching stdio command already exists in MCP settings, its trust, enablement and
 arguments take precedence over discovery. No additional server is saved on resume; reconnecting a
@@ -172,7 +177,7 @@ recorded backend asks for the same confirmation again.
 The floating activity panel shows one row per busy session, connecting ones included, dressed in
 the same glass as the HUDs. A working row carries a spinner, "Waiting for approval" a raised hand
 and "Controlling your Mac" a Mac glyph in the attention colour, so working and Mac control read
-apart at a glance. Click a row to open the session, or Stop to cancel the ACP turn.
+apart at a glance. Click a row to open the session, or Stop to end the ACP turn.
 The panel reflects session activity. It cannot verify whether a harness used a particular tool.
 External actions already performed or independently scheduled by tools may persist. A harness
 can use its own configured tools even when SpeechCast passes no servers. Only ACP requests
