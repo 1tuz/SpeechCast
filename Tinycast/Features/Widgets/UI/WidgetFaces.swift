@@ -376,8 +376,11 @@ struct AgentSessionCardRow: View {
                     .foregroundStyle(Theme.Colors.widgetSecondary).lineLimit(1)
             }
             if let fraction = model.fraction {
+                // The caption keeps the gauge from reading as task progress.
                 HStack(spacing: metrics.spacing.xs) {
                     WidgetProgress(value: fraction)
+                    Text("Context")
+                        .foregroundStyle(Theme.Colors.widgetSecondary)
                     Text(verbatim: fraction.formatted(.percent.precision(.fractionLength(0))))
                         .foregroundStyle(Theme.Colors.widgetSecondary)
                 }

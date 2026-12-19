@@ -276,6 +276,8 @@ enum Theme {
         /// A position cell's clickable row; the glyph floats inside it, so the whole cell hits.
         static let layoutPositionCell: CGFloat = 34
         static let aiProvidersPanel = CGSize(width: 840, height: 520)
+        /// The Agents adapter editor, both stated so no field's content can resize the panel.
+        static let agentsAdapterEditor = CGSize(width: 560, height: 420)
         static let aiProvidersList: CGFloat = 262
         /// What the system leaves either side of a segment's label once the control has settled.
         static let segmentLabelInset: CGFloat = 13

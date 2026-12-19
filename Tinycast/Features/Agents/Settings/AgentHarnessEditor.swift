@@ -70,7 +70,7 @@ struct AgentHarnessEditor: View {
                 }
                 if let error {
                     Section {
-                        Text(error).foregroundStyle(.orange)
+                        Text(error).foregroundStyle(Theme.Colors.warning)
                     }
                 }
             }
@@ -88,7 +88,7 @@ struct AgentHarnessEditor: View {
             }
             .padding(Theme.Spacing.dialogInset)
         }
-        .frame(width: 560, height: 420)
+        .frame(width: Theme.Size.agentsAdapterEditor.width, height: Theme.Size.agentsAdapterEditor.height)
         .settingsEditorPanelSurface()
     }
 

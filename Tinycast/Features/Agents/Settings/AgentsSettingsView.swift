@@ -159,7 +159,9 @@ struct AgentsSettingsView: View {
                         .accessibilityHidden(true)
                     Text(granted ? "Granted" : "Not granted")
                 }
-                .foregroundStyle(granted ? AnyShapeStyle(.green) : AnyShapeStyle(.orange))
+                .foregroundStyle(
+                    granted ? AnyShapeStyle(Theme.Widget.statusSuccess)
+                            : AnyShapeStyle(Theme.Widget.statusPending))
                 Button("Open…", action: open)
                     .help(help.resolved())
             }
@@ -226,7 +228,7 @@ private struct AdapterRow: View {
                     .help("Edit \(harness.title)")
                     .accessibilityLabel("Edit \(harness.title)")
                 Button(action: onRemove) {
-                    Image(systemName: "trash").foregroundStyle(.red)
+                    Image(systemName: "trash").foregroundStyle(Theme.Colors.destructive)
                 }
                 .buttonStyle(.plain)
                 .help("Remove \(harness.title)")
@@ -290,7 +292,7 @@ private struct DiagnosticRow: View {
                 if inFlight {
                     ProgressView().controlSize(.small)
                 }
-                Button(report == nil ? "Check" : "Check Again", action: onCheck)
+                Button("Check", action: onCheck)
                     .disabled(inFlight)
             }
         } label: {
@@ -302,7 +304,7 @@ private struct DiagnosticRow: View {
                     } else if let failure = report.failure {
                         Text(verbatim: failure)
                             .font(.caption)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Theme.Colors.warning)
                             .lineLimit(2)
                             .textSelection(.enabled)
                     }
@@ -345,7 +347,7 @@ private struct DiagnosticRow: View {
     private static func capabilities(of report: AgentHarnessReport) -> [String] {
         guard let capabilities = report.capabilities else { return [] }
         var labels: [String] = []
-        if capabilities.loadSession { labels.append(String(localized: "Can restore sessions")) }
+        if capabilities.loadSession { labels.append(String(localized: "Restores sessions")) }
         if capabilities.sessionList { labels.append(String(localized: "Lists sessions")) }
         if let count = report.options?.model?.choices.count, count > 0 {
             labels.append(String(localized: "\(count) models"))
