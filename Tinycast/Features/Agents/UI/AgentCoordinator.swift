@@ -61,6 +61,7 @@ final class AgentCoordinator {
     /// The pure probe queue plus its one worker task; `probesInFlight` mirrors the queue's ids.
     @ObservationIgnored private var queue = AgentProbeQueue()
     @ObservationIgnored private var probeWorker: Task<Void, Never>?
+    @ObservationIgnored private var probesStopped = false
     @ObservationIgnored private var probeTransport: ACPTransport?
     @ObservationIgnored private var gitCheck: (path: String, isRepository: Bool)?
     @ObservationIgnored private var detected: [AgentMCPServer] = []
@@ -332,6 +333,8 @@ final class AgentCoordinator {
     // MARK: - The probe queue
 
     private func enqueue(_ request: AgentProbeQueue.Request) {
+        // stop() is terminal: a late enqueue must not start a worker over the cancelled one.
+        guard !probesStopped else { return }
         // A preflight superseding a RUNNING preflight is reported cancelled: close its process.
         let superseded = queue.enqueue(request)
         syncProbesInFlight()
@@ -596,6 +599,7 @@ final class AgentCoordinator {
         history?.cancel()
         // Nothing recorded afterwards: the running request is no longer queue.running, so the
         // discarded handshake's report never reaches the cache. No continuation to resume.
+        probesStopped = true
         let cancelled = queue.cancelAll()
         syncProbesInFlight()
         if !cancelled.isEmpty {
