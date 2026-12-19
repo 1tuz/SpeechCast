@@ -47,17 +47,18 @@ struct AgentThoughtRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel(isExpanded ? "Hide thinking" : "Show thinking")
             if isExpanded {
+                // The chat reasoning block's treatment: prose beside a quote bar, no card.
                 Text(verbatim: thought.text)
-                    .font(Theme.Typography.code)
+                    .font(.callout)
                     .foregroundStyle(Theme.Colors.textSecondary)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(Theme.Spacing.md)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
-                            .fill(Theme.Colors.cardFill)
-                    )
+                    .padding(.leading, Theme.Spacing.md)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Theme.Colors.border)
+                            .frame(width: Theme.Size.markdownQuoteBar)
+                    }
                     .transition(.opacity)
             }
         }
