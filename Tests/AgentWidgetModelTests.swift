@@ -5,7 +5,7 @@ struct AgentWidgetModelTests {
     static func main() {
         pickOrder()
         summaryMapping()
-        rowLimit()
+        allRows()
         activeBeforeRecent()
         usageRows()
         print("agent widget model: passed")
@@ -52,12 +52,11 @@ struct AgentWidgetModelTests {
         tryExpect(empty.fraction == nil, "no usage draws no bar")
     }
 
-    static func rowLimit() {
+    static func allRows() {
         let now = Date()
         let sessions = (1...5).map { summary($0, state: .idle, updatedAt: now - TimeInterval($0)) }
-        tryExpect(AgentWidgetModel.rows(from: sessions, limit: 3).count == 3, "the limit caps the rows")
-        tryExpect(AgentWidgetModel.rows(from: sessions, limit: 0).isEmpty, "no room draws nothing")
-        tryExpect(AgentWidgetModel.rows(from: [], limit: 6).isEmpty, "no sessions draw nothing")
+        tryExpect(AgentWidgetModel.rows(from: sessions).count == 5, "all sessions remain available to scroll")
+        tryExpect(AgentWidgetModel.rows(from: []).isEmpty, "no sessions draw nothing")
     }
 
     /// Active sessions first, then recent ones — regardless of the order they arrived in.
@@ -66,11 +65,11 @@ struct AgentWidgetModelTests {
         let newestIdle = summary(1, state: .idle, updatedAt: now)
         let olderRunning = summary(2, state: .running, updatedAt: now - 600)
         let olderIdle = summary(3, state: .idle, updatedAt: now - 3_600)
-        let rows = AgentWidgetModel.rows(from: [newestIdle, olderIdle, olderRunning], limit: 3)
+        let rows = AgentWidgetModel.rows(from: [newestIdle, olderIdle, olderRunning])
         tryExpect(rows.map(\.id) == [UUID(2), UUID(1), UUID(3)],
                   "active leads, then idle by recency")
         let undated = summary(4, state: .idle, updatedAt: nil)
-        let rest = AgentWidgetModel.rows(from: [undated, newestIdle, olderIdle], limit: 3)
+        let rest = AgentWidgetModel.rows(from: [undated, newestIdle, olderIdle])
         tryExpect(rest.map(\.id) == [UUID(1), UUID(3), UUID(4)], "an undated idle row comes last")
     }
 

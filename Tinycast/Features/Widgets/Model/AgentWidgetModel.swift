@@ -48,8 +48,8 @@ struct AgentWidgetModel: Equatable {
             ?? sessions.first
     }
 
-    /// The expanded card's rows: active first, then recent, capped at the count.
-    static func rows(from sessions: [AgentSessionSummary], limit: Int) -> [AgentWidgetModel] {
+    /// The expanded card's rows: active first, then recent.
+    static func rows(from sessions: [AgentSessionSummary]) -> [AgentWidgetModel] {
         let entries = sessions.map {
             AgentSessionList.Entry(id: $0.id, state: $0.state, updatedAt: $0.updatedAt)
         }
@@ -57,7 +57,6 @@ struct AgentWidgetModel: Equatable {
             ($1.id, $0)
         })
         return sessions.sorted { ordered[$0.id] ?? 0 < ordered[$1.id] ?? 0 }
-            .prefix(max(0, limit))
             .map(AgentWidgetModel.init)
     }
 

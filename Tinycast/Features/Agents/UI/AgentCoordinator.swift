@@ -792,6 +792,7 @@ final class AgentCoordinator {
 
     /// The composer's contents as the session's next turn; the pictures ride as image blocks.
     func send(in session: AgentSession) {
+        guard !recordingTask else { return }
         let text = drafts[session.id] ?? ""
         let blocks = promptBlocks(text: text, images: images(in: session))
         guard blocks.isEmpty == false else { return }
@@ -1051,9 +1052,11 @@ final class AgentCoordinator {
     func toggleVoiceTask() {
         guard ProcessRole.current == .main else { return }
         if !window.focus() { show() }
+        let destination = selection
         voiceUnavailable = !core.speechVoice.toggleTaskDraft { [weak self] text in
             guard let self else { return }
-            if let id = selection {
+            if let id = destination {
+                guard sessions.contains(where: { $0.id == id }) else { return }
                 drafts[id, default: ""] += (drafts[id]?.isEmpty == false ? " " : "") + text
             } else {
                 draft += (draft.isEmpty ? "" : " ") + text

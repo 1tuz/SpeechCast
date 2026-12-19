@@ -3,7 +3,6 @@ import SwiftUI
 /// The AI cards read the coordinator's summaries; the faces they compose take plain values.
 struct AgentSessionsWidget: View {
     @Environment(AgentCoordinator.self) private var agents
-    @Environment(\.widgetSpan) private var span
     var isExpanded = false
 
     var body: some View {
@@ -16,7 +15,7 @@ struct AgentSessionsWidget: View {
             } else if isExpanded {
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                        ForEach(AgentWidgetModel.rows(from: agents.summaries, limit: visibleCount), id: \.id) { model in
+                        ForEach(AgentWidgetModel.rows(from: agents.summaries), id: \.id) { model in
                             row(model)
                         }
                     }
@@ -27,8 +26,6 @@ struct AgentSessionsWidget: View {
         }
     }
 
-    /// The rows the expanded card shows before it scrolls.
-    private var visibleCount: Int { span == .wide ? 4 : 2 }
 
     private func row(_ model: AgentWidgetModel) -> some View {
         Button { agents.show(id: model.id) } label: {

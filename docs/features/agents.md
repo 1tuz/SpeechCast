@@ -276,8 +276,9 @@ Two scenarios, kept apart:
   Voice Ask and configure Speech Runtime first. While recording, the composer shows the interim
   transcript in a listening strip above the field; the interim text is never sent, staged or
   committed to the draft — the finished transcript lands in the new-task draft for review, or in
-  the selected session's draft. It bypasses command matching, Quick AI auto-send and dictation
-  insertion. Switching away from the new-task screen cancels an unfinished recording.
+  the session draft where recording began. If that session is forgotten, the result is discarded.
+  Sending is blocked until recognition finishes. It bypasses command matching, Quick AI auto-send
+  and dictation insertion. Switching away from the new-task screen cancels an unfinished recording.
 - **Voice commands open the window** — the phrase "покажи агентов" (and its variants) runs the
   `SpeechCast Agents` command, which opens the window. No phrase starts an agent task or a
   dictation. Pinned in `VoiceCommandTests`; the phrases reuse the Speech Runtime command
