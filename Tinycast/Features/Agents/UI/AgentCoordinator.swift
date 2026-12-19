@@ -56,7 +56,10 @@ final class AgentCoordinator {
 
     var computerServerID: UUID? {
         get { computerServers.first { $0.name == core.settings.agentComputerUse }?.id }
-        set { core.settings.agentComputerUse = computerServers.first { $0.id == newValue }?.name ?? "" }
+        set {
+            if let newValue { selectedServers.remove(newValue) }
+            core.settings.agentComputerUse = computerServers.first { $0.id == newValue }?.name ?? ""
+        }
     }
 
     @ObservationIgnored private var scan: Task<Void, Never>?
@@ -89,6 +92,7 @@ final class AgentCoordinator {
             minimumSize: Theme.Size.aiChatWindowMinimum, resizable: true,
             autosaveName: "SpeechCastAgents", activation: core.activationPolicy)
         observeHarnesses()
+        observeComputerUseChoice()
     }
 
     // MARK: - Derived
@@ -376,20 +380,24 @@ final class AgentCoordinator {
     }
 
     var servers: [AgentMCPServer] {
-        configured.filter { matchingBackend($0.command) == nil }
+        configured.filter { matchingBackend($0.command) == nil && $0.name != core.settings.agentComputerUse }
     }
 
-    var computerServers: [AgentMCPServer] {
+    var computerServerChoices: [AgentMCPServer] {
         guard core.mcpCoordinator.isActive else { return [] }
         let reserved = Set(core.mcpSettings.servers.compactMap { server -> String? in
             guard case .stdio(let command, _, _) = server.transport else { return nil }
             return matchingBackend(command)?.id
         })
-        let trusted = configured.filter { matchingBackend($0.command) != nil }
+        let trusted = configured
         return trusted + detected.filter { candidate in
             guard let backend = matchingBackend(candidate.command) else { return false }
             return !reserved.contains(backend.id) && !core.mcpCoordinator.slugs.contains(candidate.name)
         }
+    }
+
+    var computerServers: [AgentMCPServer] {
+        computerServerChoices.filter { matchingBackend($0.command) != nil || $0.name == core.settings.agentComputerUse }
     }
 
     /// The folders a new task can name: the records' own folders, newest first, worktrees left out.
@@ -522,6 +530,18 @@ final class AgentCoordinator {
         guard let id = selectedHarnessID else { return }
         let usable = enabledInstallations.contains { $0.harness.id == id && $0.executable != nil }
         if !usable { selectedHarnessID = nil }
+    }
+
+    private func observeComputerUseChoice() {
+        withObservationTracking {
+            _ = core.settings.agentComputerUse
+        } onChange: { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                if let id = computerServerID { selectedServers.remove(id) }
+                observeComputerUseChoice()
+            }
+        }
     }
 
     /// Re-resolves on a store edit, so a new adapter is scannable at once.
@@ -743,7 +763,7 @@ final class AgentCoordinator {
         let promptText = blocks.compactMap(\.text).joined()
         let folder = effectiveFolder
         let stagedImages = newTaskImages
-        var granted = servers.filter { selectedServers.contains($0.id) }
+        let granted = servers.filter { selectedServers.contains($0.id) }
         var computerUse: AgentMCPServer?
         if let computerServerID {
             guard let server = computerServers.first(where: { $0.id == computerServerID }) else { return }
@@ -768,7 +788,6 @@ final class AgentCoordinator {
                 stagedImages == newTaskImages
             else { return }
             computerUse = server
-            granted.append(server)
         }
         let session = AgentSession(harness: harness, folder: folder)
         observe(session)
@@ -954,14 +973,14 @@ final class AgentCoordinator {
             // Everything the dialog could have outlived is asked for again before granting.
             guard confirmed, !Task.isCancelled, enabledExecutable(session.harness) == executable,
                 session.record?.sessionID != nil, !session.isConnected, !session.isRunning,
-                granted.allSatisfy({ server in servers.contains(where: { $0.id == server.id }) }),
-                computerServers.contains(where: { $0.id == computerUse.id })
+                granted.allSatisfy({ servers.contains($0) }),
+                computerServers.contains(computerUse)
             else { return }
         }
         let resumed = granted + (computerUse.map { [$0] } ?? [])
         // A resume sends no prompt, so the connection is what tells the resume went through.
         _ = await session.start(
-            executable: executable, servers: resumed, computerUse: computerUse, worktree: false,
+            executable: executable, servers: granted, computerUse: computerUse, worktree: false,
             prompt: nil, model: nil, mode: nil)
         if AgentResumePolicy.notesMissingServers(
             isConnected: session.isConnected, grantedServers: resumed.count) {

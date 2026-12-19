@@ -28,6 +28,12 @@ struct AgentReconnectPolicyTests {
         tryExpect(full == AgentReconnectOffer(servers: [docs, fetch], computerUse: peekaboo),
                   "a full record offers its servers and backend", line: #line)
 
+        let changedArgs = AgentMCPServer(id: peekaboo.id, name: peekaboo.name,
+                                         command: peekaboo.command, arguments: ["different"])
+        tryExpect(AgentReconnectPolicy.offer(
+            for: record, availableServers: [peekaboo], availableComputerUse: [changedArgs]) == nil,
+                  "a prior backend is never offered as ordinary or with changed arguments", line: #line)
+
         // A same-name server whose command moved is NOT offered; the rest are.
         let moved = AgentReconnectPolicy.offer(
             for: record, availableServers: [renamed], availableComputerUse: [peekaboo])

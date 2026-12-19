@@ -428,7 +428,7 @@ final class SettingsProcessController {
             },
             agentHarnessReports: core.agents.harnessReports,
             agentProbesInFlight: core.agents.probesInFlight,
-            computerUseChoices: core.agents.computerServers.map { server in
+            computerUseChoices: core.agents.computerServerChoices.map { server in
                 let backend = ComputerUseBackend.builtIns.first { $0.matches(command: server.command) }
                 return ComputerUseChoice(
                     name: server.name,

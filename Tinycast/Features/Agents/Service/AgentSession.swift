@@ -104,7 +104,7 @@ final class AgentSession: Identifiable {
         isWorktree = worktree
         let openingText = prompt?.compactMap(\.text).joined() ?? ""
         if !openingText.isEmpty { title = String(openingText.prefix(80)) }
-        self.servers = servers + (computerUse.map { [$0] } ?? [])
+        self.servers = servers.filter { $0.name != computerUse?.name } + (computerUse.map { [$0] } ?? [])
         computerUseServer = computerUse?.name
         settledState = .connecting
         updateActivity()
@@ -546,7 +546,6 @@ final class AgentSession: Identifiable {
         case .configOptions(let list):
             options?.replaceOptions(list)
         case .currentMode(let id):
-            modeRevision += 1
             options?.setCurrentModeID(id)
         case .usage(let usage):
             self.usage = usage.size > 0 ? usage : nil
@@ -595,7 +594,9 @@ final class AgentSession: Identifiable {
     private func fail(_ message: String, over transport: ACPTransport) {
         guard connection === transport else { return }
         stop()
-        failure = message
+        let reason = String(message.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) || $0 == "\n" }.prefix(1000))
+        failure = reason
+        transcript.note(.failure(reason))
         settledState = .failed
         changed()
     }

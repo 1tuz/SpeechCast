@@ -15,14 +15,14 @@ enum AgentReconnectPolicy {
     ) -> AgentReconnectOffer? {
         guard let record else { return nil }
         let granted = record.servers ?? []
-        let servers = granted.compactMap { server in
-            availableServers.first { $0.name == server.name && $0.command == server.command }
+        let servers = granted.filter { $0.name != record.computerUseServer }.compactMap { server in
+            availableServers.first { $0.name == server.name && $0.command == server.command && $0.arguments == server.arguments }
         }
         // The record stores the backend by name; its full entry lives in the recorded grants.
         let computerUse = record.computerUseServer.flatMap { name in
             granted.first { $0.name == name }
         }.flatMap { recorded in
-            availableComputerUse.first { $0.name == recorded.name && $0.command == recorded.command }
+            availableComputerUse.first { $0.name == recorded.name && $0.command == recorded.command && $0.arguments == recorded.arguments }
         }
         guard !servers.isEmpty || computerUse != nil else { return nil }
         return AgentReconnectOffer(servers: servers, computerUse: computerUse)

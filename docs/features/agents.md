@@ -238,9 +238,10 @@ example is Peekaboo, `peekaboo mcp serve --transport stdio`; Freefall (`freefall
 compatible local stdio server is just another entry. SpeechCast has no engine of its own: it
 classifies a backend's tool calls as observing or actuating to label them ("Mac control" badge,
 "Controlling your Mac" state) and to time the permissions statement, nothing more. Eligible
-backends are trusted local stdio servers matching a known command that the user has not already
-configured in MCP settings; where one is configured, its trust, enablement and arguments take
-precedence over discovery. Discovery finds executables without launching them.
+backends include enabled, trusted local stdio servers without secrets, as well as discovered known
+commands. Configured servers take precedence over discovery. Choosing a server for Computer Use
+removes it from the ordinary MCP choices; each session still requires explicit confirmation.
+Discovery finds executables without launching them.
 
 With AI and MCP enabled, choose one Computer Use server in **Settings › Agents › Computer Use**
 alongside the Screen Recording and Accessibility rows with their Open… buttons; the rows refresh

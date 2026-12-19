@@ -220,6 +220,11 @@ struct AgentSessionTests {
                                  prompt: nil, model: nil, mode: nil)
         try expect(rejected.state == .failed)
         try expect(rejected.failure == String(localized: "The agent no longer has this session."))
+        let failures = rejected.transcript.items.compactMap { item -> String? in
+            guard case .status(_, .failure(let message)) = item else { return nil }
+            return message
+        }
+        try expect(failures == [rejected.failure], "the failure appears once in the transcript")
         try expect(rejected.record?.sessionID == nil)
     }
 
@@ -316,7 +321,7 @@ struct AgentSessionTests {
         defer { session.stop() }
         var changes = 0
         session.onChange = { changes += 1 }
-        await session.start(executable: executable, servers: [], computerUse: backend, worktree: false,
+        await session.start(executable: executable, servers: [backend], computerUse: backend, worktree: false,
                                 prompt: [.text("computer")], model: nil, mode: nil)
         try expect(session.failure == nil)
         try expect(session.computerUseServer == "peekaboo" && session.servers == [backend])

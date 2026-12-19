@@ -105,18 +105,14 @@ final class ACPTransport {
         process.standardError = errors
         let id = generation
         let group = DispatchGroup()
-        let stderr = ACPStderr()
         group.enter()
         group.enter()
         process.terminationHandler = { [weak self] process in
             let status = process.terminationStatus
             let report: @Sendable () -> Void = { [weak self] in
-                // The stderr drain has finished when the group fires, so the detail is read here.
-                let detail = stderr.text
                 Task { @MainActor in
                     self?.hasExited = true
-                    let message = detail.isEmpty
-                        ? String(localized: "ACP process exited with status \(status).") : detail
+                    let message = String(localized: "ACP process exited with status \(status).")
                     self?.fail(.exited(message), generation: id)
                 }
             }
@@ -165,7 +161,6 @@ final class ACPTransport {
             while true {
                 let data = errors.fileHandleForReading.availableData
                 if data.isEmpty { break }
-                stderr.append(data)
             }
         }
     }
@@ -280,20 +275,5 @@ final class ACPTransport {
                 if process.isRunning { _ = kill(process.processIdentifier, SIGKILL) }
             }
         }
-    }
-}
-
-private final class ACPStderr: Sendable {
-    private let data = Mutex(Data())
-
-    func append(_ chunk: Data) {
-        data.withLock { data in
-            data.append(chunk)
-            if data.count > 8192 { data.removeFirst(data.count - 8192) }
-        }
-    }
-
-    var text: String {
-        data.withLock { (String(data: $0, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 }
