@@ -20,8 +20,8 @@ final class LiveMCPClient {
         self.connection = connection
         await withTaskCancellationHandler {
             await connection.start()
-        } onCancel: { [weak self] in
-            Task { @MainActor in self?.cancel(ifCurrent: token) }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancel(ifCurrent: token) }
         }
         guard token == generation, !Task.isCancelled else {
             connection.stop()
@@ -55,8 +55,8 @@ final class LiveMCPClient {
                 "app_target": .string("PID:\(pid)"), "fresh": .bool(true),
                 "include_elements": .bool(false), "web_focus": .bool(false)
             ]))
-        } onCancel: { [weak self] in
-            Task { @MainActor in self?.cancel(ifCurrent: token) }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.cancel(ifCurrent: token) }
         }
         guard token == generation, !Task.isCancelled else { throw CancellationError() }
         guard !failed else { throw LiveFailure.unavailable }
