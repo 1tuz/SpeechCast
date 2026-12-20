@@ -61,7 +61,7 @@ enum FakeACPAgent {
             reply(id, ["stopReason": reason])
         }
         /// Holds the reply like a slow harness but notices stdin closing, so cancellation ends it.
-        func stallNoticingStdinEOF(_ seconds: Double) {
+        func stallNoticingStdinEOF(_ seconds: Double) -> Bool {
             let deadline = Date().addingTimeInterval(seconds)
             while Date() < deadline {
                 var watched = [pollfd(fd: 0, events: Int16(POLLIN), revents: 0)]
@@ -69,11 +69,12 @@ enum FakeACPAgent {
                 guard watched[0].revents & Int16(POLLIN) != 0
                     || watched[0].revents & Int16(POLLHUP) != 0 else { continue }
                 var byte = UInt8(0)
-                if read(0, &byte, 1) == 0 { return }
+                if read(0, &byte, 1) == 0 { return true }
             }
+            return false
         }
 
-        while let line = readLine(), let data = line.data(using: .utf8),
+        requests: while let line = readLine(), let data = line.data(using: .utf8),
               let message = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             let id = message["id"]
             if let method = message["method"] as? String {
@@ -147,7 +148,7 @@ enum FakeACPAgent {
                                    "accounts": [["label": "Probe account", "active": true]]])
                     } else {
                         // The slow probe stalls here, so a cancellation lands inside the await.
-                        if script == "probeslow" { stallNoticingStdinEOF(1.5) }
+                        if script == "probeslow", stallNoticingStdinEOF(1.5) { break requests }
                         reply(id, ["state": "authenticated"])
                     }
                 case "authenticate":

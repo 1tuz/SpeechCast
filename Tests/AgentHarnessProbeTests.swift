@@ -59,10 +59,11 @@ struct AgentHarnessProbeTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let report = await AgentHarnessProbe.inspect(harnessID: "probe",
                                                      executable: URL(fileURLWithPath: "/bin/sh"),
-                                                     arguments: ["-c", "echo probe-boom >&2; exit 1"],
+                                                     arguments: ["-c", "read -r request; echo probe-boom >&2; exit 1"],
                                                      folder: folder)
         try expect(!report.isReachable && report.capabilities == nil)
-        try expect(report.failure?.contains("probe-boom") == true)
+        let expected = String(localized: "ACP process exited with status \(Int32(1)).")
+        try expect(report.failure == expected, "failure: \(report.failure ?? "nil")")
     }
 
     /// A cancelled probe closes its harness at once, not at the exit-wait cap with it alive.
