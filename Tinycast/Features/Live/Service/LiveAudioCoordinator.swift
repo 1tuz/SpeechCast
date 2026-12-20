@@ -15,9 +15,6 @@ final class LiveAudioCoordinator {
     private var active = false
     private var generation = 0
     private var sensitivity: Float = 0.5
-    private var voiceFrames = 0
-    private var silenceFrames = 0
-    private var speechDetected = false
     private var speechMonitor: Task<Void, Never>?
     private var suppressAudioUntil: ContinuousClock.Instant?
     /// The last second of capture while the speaker plays, for the words a barge-in started with.
@@ -67,9 +64,7 @@ final class LiveAudioCoordinator {
         capture.release(.live)
         active = false
         suppressed.removeAll()
-        voiceFrames = 0
-        silenceFrames = 0
-        speechDetected = false
+        suppressAudioUntil = nil
         interruption = LiveBargeInDetector()
     }
 
@@ -116,6 +111,7 @@ final class LiveAudioCoordinator {
         // Suppress speaker feedback until the capture path has acoustic echo cancellation.
         guard !speaking,
               suppressAudioUntil.map({ .now >= $0 }) ?? true else {
+            suppressed = (suppressed + data).suffix(48_000)
             if speaking, bargeIn, interrupted {
                 interruption.reset()
                 stopSpeaking()
@@ -127,26 +123,8 @@ final class LiveAudioCoordinator {
                 onBargeIn?()
                 return
             }
-            suppressed = (suppressed + data).suffix(48_000)
             capture.transcriber.appendAudio(Data(repeating: 0, count: data.count))
             return
-        }
-        let frames = data.count / MemoryLayout<Float>.size
-        guard frames > 0 else { return }
-        let threshold = 0.12 - 0.105 * sensitivity
-        if level >= threshold {
-            voiceFrames += frames
-            silenceFrames = 0
-            if !speechDetected, voiceFrames >= 2_400 {
-                speechDetected = true
-                onBargeIn?()
-            }
-        } else {
-            silenceFrames += frames
-            if silenceFrames >= 12_800 {
-                voiceFrames = 0
-                speechDetected = false
-            }
         }
         capture.transcriber.appendAudio(data)
     }

@@ -8,6 +8,10 @@ enum ExecutableLocator {
         extraHomePaths: [String] = [],
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) async -> URL? {
+        if command.hasPrefix("/") {
+            let url = URL(fileURLWithPath: command)
+            return isExecutable(url) && !url.hasDirectoryPath ? url : nil
+        }
         // The shell's answer wins: a stale install in a well-known prefix can shadow the working one.
         if let path = await shellLookup(command, shell: loginShell()) {
             let url = URL(fileURLWithPath: path)

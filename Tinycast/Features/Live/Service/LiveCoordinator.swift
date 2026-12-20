@@ -32,6 +32,7 @@ final class LiveCoordinator {
     private var pending: [LiveIntent] = []
     private var needsApproval = false
     private var agentTurnPaused = false
+    private var computerUseServer: String?
     private var startupQueue: [String] = []
     private var notedAgentStatus: LivePanelStatus?
 
@@ -57,10 +58,9 @@ final class LiveCoordinator {
             submit(phrase)
         }
         audio.onBargeIn = { [weak self] in
-            guard let self, preferences.bargeIn, isActive, !view.isPaused else { return }
+            guard let self, isActive, !view.isPaused else { return }
             lastActivity = .now
             note("barge-in")
-            if view.status == .speaking { audio.stopSpeaking() }
         }
         audio.onError = { [weak self] message in self?.recover(message) }
         audio.onSpeakingChanged = { [weak self] speaking in
@@ -82,7 +82,7 @@ final class LiveCoordinator {
         }
         starting = Task { [weak self] in
             guard let self else { return }
-            defer { starting = nil }
+            defer { if !Task.isCancelled { starting = nil } }
             await start()
         }
     }
@@ -108,6 +108,8 @@ final class LiveCoordinator {
         pending.removeAll()
         lastRequest = ""
         startupQueue.removeAll()
+        computerUseServer = nil
+        agentTurnPaused = false
         notedAgentStatus = nil
         document = LiveDocument()
         panel.hide()
@@ -116,16 +118,19 @@ final class LiveCoordinator {
 
     private func start() async {
         let preferences = core.settings.livePreferences
+        let request = consent(for: preferences)
         let choice = await core.choose(
             title: String(localized: "Start SpeechCast Live?"),
-            message: LiveConsent.message(consent(for: preferences)), symbol: "waveform.circle.fill",
+            message: LiveConsent.message(request), symbol: "waveform.circle.fill",
             options: [
                 DialogAction(title: String(localized: "Start Listening")),
                 DialogAction(title: String(localized: "Text Only")),
                 DialogAction(title: String(localized: "Cancel"), role: .cancel),
             ],
             defaultIndex: 0, tone: .neutral)
-        guard choice != 2, !Task.isCancelled, !isActive else { return }
+        guard choice != 2, !Task.isCancelled, !isActive, preferences == core.settings.livePreferences,
+              request == consent(for: preferences) else { return }
+        computerUseServer = request.computerUse
         open(preferences, listening: choice == 0)
     }
 
@@ -136,15 +141,14 @@ final class LiveCoordinator {
         guard !preferences.agent.isEmpty else { return request }
         request.agent = agentTitle(preferences.agent)
         request.folder = preferences.folder.isEmpty ? NSHomeDirectory() : preferences.folder
-        // Guide never acts, so the Mac is not granted to an agent in that mode whatever Live is set to.
-        if preferences.agentComputerUse, preferences.controlMode != "guide" {
+        if preferences.grantsComputerUse, !core.settings.agentComputerUse.isEmpty {
             request.computerUse = core.settings.agentComputerUse
         }
         return request
     }
 
     private func open(_ preferences: LivePreferences, listening: Bool) {
-        self.preferences = preferences
+        adopt(preferences)
         document = LiveDocument()
         isActive = true
         transcript = preferences.agent.isEmpty ? core.agents.makeLiveSession() : nil
@@ -156,13 +160,11 @@ final class LiveCoordinator {
         view.status = .listening
         view.progress = nil
         view.agent = agentTitle(preferences.agent)
-        view.backend = backendTitle(preferences.backend)
         view.model = preferences.localModel.isEmpty ? String(localized: "Speech Runtime") : preferences.localModel
-        view.mode = preferences.controlMode
         panel.show(model: view)
         startMonitoring()
         if !preferences.agent.isEmpty { connectAgent() }
-        if listening { requestMicrophone() }
+        if listening { requestMicrophone(consented: true) }
         note("open agent=\(preferences.agent) mode=\(preferences.controlMode)")
     }
 
@@ -172,22 +174,30 @@ final class LiveCoordinator {
         view.status = .thinking
         view.action = String(localized: "Connecting…")
         agentStart = Task { [weak self] in
-            guard let self else { return }
-            let connected = await agent.start(in: core.agents, preferences: preferences)
-            guard isActive else { return }
+            guard let self, !Task.isCancelled, isActive else { return }
+            let connected = await agent.start(
+                in: core.agents, preferences: preferences, computerUse: computerUseServer)
+            guard isActive, !Task.isCancelled else { return }
             agentStart = nil
-            let queued = startupQueue
-            startupQueue.removeAll()
+            let queued = startupQueue.count
             if !connected {
+                startupQueue.removeAll()
                 if view.status != .error {
                     view.status = .error
                     view.action = LiveAgentSession.Failure.unavailable.localizedDescription
                 }
             } else {
-                for text in queued { agent.send(text) }
+                flushStartupQueue()
             }
-            note("agent connected=\(connected) queued=\(queued.count)")
+            note("agent connected=\(connected) queued=\(queued)")
         }
+    }
+
+    private func flushStartupQueue() {
+        guard grantsAreCurrent, !view.isPaused, !startupQueue.isEmpty, agent.isConnected else { return }
+        let prompt = startupQueue.joined(separator: "\n")
+        startupQueue.removeAll()
+        agent.send(prompt)
     }
 
     private func agentTitle(_ id: String) -> String {
@@ -216,18 +226,27 @@ final class LiveCoordinator {
                 let current = core.settings.livePreferences
                 let limit = max(30, min(3600, preferences.inactivityTimeout))
                 if ContinuousClock.now - lastActivity >= .seconds(limit)
-                    || current.changesGrants(comparedTo: preferences) {
+                    || !grantsAreCurrent {
                     stop()
                     return
                 }
-                if current.changesScope(comparedTo: preferences) || !computer.valid { computer.stop() }
+                if current.changesScope(comparedTo: preferences) || !computer.valid {
+                    if turn != nil { interrupt() }
+                    computer.stop()
+                }
                 if current != preferences { adopt(current) }
             }
         }
     }
 
+    private var grantsAreCurrent: Bool {
+        !core.settings.livePreferences.changesGrants(comparedTo: preferences)
+            && (!preferences.grantsComputerUse || (computerUseServer ?? "") == core.settings.agentComputerUse)
+    }
+
     private func adopt(_ current: LivePreferences) {
         preferences = current
+        audio.bargeIn = current.bargeIn
         view.mode = current.controlMode
         view.backend = backendTitle(current.backend)
     }
@@ -252,19 +271,17 @@ final class LiveCoordinator {
         view.level = 0
     }
 
-    private func requestMicrophone() {
+    private func requestMicrophone(consented: Bool = false) {
         guard capture == nil, !view.isPaused else { return }
         captureID &+= 1
         let key = captureID
         capture = Task { [weak self] in
             guard let self, isActive, key == captureID else { return }
             defer { if key == captureID { capture = nil } }
-            #if DEBUG
-            if let items = LiveFixture.items {
-                await openAudio(key: key, fixture: items)
+            if consented {
+                await openAudio(key: key)
                 return
             }
-            #endif
             let granted = await core.confirm(
                 title: String(localized: "Start continuous listening?"),
                 message: String(localized: "Speech Runtime transcribes locally until you mute or stop Live."),
@@ -275,7 +292,7 @@ final class LiveCoordinator {
         }
     }
 
-    private func openAudio(key: Int, fixture: [LiveFixture.Item]? = nil) async {
+    private func openAudio(key: Int) async {
         do {
             view.status = .reconnecting
             let selected = preferences.localModel.isEmpty
@@ -289,7 +306,7 @@ final class LiveCoordinator {
             guard let model else { throw LiveFailure.noSpeech }
             let sensitivity = Float(preferences.speechSensitivity)
             #if DEBUG
-            if let fixture {
+            if let fixture = LiveFixture.items {
                 try await audio.startFixture(model: model.model, sensitivity: sensitivity)
                 guard key == captureID, !Task.isCancelled else { return }
                 view.isMuted = false
@@ -359,7 +376,9 @@ final class LiveCoordinator {
             view.isPaused = false
             view.status = .listening
             view.action = ""
-            if agentTurnPaused {
+            if !startupQueue.isEmpty {
+                flushStartupQueue()
+            } else if agentTurnPaused {
                 agentTurnPaused = false
                 agent.send(LiveAgentSession.Prompt.resume)
             } else if !pending.isEmpty {
@@ -385,11 +404,11 @@ final class LiveCoordinator {
     }
 
     private func recap() {
+        interrupt()
         guard agent.isConnected else {
             execute([.recap])
             return
         }
-        interrupt()
         agent.recap()
     }
 
@@ -402,18 +421,22 @@ final class LiveCoordinator {
 
     private func submit(_ text: String) {
         guard isActive, !text.isEmpty else { return }
+        guard grantsAreCurrent else { stop(); return }
+        let route = LiveRouting.route(text, agent: preferences.agent, controlMode: preferences.controlMode,
+                                      skills: preferences.skills)
+        guard !view.isPaused || route.allowedWhilePaused else { return }
         lastActivity = .now
-        note("phrase \(text)")
-        switch LiveRouting.route(text, agent: preferences.agent, controlMode: preferences.controlMode,
-                                 skills: preferences.skills) {
+        if !LiveScope.sensitive(text) { note("phrase \(text)") }
+        switch route {
         case .stop: stop()
         case .pause: if !view.isPaused { pauseOrResume() }
         case .resume: resume()
         case .recap: recap()
-        case .inspect: perform(.inspect, heard: text)
-        case .guide(let label): perform(.guide(label), heard: text)
+        case .handoff: stageDraft()
+        case .inspect: performLocally(text, [.inspect])
+        case .guide(let label): performLocally(text, [.guide(label)])
         case .local(let steps): performLocally(text, steps)
-        case .agent: performWithAgent(text)
+        case .agent(let prompt): performWithAgent(prompt)
         }
     }
 
@@ -431,12 +454,6 @@ final class LiveCoordinator {
         messages = Array(messages.suffix(30))
         transcript?.liveUser(request)
         return true
-    }
-
-    private func perform(_ intent: LiveIntent, heard text: String) {
-        interrupt()
-        guard record(text) else { return }
-        execute([intent])
     }
 
     private func performLocally(_ text: String, _ steps: [LiveIntent]) {
@@ -482,7 +499,7 @@ final class LiveCoordinator {
         case .approval:
             speak(String(localized: "The agent is waiting for your approval."))
         case .reply(let speech):
-            view.action = ""
+            view.action = speech
             note("agent reply \(speech.prefix(120))")
             speak(speech)
         case .failure(let message):

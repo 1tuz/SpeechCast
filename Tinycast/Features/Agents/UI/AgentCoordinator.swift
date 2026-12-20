@@ -125,18 +125,20 @@ final class AgentCoordinator {
     @ObservationIgnored private var liveDriven: Set<UUID> = []
 
     /// A Live session opens like a new task from the Live picks, minus the composer's own state.
-    func startLiveAgent(_ preferences: LivePreferences) async -> AgentSession? {
+    func startLiveAgent(_ preferences: LivePreferences, computerUseName: String?) async -> AgentSession? {
         guard ProcessRole.current == .main,
               let harness = harnesses.first(where: { $0.id == preferences.agent }) else { return nil }
         if installations.isEmpty { await scanAdapters() }
-        guard let executable = enabledExecutable(harness) else { return nil }
+        guard !Task.isCancelled, preferences == core.settings.livePreferences,
+              !preferences.grantsComputerUse || (computerUseName ?? "") == core.settings.agentComputerUse,
+              let executable = enabledExecutable(harness) else { return nil }
         let folder = preferences.folder.isEmpty
             ? FileManager.default.homeDirectoryForCurrentUser
             : URL(fileURLWithPath: preferences.folder, isDirectory: true)
         let granted = Set(preferences.toolServerIDs)
         var computerUse: AgentMCPServer?
-        if preferences.agentComputerUse, let id = computerServerID,
-           let server = computerServers.first(where: { $0.id == id }) {
+        if preferences.grantsComputerUse, let computerUseName {
+            guard let server = computerServers.first(where: { $0.name == computerUseName }) else { return nil }
             computerUse = server
         }
         let session = AgentSession(harness: harness, folder: folder)

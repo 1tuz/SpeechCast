@@ -62,5 +62,7 @@ TextEdit and Calculator:
   changed nothing.
 - An occluded Calculator returned an empty table and a readable error.
 
-Not exercised: `focus`, `point`, a `type` into a text field, a target with several windows, and
-the upstream overlay and planners.
+On 2026-12-20 the standalone client previewed and then typed into a disposable text field in
+Background. The field reported the new value. The Dev app had no Accessibility grant and refused
+the action before dispatch. End-to-end typing from Live remains unverified, as do standalone
+`focus`, `point`, a multi-window target, and the upstream overlay and planners.

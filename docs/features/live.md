@@ -39,15 +39,17 @@ tools and approval policy.
 ## A session
 
 `toggle()` is the only entrance. With no session it asks consent, then `open` shows the panel,
-starts the watchdog and, in this order, connects the agent and requests the microphone. With a
+starts the watchdog, connects the agent and opens audio if Start Listening was chosen.
+Text Only asks for microphone consent when the microphone is first enabled. With a
 session, or while the consent question is up, it stops: `stop()` interrupts the turn, closes the
 agent session once it is idle, releases the microphone, removes the monitors and hides the panel.
 
 The watchdog runs every 500 ms. It ends the session after the inactivity timeout and whenever a
 grant changed in Settings (`changesGrants`: agent, folder, tool servers, Computer Use), because what
 leaves this Mac was consented to once. A changed scope (`changesScope`: backend, control mode,
-target app, allow and deny lists) revokes the screen grant and nothing else; any other preference is
-adopted live.
+target app, allow and deny lists) revokes the screen grant and cancels pending local actions.
+Changing the selected Computer Use server or crossing into a preview mode with a Computer Use
+grant ends the session. Guide and Dry-run never pass the Computer Use server to an agent.
 
 Esc Esc within 0.6 s ends the session from any app, including one that is not responding. It is the
 emergency exit: no voice, no click on a panel, no agent involved.
@@ -73,7 +75,7 @@ Text typed into the panel takes the same route.
 **Pause and Resume.** Pause cancels the running turn and remembers whether there was one; Resume
 sends `LiveAgentSession.Prompt.resume` in the same agent session, so the agent keeps everything it
 already did. Resume without a pause asks a connected idle agent to continue. While paused, the
-microphone keeps listening so the control words still work.
+microphone listens for Resume and Stop. Other phrases and typed requests are ignored until Resume.
 
 **Recap.** With an agent, the running turn is cancelled and the agent is asked to list what it did
 without acting; the answer is spoken. Without one, Live speaks the built-in steps it completed.
@@ -84,8 +86,8 @@ reports ready, the pending prompt is sent. A permission request and a failed tur
 announced once.
 
 **Startup.** An adapter needs seconds to start. Phrases spoken meanwhile wait in `startupQueue` and
-are sent in order once the session is ready, so the first words a user says are the request and not
-a lost utterance.
+are sent in order as one prompt once the session is ready and unpaused. This prevents a second
+startup phrase from cancelling the first one.
 
 ## The speech loop
 
@@ -206,6 +208,12 @@ Approval dialogs were answered through Accessibility.
 Not exercised: the agent's Waiting for Approval state (Codex in its current configuration asked
 for nothing), the Peekaboo and custom MCP backends, the local advisor (no local model server is
 installed), and any microphone, since there is none to record.
+
+The 2026-12-20 pass repeated the correction with Codex, verified that a document command during
+Pause opened no dialog, and checked that a recap withdrew a pending approval. Create, append and
+undo produced three verified draft versions. OpenCode connected over ACP and reported the
+provider’s free usage limit. SpeechCast Dev had no Accessibility or Screen Recording grant.
+The standalone Freefall and Peekaboo clients were tested separately against a disposable text field.
 
 ## Not implemented
 

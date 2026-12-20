@@ -10,10 +10,17 @@ struct LiveSkills: Equatable, Sendable {
 
 /// Where one recognized phrase goes before anything runs; a control word never reaches an agent.
 enum LiveRouting: Equatable, Sendable {
-    case stop, pause, resume, recap, inspect
+    case stop, pause, resume, recap, inspect, handoff
     case guide(String)
     case local([LiveIntent])
     case agent(String)
+
+    var allowedWhilePaused: Bool {
+        switch self {
+        case .stop, .resume: true
+        default: false
+        }
+    }
 
     static func route(_ text: String, agent: String, controlMode: String, skills: LiveSkills) -> Self {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,7 +35,7 @@ enum LiveRouting: Equatable, Sendable {
         case .guide(let label) where skills.canLocate: return .guide(label)
         case .press(let label) where highlightOnly: return .guide(label)
         case .type(_, let label) where highlightOnly: return .guide(label)
-        case .handoff: return .local([.handoff])
+        case .handoff: return .handoff
         default: break
         }
         guard !agent.isEmpty else { return .local(LiveIntent.steps(trimmed)) }
@@ -37,6 +44,10 @@ enum LiveRouting: Equatable, Sendable {
 }
 
 extension LivePreferences {
+    var grantsComputerUse: Bool {
+        !agent.isEmpty && agentComputerUse && (controlMode == "ask" || controlMode == "background")
+    }
+
     /// Guide needs element positions, which only the local Freefall client reports.
     var skills: LiveSkills {
         LiveSkills(canInspect: !backend.isEmpty, canLocate: backend == LiveRouting.freefallClient)
@@ -45,7 +56,7 @@ extension LivePreferences {
     /// A changed grant ends the session: what leaves this Mac was consented to once.
     func changesGrants(comparedTo other: Self) -> Bool {
         agent != other.agent || folder != other.folder || toolServerIDs != other.toolServerIDs
-            || agentComputerUse != other.agentComputerUse
+            || agentComputerUse != other.agentComputerUse || grantsComputerUse != other.grantsComputerUse
     }
 
     /// A changed scope revokes the app Live was allowed to read.

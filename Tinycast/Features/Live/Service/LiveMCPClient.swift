@@ -3,20 +3,18 @@ import Foundation
 
 @MainActor
 final class LiveMCPClient {
-    enum Failure: Error {
-        case untrustedServer, unavailable, unsupported, busy, toolFailed
-    }
-
     private var connection: MCPServerConnection?
     private var generation = UUID()
     private var inspecting = false
 
-    func connect(server: MCPServer, background: Bool) async throws {
+    var isReady: Bool { connection?.status.isReady == true }
+
+    func connect(server: MCPServer) async throws {
         stop()
         guard server.isEnabled, server.trust == .always,
             case let .stdio(command, _, environmentKeys) = server.transport,
             !command.isEmpty, environmentKeys.isEmpty, server.oauth != true
-        else { throw Failure.untrustedServer }
+        else { throw LiveFailure.unavailable }
         let token = generation
         let connection = MCPServerConnection(server: server, secrets: .init())
         self.connection = connection
@@ -30,8 +28,9 @@ final class LiveMCPClient {
             throw CancellationError()
         }
         guard connection.status.isReady else {
+            let label = connection.status.label
             stop()
-            throw Failure.unavailable
+            throw MCPTransportError.launchFailed(label)
         }
         guard connection.tools.contains(where: { tool in
             guard tool.name == "inspect_ui",
@@ -40,15 +39,14 @@ final class LiveMCPClient {
             return properties["app_target"] != nil && properties["fresh"] != nil
         }) else {
             stop()
-            throw Failure.unsupported
+            throw LiveFailure.unavailable
         }
-        _ = background
     }
 
     func inspect(pid: Int32) async throws -> String {
         guard pid > 0, NSRunningApplication(processIdentifier: pid) != nil,
-            let connection, connection.status.isReady else { throw Failure.unavailable }
-        guard !inspecting else { throw Failure.busy }
+            let connection, connection.status.isReady else { throw LiveFailure.unavailable }
+        guard !inspecting else { throw LiveFailure.unavailable }
         inspecting = true
         defer { inspecting = false }
         let token = generation
@@ -61,9 +59,9 @@ final class LiveMCPClient {
             Task { @MainActor in self?.cancel(ifCurrent: token) }
         }
         guard token == generation, !Task.isCancelled else { throw CancellationError() }
-        guard !failed else { throw Failure.toolFailed }
+        guard !failed else { throw LiveFailure.unavailable }
         guard output.contains("Snapshot ID:") && output.contains("UI Elements:") else {
-            throw Failure.unsupported
+            throw LiveFailure.unavailable
         }
         return Self.safeSummary(output)
     }

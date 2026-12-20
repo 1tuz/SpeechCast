@@ -36,7 +36,21 @@ struct LiveRoutingTests {
         // Reading the screen is local while a backend can do it.
         expect(route("Что на экране?") == .inspect)
         expect(route("Что на экране?", skills: .none) == .agent("Что на экране?"))
-        expect(route("передай агенту") == .local([.handoff]))
+        expect(route("передай агенту", agent: "") == .handoff)
+        expect(route("стоп").allowedWhilePaused)
+        expect(route("продолжай").allowedWhilePaused)
+        for phrase in ["создай документ", "нажми Save", "что на экране", "передай агенту", "recap", "сделай задачу"] {
+            expect(!route(phrase).allowedWhilePaused)
+            expect(!route(phrase, agent: "").allowedWhilePaused)
+        }
+        let control = LivePreferences(agent: "codex", agentComputerUse: true)
+        expect(control.grantsComputerUse)
+        for mode in ["guide", "dry-run", "unknown"] {
+            var preview = control
+            preview.controlMode = mode
+            expect(!preview.grantsComputerUse)
+            expect(preview.changesGrants(comparedTo: control))
+        }
         expect(LivePreferences().skills == .none)
         expect(LivePreferences(backend: LiveRouting.freefallClient).skills
                == LiveSkills(canInspect: true, canLocate: true))

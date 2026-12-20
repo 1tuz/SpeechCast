@@ -64,7 +64,12 @@ final class LiveComputer {
 
     private func configure(_ prefs: LivePreferences, token: Int) async throws {
         try check(token)
-        if permission == prefs, target != nil { return }
+        if let permission, !permission.changesScope(comparedTo: prefs), target != nil,
+           freefall != nil || mcp?.isReady == true { return }
+        mcp?.stop()
+        mcp = nil
+        permission = nil
+        grantedServer = nil
         let bundle = prefs.targetBundleID
         let matches = NSRunningApplication.runningApplications(withBundleIdentifier: bundle)
         guard LiveScope.allows(bundle, allowed: prefs.allowApps, denied: prefs.denyApps),
@@ -73,6 +78,9 @@ final class LiveComputer {
         let command: String
         var server: MCPServer?
         if prefs.backend == LiveRouting.freefallClient {
+            guard Permissions.isAccessibilityTrusted() else {
+                throw LiveFailure.permissionRequired
+            }
             command = try await executable().path
         } else if prefs.backend == "peekaboo" {
             guard let url = await ExecutableLocator.locate("peekaboo") else { throw LiveFailure.unavailable }
@@ -100,7 +108,7 @@ final class LiveComputer {
             try check(token)
             let client = LiveMCPClient()
             mcp = client
-            try await client.connect(server: server, background: false)
+            try await client.connect(server: server)
             try check(token)
         } else {
             freefall = FreefallLocalClient(executable: URL(fileURLWithPath: command))
@@ -111,15 +119,19 @@ final class LiveComputer {
         let token = generation
         try await configure(prefs, token: token)
         if let mcp, let target {
-            let result = try await mcp.inspect(pid: target.processIdentifier)
-            try check(token)
-            return [result]
+            do {
+                let result = try await mcp.inspect(pid: target.processIdentifier)
+                try check(token)
+                return [result]
+            } catch LiveFailure.unavailable where prefs.backend == "peekaboo" && !Permissions.isAccessibilityTrusted() {
+                throw LiveFailure.permissionRequired
+            }
         }
         guard let freefall else { throw LiveFailure.unavailable }
         let raw = try await freefall.elements(app: prefs.targetBundleID)
         try check(token)
         let elements = LiveElement.parse(raw)
-        guard !elements.isEmpty else { throw LiveFailure.unavailable }
+        guard !elements.isEmpty else { throw LiveFailure.notFound }
         return elements.prefix(40).map { $0.role + " · " + $0.label }
     }
 

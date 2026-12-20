@@ -28,7 +28,7 @@ final class LiveAgentSession {
     }
 
     private(set) var session: AgentSession?
-    private var closing: Task<Void, Never>?
+    private var generation = UUID()
     /// A phrase that arrived mid-turn; it follows once the cancelled turn has settled.
     private var pendingPrompt: String?
     private var wasRunning = false
@@ -41,9 +41,15 @@ final class LiveAgentSession {
     var isRunning: Bool { session?.isRunning == true }
 
     /// True once the adapter answered; a sign-in or a failed start is reported and keeps the session listed.
-    func start(in agents: AgentCoordinator, preferences: LivePreferences) async -> Bool {
+    func start(in agents: AgentCoordinator, preferences: LivePreferences, computerUse: String?) async -> Bool {
         closeWhenDone()
-        guard let session = await agents.startLiveAgent(preferences) else {
+        let operation = generation
+        let started = await agents.startLiveAgent(preferences, computerUseName: computerUse)
+        guard generation == operation, !Task.isCancelled else {
+            if let started { Task { await started.close() } }
+            return false
+        }
+        guard let session = started else {
             onEvent?(.failure(Failure.unavailable.localizedDescription))
             return false
         }
@@ -68,8 +74,10 @@ final class LiveAgentSession {
             return
         }
         pendingPrompt = text
-        silenced = true
-        session.cancel()
+        if !silenced {
+            silenced = true
+            session.cancel()
+        }
         onEvent?(.action(String(localized: "Stopping the agent…")))
     }
 
@@ -80,22 +88,22 @@ final class LiveAgentSession {
     /// Ends the running turn and keeps what the agent already did.
     func cancelTurn() {
         pendingPrompt = nil
-        guard let session, session.isRunning else { return }
+        guard let session, session.isRunning, !silenced else { return }
         silenced = true
         session.cancel()
     }
 
-    /// Stop must not wait on the agent's close handshake, so the five-second deadline runs unowned.
+    // A new session can start while its predecessor finishes the close handshake.
     func closeWhenDone() {
-        closing?.cancel()
-        closing = nil
+        generation = UUID()
         pendingPrompt = nil
+        wasRunning = false
+        silenced = false
+        announcedApproval = false
+        reportedFailure = false
         guard let session else { return }
         self.session = nil
-        closing = Task {
-            await session.close()
-            closing = nil
-        }
+        Task { await session.close() }
     }
 
     private func track(_ session: AgentSession) {
@@ -179,6 +187,7 @@ final class LiveAgentSession {
     private func flushPending(_ session: AgentSession) {
         guard let prompt = pendingPrompt, !session.isRunning else { return }
         pendingPrompt = nil
+        silenced = false
         session.send(prompt)
     }
 

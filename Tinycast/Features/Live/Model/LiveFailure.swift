@@ -2,7 +2,7 @@ import Foundation
 
 enum LiveFailure: LocalizedError {
     case scope, unavailable, stale, refused, noSpeech, noPlan, confidential, noChange
-    case accessibility, notFound, ambiguous
+    case accessibility, permissionRequired, notFound, ambiguous
 
     var errorDescription: String? {
         switch self {
@@ -14,6 +14,7 @@ enum LiveFailure: LocalizedError {
         case .noPlan: String(localized: "Try a document command or select an installed local planner in Live settings.")
         case .confidential: String(localized: "Live skipped potentially sensitive input.")
         case .noChange: String(localized: "The action ran, but Live could not verify a change.")
+        case .permissionRequired: String(localized: "Accessibility permission required")
         case .accessibility:
             String(localized: "Allow Accessibility in Privacy & Security to highlight controls.")
         case .notFound: String(localized: "The control was not found in the window.")
