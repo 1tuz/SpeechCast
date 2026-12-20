@@ -456,7 +456,7 @@ struct RootPaletteView: View {
 
     /// Split from `body` for the same reason `keyHandlers` is: one chain cannot carry them all.
     @ViewBuilder
-    private func stateObservers(_ content: some View) -> some View {
+    private func visibilityObservers(_ content: some View) -> some View {
         emojiObservers(lifecycleObservers(content))
             // Every show bumps focusToken so the search field refocuses.
             .onChange(of: vm.focusToken) {
@@ -483,6 +483,11 @@ struct RootPaletteView: View {
             }
             // A preserved screen re-summons as it was left, so a menu must end with the palette.
             .modifier(PaletteHideObserver { if menuOpen { closeMenus() } })
+    }
+
+    @ViewBuilder
+    private func stateObservers(_ content: some View) -> some View {
+        visibilityObservers(content)
             .onChange(of: vm.query) {
                 resetCompactSelection()
                 refreshWidgetStrip()
@@ -511,43 +516,45 @@ struct RootPaletteView: View {
                 land()
                 fileSearch.search(vm.query, filter: vm.fileSearchFilter)
             }
-            .onChange(of: vm.mode) {
-                vm.clipboardFilter = .all
-                vm.fileSearchFilter = .all
-                vm.emojiCategoryFilter = .all
-                vm.emojiGridColumnsOverride = nil
-                if menuOpen { closeMenus() }
-                land(restoringSelection: true)
-                searchFocused = !screen.hidesSearchField
-                if vm.mode != .uninstall { uninstall.cancel() }
-                // Entering with no query is the blank screen's own request for recents.
-                if vm.mode == .fileSearch {
-                    fileSearch.search(vm.query, filter: vm.fileSearchFilter)
-                } else if vm.mode == .launcher {
-                    core.fileSearchCoordinator.searchFromLauncher(vm.query)
-                } else {
-                    fileSearch.cancel()
-                }
-                if vm.mode == .dictionary {
-                    dictionary.refreshScopes()
-                    dictionary.lookUp(vm.query)
-                } else {
-                    dictionary.reset()
-                }
-                if vm.mode != .menuSearch { menuSearch.reset() }
-                if vm.mode != .switchWindows { windowSwitch.reset() }
-                if vm.mode != .meetingDetails { calendarStore.clearDetails() }
-                if vm.mode != .rooms, vm.mode != .roomWindows { core.roomCoordinator.screensDidClose() }
-                // Leaving the screen any other way than Escape still ends the command's session.
-                if vm.mode != .extensionCommand, extensions.running != nil {
-                    Task { await extensions.stop() }
-                }
-            }
+            .onChange(of: vm.mode) { modeDidChange() }
             // `prepare` may change nothing else, so this still lands the list as freshly opened.
             .onChange(of: vm.resetToken) {
                 if menuOpen { closeMenus() }
                 land()
             }
+    }
+
+    private func modeDidChange() {
+        vm.clipboardFilter = .all
+        vm.fileSearchFilter = .all
+        vm.emojiCategoryFilter = .all
+        vm.emojiGridColumnsOverride = nil
+        if menuOpen { closeMenus() }
+        land(restoringSelection: true)
+        searchFocused = !screen.hidesSearchField
+        if vm.mode != .uninstall { uninstall.cancel() }
+        // Entering with no query is the blank screen's own request for recents.
+        if vm.mode == .fileSearch {
+            fileSearch.search(vm.query, filter: vm.fileSearchFilter)
+        } else if vm.mode == .launcher {
+            core.fileSearchCoordinator.searchFromLauncher(vm.query)
+        } else {
+            fileSearch.cancel()
+        }
+        if vm.mode == .dictionary {
+            dictionary.refreshScopes()
+            dictionary.lookUp(vm.query)
+        } else {
+            dictionary.reset()
+        }
+        if vm.mode != .menuSearch { menuSearch.reset() }
+        if vm.mode != .switchWindows { windowSwitch.reset() }
+        if vm.mode != .meetingDetails { calendarStore.clearDetails() }
+        if vm.mode != .rooms, vm.mode != .roomWindows { core.roomCoordinator.screensDidClose() }
+        // Leaving the screen any other way than Escape still ends the command's session.
+        if vm.mode != .extensionCommand, extensions.running != nil {
+            Task { await extensions.stop() }
+        }
     }
 
     /// The screen lifecycle tail, split so `stateObservers` stays within type-checker reach.
