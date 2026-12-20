@@ -30,6 +30,13 @@ jobs:
           echo "DEVELOPER_DIR=$XCODE_PATH/Contents/Developer" >> "$GITHUB_ENV"
 
       # The harnesses compile most sources, but only the app target links everything together.
+      - name: Ensure SwiftLint is available
+        run: |
+          if ! command -v swiftlint >/dev/null; then
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install swiftlint
+          fi
+          swiftlint version
+
       # Release defaults to whole-module optimization, whose optimizer crashes swift-frontend on
       # macos-26 runners (reproducible across commits; green locally on newer Xcode). Per-file
       # compilation keeps -O and the full link while staying inside the runner's budget.
