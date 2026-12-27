@@ -41,8 +41,11 @@ final class NotesStore {
     private var saveFailed = false
     /// A folder change that waits on a draft the old folder could not take yet.
     @ObservationIgnored private var pendingRelocation: NotesRepository?
+    @ObservationIgnored private var pendingCreation: (title: String, document: NoteDocument)?
     private var searchGeneration = 0
     @ObservationIgnored private var sourceRevision = 0
+
+    private var selection: (URL, NoteID?, Int) { (notesDirectory, activeID, editorEpoch) }
 
     init(
         repository: NotesRepository,
@@ -126,18 +129,33 @@ final class NotesStore {
 
     @discardableResult
     func create(title: String = "Untitled", source: String = "") async -> Bool {
-        guard await flush() else { return false }
+        if let pendingCreation, pendingCreation.title == title, pendingCreation.document.source == source,
+            summaries.contains(where: { $0.id == pendingCreation.document.id })
+        {
+            return await select(pendingCreation.document.id)
+        }
+        let original = selection
+        guard await flush(), original == selection, !Task.isCancelled else { return false }
         cancelSearch()
         let repository = repository
+        let revision = sourceRevision
         let result = await detached {
             let document = try repository.create(title: title, source: source)
             return (document, try repository.list())
         } recover: {
             repository.notesDirectory
         }
+        guard original == selection, !Task.isCancelled else { return false }
         switch result {
-        case .success(let payload):
-            apply(payload.0, summaries: payload.1)
+        case .success(let (document, listing)):
+            if revision != sourceRevision {
+                pendingCreation = (title, document)
+                summaries = listing
+                guard await flush(), original == selection, !Task.isCancelled else { return false }
+                apply(document, summaries: summaries)
+            } else {
+                apply(document, summaries: listing)
+            }
             return true
         case .failure(let failure):
             publish(.operation(failure))
@@ -154,6 +172,7 @@ final class NotesStore {
         } recover: {
             repository.notesDirectory
         }
+        guard repository.notesDirectory == notesDirectory, !Task.isCancelled else { return 0 }
         switch result {
         case .success(let payload):
             summaries = payload.1
@@ -170,7 +189,8 @@ final class NotesStore {
         permitsApply: @MainActor () -> Bool = { true }
     ) async -> Bool {
         guard id != activeID else { return true }
-        guard await flush() else { return false }
+        let original = selection
+        guard await flush(), original == selection, !Task.isCancelled else { return false }
         guard permitsApply() else { return false }
         cancelSearch()
         let repository = repository
@@ -179,9 +199,14 @@ final class NotesStore {
         } recover: {
             repository.fileURL(for: id)
         }
-        guard permitsApply(), !Task.isCancelled else { return false }
+        guard permitsApply(), original == selection, !Task.isCancelled else { return false }
         switch result {
         case .success(let document):
+            if isDirty {
+                guard await flush(), permitsApply(), original == selection, !Task.isCancelled else {
+                    return false
+                }
+            }
             apply(document, summaries: summaries)
             return true
         case .failure(let failure):
@@ -369,6 +394,7 @@ final class NotesStore {
     }
 
     private func apply(_ document: NoteDocument?, summaries: [NoteSummary]) {
+        pendingCreation = nil
         self.summaries = summaries
         activeID = document?.id
         source = document?.source ?? ""

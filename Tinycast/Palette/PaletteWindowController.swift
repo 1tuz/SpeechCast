@@ -72,6 +72,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             let frontmost = FrontmostApp.current
             let ownPID = NSRunningApplication.current.processIdentifier
             previousApp = frontmost?.processIdentifier == ownPID ? nil : frontmost
+            core.widgets.sourceApplication = previousApp?.bundleIdentifier
             // Recorded even when another app is frontmost: our panels take key without activating.
             let key = NSApp.keyWindow
             // A mode switch re-shows the palette while it holds key; keep what it recorded then.
@@ -508,7 +509,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         guard let anchor = resolveAnchor() else { return }
         let size = metrics.size
         let showWidgets = core.widgets.board.enabled || core.palette.showWidgetsForSession
-        let widgetHeight = showWidgets ? WidgetStripGeometry.totalHeight(metrics) : 0
+        let widgetHeight = showWidgets
+            ? WidgetStripGeometry.totalHeight(metrics, rows: min(2, max(1, core.widgets.board.rowCount))) : 0
         let shelf = core.fileShelfCoordinator
         let shelfHeight = shelf.isVisible ? FileShelfGeometry.height(metrics, collapsed: shelf.isCollapsed) : 0
         let height = collapsed ? size.compactHeight + widgetHeight + shelfHeight : size.panelHeight

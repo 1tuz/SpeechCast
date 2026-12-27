@@ -24,6 +24,8 @@ struct NotesTests {
         try await testStoreRefreshPreservesDrafts()
         try await testStoreRefreshRecoversFromFailures()
         try await testCollectionMutationsFlushTheDraft()
+        try await testLateEditDuringCreation()
+        try await testLateEditDuringSelection()
         try await testStoreRecoversFromFailures()
         try await testStoreRelocates()
 
@@ -593,6 +595,38 @@ struct NotesTests {
         check(
             "the retained draft can still be saved after reopening",
             retried && retriedSource == "Draft after a failed save")
+    }
+
+    private static func testLateEditDuringCreation() async throws {
+        let root = temporaryRoot("late-creation")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let store = NotesStore(repository: repository)
+        _ = await store.create()
+        let first = try require(store.activeID)
+        let creation = Task.immediate { await store.create(source: "new note") }
+        store.updateSource("last edit")
+        let created = await creation.value
+        let saved = try repository.load(first).source
+        check("creation saves an edit made while the new note loads",
+              created && saved == "last edit" && store.source == "new note")
+    }
+
+    private static func testLateEditDuringSelection() async throws {
+        let root = temporaryRoot("late-selection")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repository = try repository(in: root)
+        let store = NotesStore(repository: repository)
+        _ = await store.create()
+        let first = try require(store.activeID)
+        _ = await store.create()
+        let second = try require(store.activeID)
+        let selection = Task.immediate { await store.select(first) }
+        store.updateSource("last edit")
+        let selected = await selection.value
+        let saved = try repository.load(second).source
+        check("selection saves an edit made while the target note loads",
+              selected && saved == "last edit" && store.activeID == first)
     }
 
     private static func testCollectionMutationsFlushTheDraft() async throws {

@@ -16,6 +16,21 @@ struct GitRepoSnapshot: Codable, Equatable, Identifiable, Sendable {
     var summary: String
 }
 
+struct WeatherDay: Codable, Equatable, Sendable {
+    var date: Date
+    var low: Double
+    var high: Double
+    var summary: String
+    var symbol: String
+}
+
+struct WeatherHour: Codable, Equatable, Sendable {
+    var date: Date
+    var celsius: Double
+    var summary: String
+    var symbol: String
+}
+
 struct WeatherSnapshot: Codable, Equatable, Sendable {
     var place: String
     var celsius: Double
@@ -24,6 +39,29 @@ struct WeatherSnapshot: Codable, Equatable, Sendable {
     var low: Double?
     var high: Double?
     var fetchedAt: Date
+    var daily: [WeatherDay] = []
+    var hourly: [WeatherHour] = []
+    var timeZoneIdentifier: String?
+}
+
+extension WeatherSnapshot {
+    private enum CodingKeys: String, CodingKey {
+        case place, celsius, summary, symbol, low, high, fetchedAt, daily, hourly, timeZoneIdentifier
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        place = try values.decode(String.self, forKey: .place)
+        celsius = try values.decode(Double.self, forKey: .celsius)
+        summary = try values.decode(String.self, forKey: .summary)
+        symbol = try values.decode(String.self, forKey: .symbol)
+        low = try values.decodeIfPresent(Double.self, forKey: .low)
+        high = try values.decodeIfPresent(Double.self, forKey: .high)
+        fetchedAt = try values.decode(Date.self, forKey: .fetchedAt)
+        daily = try values.decodeIfPresent([WeatherDay].self, forKey: .daily) ?? []
+        hourly = try values.decodeIfPresent([WeatherHour].self, forKey: .hourly) ?? []
+        timeZoneIdentifier = try values.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
+    }
 }
 
 struct NowPlayingSnapshot: Codable, Equatable, Sendable {
@@ -141,11 +179,17 @@ enum WeatherProbe {
             URLQueryItem(name: "latitude", value: String(point.latitude)),
             URLQueryItem(name: "longitude", value: String(point.longitude)),
             URLQueryItem(name: "current", value: "temperature_2m,weather_code"),
-            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min"),
-            URLQueryItem(name: "forecast_days", value: "1"),
+            URLQueryItem(name: "daily", value: "temperature_2m_max,temperature_2m_min,weather_code"),
+            URLQueryItem(name: "hourly", value: "temperature_2m,weather_code"),
+            URLQueryItem(name: "forecast_days", value: "5"),
+            URLQueryItem(name: "timeformat", value: "unixtime"),
             URLQueryItem(name: "timezone", value: "auto"),
         ]
         guard let url = parts?.url, let json = await get(url) else { return nil }
+        return snapshot(json, place: point.name, now: Date())
+    }
+
+    static func snapshot(_ json: [String: Any], place: String, now: Date) -> WeatherSnapshot? {
         let current = json["current"] as? [String: Any]
         let daily = json["daily"] as? [String: Any]
         guard let celsius = current?["temperature_2m"] as? Double else { return nil }
@@ -153,9 +197,29 @@ enum WeatherProbe {
         let highs = daily?["temperature_2m_max"] as? [Double]
         let lows = daily?["temperature_2m_min"] as? [Double]
         let described = describe(code)
+        let dayTimes = daily?["time"] as? [Double] ?? []
+        let dayCodes = daily?["weather_code"] as? [Int] ?? []
+        let dayForecast: [WeatherDay] = dayTimes.indices.compactMap { index in
+            guard let lows, let highs, index < lows.count, index < highs.count, index < dayCodes.count else { return nil }
+            let description = describe(dayCodes[index])
+            return WeatherDay(date: Date(timeIntervalSince1970: dayTimes[index]), low: lows[index],
+                              high: highs[index], summary: description.summary, symbol: description.symbol)
+        }
+        let hourly = json["hourly"] as? [String: Any]
+        let hourTimes = hourly?["time"] as? [Double] ?? []
+        let temperatures = hourly?["temperature_2m"] as? [Double] ?? []
+        let hourCodes = hourly?["weather_code"] as? [Int] ?? []
+        let hourForecast: [WeatherHour] = Array(hourTimes.indices.compactMap { index in
+            guard index < temperatures.count, index < hourCodes.count,
+                  hourTimes[index] >= now.timeIntervalSince1970 else { return nil }
+            let description = describe(hourCodes[index])
+            return WeatherHour(date: Date(timeIntervalSince1970: hourTimes[index]), celsius: temperatures[index],
+                               summary: description.summary, symbol: description.symbol)
+        }.prefix(6))
         return WeatherSnapshot(
-            place: point.name, celsius: celsius, summary: described.summary, symbol: described.symbol,
-            low: lows?.first, high: highs?.first, fetchedAt: Date())
+            place: place, celsius: celsius, summary: described.summary, symbol: described.symbol,
+            low: lows?.first, high: highs?.first, fetchedAt: now, daily: dayForecast, hourly: hourForecast,
+            timeZoneIdentifier: json["timezone"] as? String)
     }
 
     private struct Point {
@@ -175,6 +239,18 @@ enum WeatherProbe {
             parts?.queryItems?.append(URLQueryItem(name: "language", value: "ru"))
         }
         return parts?.url
+    }
+
+    static func suggestions(_ place: String) async -> [String] {
+        guard let url = geocodingURL(place), var parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return []
+        }
+        parts.queryItems?.removeAll { $0.name == "count" }
+        parts.queryItems?.append(URLQueryItem(name: "count", value: "5"))
+        guard let url = parts.url, let json = await get(url), let results = json["results"] as? [[String: Any]] else {
+            return []
+        }
+        return Array(Set(results.compactMap { $0["name"] as? String })).sorted()
     }
 
     private static func geocode(_ place: String) async -> Point? {

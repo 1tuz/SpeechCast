@@ -24,7 +24,33 @@ struct WidgetCache: Codable, Equatable, Sendable {
 @Observable
 final class WidgetCoordinator {
     private(set) var board: WidgetBoard
+    var sourceApplication: String?
+
+    var displayedSlots: [WidgetSlot] {
+        let hidden = board.profile(for: sourceApplication)?.hidden ?? []
+        return board.slots.filter { !hidden.contains($0.id) }
+    }
+
+    func editLayout(_ change: (inout WidgetBoard) -> Void) {
+        guard let lock = beginBoardUpdate() else { return }
+        defer { WidgetBoardFileLock.release(lock) }
+        let previous = board
+        change(&board)
+        if previous != board { commitBoard(revertingTo: previous) }
+    }
+
+    func selectProfile(at number: Int) {
+        let profiles = board.profiles ?? []
+        guard (0...profiles.count).contains(number) else { return }
+        sourceApplication = nil
+        expandedID = nil
+        let id = number == 0 ? nil : profiles[number - 1].id
+        editLayout { $0.selectedProfile = id }
+    }
+
     private(set) var cache: WidgetCache
+    private(set) var swap: Double?
+    private(set) var battery: Double?
     private(set) var networkDown: Double?
     private(set) var networkUp: Double?
     private(set) var networkHistory: [Double] = []
@@ -293,6 +319,16 @@ final class WidgetCoordinator {
         return copy.id
     }
 
+    @discardableResult
+    func importWidgets(_ transfer: WidgetTransfer) -> Bool {
+        let slots = transfer.safeSlots
+        guard !slots.isEmpty, let lock = beginBoardUpdate() else { return false }
+        defer { WidgetBoardFileLock.release(lock) }
+        let previous = board
+        board.slots.append(contentsOf: slots)
+        return commitBoard(revertingTo: previous)
+    }
+
     func remove(_ id: String) {
         guard let lock = beginBoardUpdate() else { return }
         defer { WidgetBoardFileLock.release(lock) }
@@ -352,12 +388,13 @@ final class WidgetCoordinator {
     }
 
     @discardableResult
-    func updateSettings(_ id: String, _ edit: (inout WidgetSlotSettings) -> Void) -> Bool {
+    func updateSettings(_ id: String, expected: WidgetSlotSettings? = nil, _ edit: (inout WidgetSlotSettings) -> Void) -> Bool {
         guard let lock = beginBoardUpdate() else { return false }
         defer { WidgetBoardFileLock.release(lock) }
         guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return false }
         let priorBoard = board
         let previous = board.slots[index].settings
+        if let expected, previous != expected { return false }
         edit(&board.slots[index].settings)
         if board.slots[index].settings.gitPaths != previous.gitPaths {
             gitTasks.removeValue(forKey: id)?.cancel()
@@ -403,7 +440,8 @@ final class WidgetCoordinator {
         if board.slots[index].settings.endpointURL != previous.endpointURL {
             endpointTasks.removeValue(forKey: id)?.cancel()
             // Debounce edits so an incomplete address is not queried on every keystroke.
-            endpointAttempts[id] = Date().addingTimeInterval(-28)
+            let interval = max(15, board.slots[index].settings.endpointRefreshInterval ?? 30)
+            endpointAttempts[id] = Date().addingTimeInterval(-Double(interval) + 2)
             endpoints.removeValue(forKey: id)
         }
         guard persistBoard() else {
@@ -636,7 +674,11 @@ final class WidgetCoordinator {
         guard isLive else { return }
         active = board.slots.filter { visible.contains($0.id) }
         sources = Set(active.map(\.source))
-        if sources.contains(WidgetKind.storage.rawValue) { refreshVolumesIfNeeded(force: false) }
+        if sources.contains(WidgetKind.storage.rawValue) || active.contains(where: {
+            $0.source == WidgetKind.system.rawValue && $0.settings.showsDisk
+        }) {
+            refreshVolumesIfNeeded(force: false)
+        }
         if sources.contains(WidgetKind.git.rawValue), lastGit.timeIntervalSinceNow < -15 {
             await refreshGit(active.filter { $0.source == WidgetKind.git.rawValue })
         }
@@ -979,8 +1021,9 @@ final class WidgetCoordinator {
 
     private func refreshSystem() async {
         let previous = previousTicks
-        let sample = await Task.detached { () -> (CPUTicks?, (used: Double, total: Double), NetworkCounters?) in
-            (SystemSampler.cpuTicks(), SystemSampler.memory(), SystemSampler.network())
+        let sample = await Task.detached { () -> (CPUTicks?, (used: Double, total: Double), NetworkCounters?, Double?, Double?) in
+            (SystemSampler.cpuTicks(), SystemSampler.memory(), SystemSampler.network(),
+             SystemSampler.swap(), SystemSampler.battery())
         }.value
         guard isLive, board.slots.contains(where: {
             visible.contains($0.id) && $0.source == WidgetKind.system.rawValue
@@ -1010,6 +1053,8 @@ final class WidgetCoordinator {
             networkDown = nil
             networkUp = nil
         }
+        swap = sample.3
+        battery = sample.4
         cache.memoryUsed = sample.1.used
         cache.memoryTotal = sample.1.total
         if sample.1.total > 0 {
@@ -1102,7 +1147,9 @@ final class WidgetCoordinator {
         let cached = cache.weatherBySlot?[slot.id]
         guard !trimmed.isEmpty, weatherTasks[slot.id] == nil,
               weatherFailures[slot.id].map({ Date().timeIntervalSince($0) >= 60 }) ?? true,
-              cached.map({ Date().timeIntervalSince($0.fetchedAt) > 15 * 60 }) ?? true else { return }
+              cached.map({ ($0.timeZoneIdentifier == nil && $0.daily.isEmpty) ||
+                  Date().timeIntervalSince($0.fetchedAt) > Double(max(60, slot.settings.weatherRefreshInterval ?? 900)) }) ?? true
+        else { return }
         weatherTasks[slot.id] = Task { [weak self] in
             let snapshot = await WeatherProbe.fetch(place: trimmed)
             guard !Task.isCancelled, let self else { return }
@@ -1418,8 +1465,9 @@ final class WidgetCoordinator {
     }
 
     private func refreshEndpointIfStale(_ slot: WidgetSlot) {
+        let interval = Double(max(15, slot.settings.endpointRefreshInterval ?? 30))
         guard endpointTasks[slot.id] == nil,
-              endpointAttempts[slot.id].map({ Date().timeIntervalSince($0) >= 30 }) ?? true,
+              endpointAttempts[slot.id].map({ Date().timeIntervalSince($0) >= interval }) ?? true,
               let url = WidgetEndpointAddress.parse(slot.settings.endpointURL) else { return }
         endpointAttempts[slot.id] = Date()
         endpointTasks[slot.id] = Task { [weak self] in

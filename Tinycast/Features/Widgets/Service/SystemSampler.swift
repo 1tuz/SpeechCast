@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import IOKit.ps
 
 struct CPUTicks: Sendable, Equatable {
     var user: UInt32
@@ -9,6 +10,25 @@ struct CPUTicks: Sendable, Equatable {
 }
 
 enum SystemSampler {
+    static func swap() -> Double? {
+        var usage = xsw_usage()
+        var size = MemoryLayout<xsw_usage>.size
+        guard sysctlbyname("vm.swapusage", &usage, &size, nil, 0) == 0, usage.xsu_total > 0 else { return nil }
+        return Double(usage.xsu_used) / Double(usage.xsu_total)
+    }
+
+    static func battery() -> Double? {
+        guard let info = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
+              let sources = IOPSCopyPowerSourcesList(info)?.takeRetainedValue() as? [CFTypeRef] else { return nil }
+        for source in sources {
+            guard let description = IOPSGetPowerSourceDescription(info, source)?.takeUnretainedValue() as? [String: Any],
+                  let current = description[kIOPSCurrentCapacityKey] as? Double,
+                  let maximum = description[kIOPSMaxCapacityKey] as? Double, maximum > 0 else { continue }
+            return current / maximum
+        }
+        return nil
+    }
+
     static func cpuTicks() -> CPUTicks? {
         var info = host_cpu_load_info_data_t()
         var count = mach_msg_type_number_t(

@@ -1,6 +1,6 @@
 # Widgets
 
-The launcher displays one horizontal row of cards while its search field is empty. The card width is
+The launcher displays one or two rows of cards while its search field is empty. The card width is
 one or two units. Use the disclosure button or the card menu to expand a compact profile to two or
 three units, or a wide one to three. Settings → Widgets → Show Launcher with Widgets assigns an
 independent shortcut. It opens a blank launcher with the strip for that presentation, even if the
@@ -8,7 +8,9 @@ strip is normally hidden. The shortcut is mirrored as `widgets.launcherShortcut`
 Application Support directory. Widget sampling stops when the launcher is hidden; system, storage,
 Git, weather and media probes run only for visible cards.
 Cyrillic city names use Russian geocoding. A failed weather request keeps the last snapshot or
-shows Retry when empty. Automatic retries wait a minute.
+shows Retry when empty. Automatic retries wait a minute. Expand Weather for five days including
+today, three days including today, or the next six hours in the city's time zone. Switching between
+forecasts uses the same Open-Meteo response.
 Cards can be duplicated in widget settings; each copy has its own identity, profile name, size and
 settings. Git and weather snapshots are kept per copy. Older boards without an explicit source id
 continue to use the original card id.
@@ -32,7 +34,52 @@ window. Previous and Next are disabled for this source.
 
 The wide player shows elapsed and total time when the player supplies both, with a scrubber when the
 system interface is available. The card rechecks track identity before seeking. System shows CPU and
-memory use plus receive/send rates for en interfaces. A first sample establishes the network baseline.
+memory use, optional swap and battery percentages when available, the percentage of space used on the startup volume (SSD), and receive/send rates for
+en interfaces. A wide card also shows used and total bytes. SSD shares Storage's volume snapshots.
+A first sample establishes the network baseline.
+
+### Layout and profiles
+
+Use Settings → Widgets to choose one or two rows. Drag the right edge of a card to change its width.
+With an empty launcher search, press ⌃⌥W, then use arrows to select a card, Return to expand or
+collapse it, + or − to resize it, and Escape to leave selection mode.
+
+Create up to nine named visibility profiles. Each uses the board’s order, sizes and card settings.
+Uncheck cards to hide them. Enter an app bundle identifier such as `com.apple.dt.Xcode` to apply
+a profile when summoning the launcher over that app. The first matching profile takes precedence.
+Switch with ⌃⌥1–9 or use ⌃⌥0 to show all cards. The app rule applies again on the next summon.
+
+Export one card or the board to JSON. Import adds copies after confirmation. The transfer omits Git
+paths, Kubernetes configuration, CI URLs and credentials. Inspect the JSON before sharing as it can
+include endpoint URLs, hostnames and other private settings. Custom cards reference local files by
+name. Only import trusted files. Profiles and the original cards remain on the receiving Mac.
+
+### Per-card settings
+
+In Settings → Widgets select a card, or right-click its header and open Widget Catalog. Both editors
+include **Edit widget JSON…** for every built-in and custom card. This edits the selected copy's
+`settings` object in `widgets-board.json`. The editor omits defaults and preserves CI credential
+references privately. Apply replaces the editable fields. Removing a key restores its default.
+Reopen the editor if another window changed the card while you were editing it.
+
+| Field | Values |
+| --- | --- |
+| `timeZoneIdentifier` | IANA zone for World Clock, e.g. `Asia/Tokyo`. Add copies for other cities. Click to copy the time |
+| `doubleClickAction`, `doubleClickURL` | `expand`, `settings`, or `url` with an HTTPS address |
+| `weatherFahrenheit`, `weatherRefreshInterval`, `endpointRefreshInterval` | Fahrenheit toggle, weather and HTTP refresh intervals in seconds (defaults 900 and 30) |
+| `showSwap`, `showBattery` | Optional system readings, disabled by default |
+| `profileName` | Custom title for this copy |
+| `header` | `"icon"` or `"title"`. Omit to show both |
+| `expandedSlots` | 2 or 3 for compact cards. Wide cards always expand to 3 |
+| `itemLimit` | 1–6, capped by the layout, for Clipboard, Notes, Git, Quicklinks, Snippets, Favorites, Local Ports and SSH. Scrollable detail lists still show all results |
+| `weatherPlace`, `weatherForecast` | City name and `"fiveDays"` (default), `"threeDays"` or `"hourly"` |
+| `showCPU`, `showRAM`, `showDisk`, `showNetwork` | Each defaults to true. Keep at least one enabled |
+
+For example, one Weather copy can show an hourly forecast with
+`{"weatherPlace":"Ессентуки","weatherForecast":"hourly"}`. Use
+`{"showCPU":false,"showRAM":false,"showNetwork":false}` for a dedicated SSD card.
+
+### Other cards
 
 Git accepts multiple folders in the native chooser. Use a row menu to copy or remove its path.
 Docker, SSH, HTTP and CI cards have a manual refresh action. Each HTTP, Docker or CI request stays

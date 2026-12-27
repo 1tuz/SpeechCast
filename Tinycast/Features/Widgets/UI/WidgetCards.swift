@@ -29,6 +29,8 @@ struct WidgetFace: View {
         }
         .environment(\.widgetSpan, isExpanded ? .wide : slot.span)
         .environment(\.widgetProfileName, slot.settings.profileName)
+        .environment(\.widgetHeader, slot.settings.header)
+        .environment(\.widgetItemLimit, max(1, slot.settings.itemLimit ?? Int.max))
         .overlay(alignment: .topTrailing) {
             if !isPreview && (WidgetID.builtin(slot.source) != nil || widgets.cache.documents[slot.source] != nil) {
                 Button { onToggleExpansion?() } label: {
@@ -52,6 +54,18 @@ struct WidgetFace: View {
         }
         .contentShape(Rectangle())
         .onHover { hovering = $0 }
+        .simultaneousGesture(TapGesture(count: 2).onEnded {
+            guard !isPreview else { return }
+            switch slot.settings.doubleClickAction ?? .expand {
+            case .expand: onToggleExpansion?()
+            case .settings: showCatalog = true
+            case .url:
+                if let text = slot.settings.doubleClickURL,
+                   let url = URL(string: text), url.scheme?.lowercased() == "https", url.host != nil {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        })
         .onScrollVisibilityChange(threshold: 0.1) { visible in
             guard !isPreview else { return }
             if visible { widgets.cardDidAppear(slot.id) } else { widgets.cardDidDisappear(slot.id) }
@@ -85,12 +99,13 @@ struct WidgetFace: View {
         case .speech: SpeechWidget(slot: slot, isExpanded: isExpanded)
         case .clipboard: ClipboardWidget()
         case .calendar: CalendarWidget(isExpanded: isExpanded)
-        case .system: SystemWidget()
+        case .system: SystemWidget(slot: slot)
         case .storage: StorageWidget()
         case .notes: NotesWidget(slot: slot)
         case .focus: FocusWidget(slot: slot, isExpanded: isExpanded)
         case .nowPlaying: NowPlayingWidget()
-        case .weather: WeatherWidget(slot: slot, onConfigure: openCatalog)
+        case .weather: WeatherWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
+        case .worldClock: WorldClockWidget(slot: slot)
         case .git: GitWidget(slot: slot, isExpanded: isExpanded, onConfigure: openCatalog)
         case .localPorts: LocalPortsWidget(isExpanded: isExpanded)
         case .projectCleaner: ProjectCleanerWidget(isExpanded: isExpanded, onConfigure: openCatalog)
@@ -229,12 +244,13 @@ private struct SpeechWidget: View {
 }
 
 private struct ClipboardWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(\.widgetSpan) private var span
     @Environment(AppCore.self) private var core
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.clipboard.title, symbol: WidgetKind.clipboard.symbol) {
-            let items = Array(core.clipboardStore.items.prefix(span == .wide ? 6 : 3))
+            let items = Array(core.clipboardStore.items.prefix(min(itemLimit, span == .wide ? 6 : 3)))
             if items.isEmpty {
                 WidgetState(message: String(localized: "Clipboard is empty"))
             } else {
@@ -417,21 +433,59 @@ private struct CalendarWidget: View {
 }
 
 private struct SystemWidget: View {
+    let slot: WidgetSlot
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
 
     var body: some View {
         WidgetCardChrome(title: WidgetKind.system.title, symbol: WidgetKind.system.symbol) {
-            let layout = span == .wide
-                ? AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.xl))
-                : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.md))
-            layout {
-                meter("CPU", widgets.cache.cpu, samples: widgets.cache.cpuHistory)
-                meter("RAM", widgets.cache.memoryTotal > 0
-                    ? widgets.cache.memoryUsed / widgets.cache.memoryTotal : 0,
-                    samples: widgets.cache.memoryHistory ?? [])
-                network
+            if dense {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: span == .wide ? 3 : 2),
+                          spacing: Theme.Spacing.xs) { metrics }
+            } else {
+                let layout = span == .wide
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: Theme.Spacing.md))
+                    : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.xs))
+                layout { metrics }
             }
+        }
+    }
+
+    private var dense: Bool {
+        [slot.settings.showsCPU, slot.settings.showsRAM, slot.settings.showsDisk, slot.settings.showsNetwork,
+         slot.settings.showSwap == true && widgets.swap != nil,
+         slot.settings.showBattery == true && widgets.battery != nil].filter { $0 }.count > 4
+    }
+
+    @ViewBuilder private var metrics: some View {
+        if slot.settings.showsCPU { meter("CPU", widgets.cache.cpu, samples: widgets.cache.cpuHistory) }
+        if slot.settings.showsRAM {
+            let memory = widgets.cache.memoryTotal > 0 ? widgets.cache.memoryUsed / widgets.cache.memoryTotal : 0
+            meter("RAM", memory, samples: widgets.cache.memoryHistory ?? [])
+        }
+        if slot.settings.showSwap == true, let swap = widgets.swap { meter(String(localized: "Swap"), swap, samples: []) }
+        if slot.settings.showBattery == true, let battery = widgets.battery { meter(String(localized: "Battery"), battery, samples: []) }
+        if slot.settings.showsDisk { disk }
+        if slot.settings.showsNetwork { network }
+    }
+
+    @ViewBuilder private var disk: some View {
+        let volumes = widgets.cache.volumes
+        if let volume = volumes.first(where: { $0.id == "/" }) ?? volumes.first(where: { $0.isInternal }),
+           volume.totalBytes > 0 {
+            let used = max(0, volume.totalBytes - volume.freeBytes)
+            VStack(spacing: Theme.Spacing.xs) {
+                meter("SSD", Double(used) / Double(volume.totalBytes), samples: [])
+                if span == .wide && !dense {
+                    Text(verbatim: used.formatted(.byteCount(style: .file)) + " / " +
+                        volume.totalBytes.formatted(.byteCount(style: .file)))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+        } else {
+            Text(verbatim: "SSD —").font(.caption)
         }
     }
 
@@ -447,7 +501,7 @@ private struct SystemWidget: View {
             .font(.caption2.monospacedDigit())
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            if span == .wide, widgets.networkHistory.count > 1 {
+            if span == .wide && !dense, widgets.networkHistory.count > 1 {
                 let peak = max(1, widgets.networkHistory.max() ?? 1)
                 WidgetSparkline(samples: widgets.networkHistory.map { $0 / peak }).frame(height: 22)
             }
@@ -464,13 +518,17 @@ private struct SystemWidget: View {
         VStack(spacing: 4) {
             HStack {
                 Text(title).foregroundStyle(Theme.Colors.textSecondary)
-                Spacer(minLength: 0)
+                if span == .compact || dense {
+                    WidgetProgress(value: fraction)
+                } else {
+                    Spacer(minLength: 0)
+                }
                 Text("\(Int((fraction * 100).rounded()))%")
                     .monospacedDigit()
             }
-            .font(.caption)
-            WidgetProgress(value: fraction)
-            if span == .wide, samples.count > 1 {
+            .font(.caption2).lineLimit(1)
+            if span == .wide && !dense { WidgetProgress(value: fraction) }
+            if span == .wide && !dense, samples.count > 1 {
                 WidgetSparkline(samples: samples).frame(height: 22)
             }
         }
@@ -503,6 +561,7 @@ private struct StorageWidget: View {
 }
 
 private struct NotesWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(\.widgetSpan) private var span
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
@@ -515,7 +574,7 @@ private struct NotesWidget: View {
                 WidgetState(message: String(localized: "No notes"))
             } else {
                 WidgetList {
-                    ForEach(notes.prefix(span == .wide ? 6 : 3)) { note in
+                    ForEach(notes.prefix(min(itemLimit, span == .wide ? 6 : 3))) { note in
                         Button {
                             core.notesCoordinator.open(note.id)
                         } label: {
@@ -731,10 +790,36 @@ private struct NowPlayingWidget: View {
     }
 }
 
+private struct WorldClockWidget: View {
+    let slot: WidgetSlot
+
+    var body: some View {
+        let zone = slot.settings.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+        WidgetCardChrome(title: WidgetKind.worldClock.title, symbol: WidgetKind.worldClock.symbol) {
+            TimelineView(.everyMinute) { context in
+                let time = context.date.formatted(Date.FormatStyle(timeZone: zone).hour().minute())
+                Button {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(time, forType: .string)
+                } label: {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                        WidgetValue(value: time)
+                        Text(verbatim: zone.identifier.replacingOccurrences(of: "_", with: " "))
+                            .font(.caption2).foregroundStyle(Theme.Colors.textSecondary).lineLimit(1)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(String(localized: "Copy time"))
+            }
+        }
+    }
+}
+
 private struct WeatherWidget: View {
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
+    var isExpanded: Bool
     var onConfigure: () -> Void = {}
 
     var body: some View {
@@ -744,22 +829,16 @@ private struct WeatherWidget: View {
             if city.isEmpty {
                 WidgetConfigureButton(action: onConfigure)
             } else if let weather = widgets.cache.weatherBySlot?[slot.id] {
-                let layout = span == .wide
-                    ? AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.xl))
-                    : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.xs))
-                layout {
-                    HStack(spacing: Theme.Spacing.xs) {
-                        SymbolImage(name: weather.symbol, size: 16)
-                        WidgetValue(value: "\(Int(weather.celsius.rounded()))°")
+                let hourly = slot.settings.weatherForecast == .hourly
+                if isExpanded && !(hourly ? weather.hourly.isEmpty : weather.daily.isEmpty) {
+                    HStack(spacing: Theme.Spacing.sm) {
+                        current(weather, horizontal: false)
+                            .frame(maxWidth: 90, alignment: .leading)
+                        Divider()
+                        forecast(weather, hourly: hourly)
                     }
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                        Text(weather.summary).font(.caption2).lineLimit(1)
-                        if let low = weather.low, let high = weather.high {
-                            Text("\(Int(low.rounded()))°–\(Int(high.rounded()))°")
-                                .font(.caption2)
-                                .foregroundStyle(Theme.Colors.textSecondary)
-                        }
-                    }
+                } else {
+                    current(weather, horizontal: span == .wide)
                 }
             } else if widgets.weatherFailures[slot.id] != nil {
                 WidgetState(message: String(localized: "Unavailable"))
@@ -773,6 +852,65 @@ private struct WeatherWidget: View {
         }
         .help(title)
     }
+
+    private func temperature(_ celsius: Double) -> Int {
+        Int((slot.settings.weatherFahrenheit == true ? celsius * 9 / 5 + 32 : celsius).rounded())
+    }
+
+    private func current(_ weather: WeatherSnapshot, horizontal: Bool) -> some View {
+        let layout = horizontal
+            ? AnyLayout(HStackLayout(alignment: .center, spacing: Theme.Spacing.xl))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: Theme.Spacing.xs))
+        return layout {
+            HStack(spacing: Theme.Spacing.xs) {
+                SymbolImage(name: weather.symbol, size: 16)
+                WidgetValue(value: "\(temperature(weather.celsius))°")
+            }
+            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+                Text(weather.summary).font(.caption2).lineLimit(1)
+                if let low = weather.low, let high = weather.high {
+                    Text("\(temperature(low))°–\(temperature(high))°")
+                        .font(.caption2)
+                        .foregroundStyle(Theme.Colors.textSecondary)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func forecast(_ weather: WeatherSnapshot, hourly: Bool) -> some View {
+        let zone = weather.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
+        if hourly {
+            ForEach(weather.hourly, id: \.date) { hour in
+                let time = hour.date.formatted(.verbatim(
+                    "\(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)",
+                    timeZone: zone, calendar: .current))
+                column(time, hour.symbol, hour.summary, hour.celsius)
+            }
+        } else {
+            ForEach(weather.daily.prefix(slot.settings.weatherForecast == .threeDays ? 3 : 5), id: \.date) { day in
+                let weekday = day.date.formatted(Date.FormatStyle(timeZone: zone).weekday(.abbreviated))
+                column(weekday, day.symbol, day.summary, day.high, low: day.low)
+            }
+        }
+    }
+
+    private func column(_ label: String, _ symbol: String, _ summary: String, _ high: Double, low: Double? = nil) -> some View {
+        VStack(spacing: Theme.Spacing.xs) {
+            Text(label).foregroundStyle(Theme.Colors.textSecondary)
+            SymbolImage(name: symbol, size: 14).accessibilityLabel(summary)
+            Text(verbatim: "\(temperature(high))°")
+            if let low {
+                Text(verbatim: "\(temperature(low))°").foregroundStyle(Theme.Colors.textSecondary)
+            }
+        }
+        .font(.caption2.monospacedDigit())
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .frame(maxWidth: .infinity)
+        .help(summary)
+    }
+
 }
 
 private struct OCRCaptureWidget: View {
@@ -985,6 +1123,7 @@ private struct ProjectCleanerWidget: View {
 }
 
 private struct LocalPortsWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(AppCore.self) private var core
     var isExpanded: Bool
@@ -997,7 +1136,7 @@ private struct LocalPortsWidget: View {
                 } else {
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                            ForEach(isExpanded ? ports : Array(ports.prefix(3))) { entry in
+                            ForEach(isExpanded ? ports : Array(ports.prefix(min(3, itemLimit)))) { entry in
                                 portRow(entry)
                             }
                         }
@@ -1036,6 +1175,7 @@ private struct LocalPortsWidget: View {
 }
 
 private struct GitWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(\.widgetSpan) private var span
     @Environment(WidgetCoordinator.self) private var widgets
     var slot: WidgetSlot
@@ -1058,7 +1198,7 @@ private struct GitWidget: View {
                         }
                     } else {
                         WidgetList {
-                            ForEach(repos.prefix(span == .wide ? 6 : 3)) { repo in repositoryButton(repo) }
+                            ForEach(repos.prefix(min(itemLimit, span == .wide ? 6 : 3))) { repo in repositoryButton(repo) }
                         }
                     }
                 }
@@ -1224,6 +1364,7 @@ private struct CIWidget: View {
 }
 
 private struct SSHWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(AppCore.self) private var core
     @Environment(\.metrics) private var metrics
@@ -1250,7 +1391,7 @@ private struct SSHWidget: View {
                         }
                     }
                     if !isExpanded {
-                        ForEach(Array(orderedHosts.prefix(3)), id: \.self) { host in hostRow(host) }
+                        ForEach(Array(orderedHosts.prefix(min(3, itemLimit))), id: \.self) { host in hostRow(host) }
                     } else {
                         quickField("Host", placeholder: "Host or SSH alias", key: \.sshHost)
                         quickField("User", placeholder: "User", key: \.sshUser)
@@ -1602,6 +1743,7 @@ private struct EndpointWidget: View {
 }
 
 private struct QuicklinksWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(\.widgetSpan) private var span
     @Environment(AppCore.self) private var core
 
@@ -1612,7 +1754,7 @@ private struct QuicklinksWidget: View {
                 WidgetState(message: String(localized: "No quicklinks"))
             } else {
                 WidgetList {
-                    ForEach(links.prefix(span == .wide ? 6 : 3)) { link in
+                    ForEach(links.prefix(min(itemLimit, span == .wide ? 6 : 3))) { link in
                         Button {
                             core.quicklinkCoordinator.openQuicklink(id: link.id)
                         } label: {
@@ -1629,6 +1771,7 @@ private struct QuicklinksWidget: View {
 }
 
 private struct SnippetsWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(\.widgetSpan) private var span
     @Environment(AppCore.self) private var core
 
@@ -1639,7 +1782,7 @@ private struct SnippetsWidget: View {
                 WidgetState(message: String(localized: "No snippets"))
             } else {
                 WidgetList {
-                    ForEach(rows.prefix(span == .wide ? 6 : 3)) { row in
+                    ForEach(rows.prefix(min(itemLimit, span == .wide ? 6 : 3))) { row in
                         Button {
                             core.snippetCoordinator.expandSnippetFromPalette(id: row.id)
                         } label: {
@@ -1657,6 +1800,7 @@ private struct SnippetsWidget: View {
 }
 
 private struct FavoritesWidget: View {
+    @Environment(\.widgetItemLimit) private var itemLimit
     @Environment(AppCore.self) private var core
     var wide: Bool
 
@@ -1668,7 +1812,7 @@ private struct FavoritesWidget: View {
             } else {
                 let columns = wide ? 6 : 4
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: columns), spacing: 4) {
-                    ForEach(entries.prefix(columns)) { entry in
+                    ForEach(entries.prefix(min(columns, itemLimit))) { entry in
                         Button {
                             core.launcherCoordinator.launch(entry)
                         } label: {

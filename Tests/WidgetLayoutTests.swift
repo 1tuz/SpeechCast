@@ -22,6 +22,18 @@ struct WidgetLayoutTest {
         profile.settings.expandedSlots = 3
         precondition(WidgetLayout.width(of: profile, expanded: true, unit: 100, gap: 8) == 316)
         var second = profile.duplicate()
+        second.settings.showDisk = false
+        precondition(profile.settings.showsDisk && !second.settings.showsDisk)
+        let hidden = try profile.settings.replacingJSON(
+            #"{"showCPU":false,"showRAM":false,"showDisk":false,"showNetwork":false}"#)
+        precondition(hidden == nil)
+        for kind in WidgetKind.allCases {
+            var settings = WidgetSlot.builtin(kind).settings
+            settings.header = .icon
+            settings.profileName = kind.rawValue
+            let edited = try WidgetSlotSettings.empty.replacingJSON(settings.editableJSON())
+            precondition(edited == settings)
+        }
         second.settings.expandedSlots = 4
         precondition(second.expandedSlots == 2 && profile.expandedSlots == 3)
         second.span = .wide
@@ -40,6 +52,22 @@ struct WidgetLayoutTest {
         let data = try JSONEncoder().encode(board)
         let decoded = try JSONDecoder().decode(WidgetBoard.self, from: data)
         precondition(decoded == board)
+        precondition(board.rowCount == 1)
+        let work = WidgetProfile(id: UUID(), name: "Work", appID: "com.apple.dt.Xcode", hidden: ["speech"])
+        var custom = board
+        custom.profiles = [work]
+        custom.rows = 2
+        let restored = try JSONDecoder().decode(WidgetBoard.self, from: JSONEncoder().encode(custom))
+        precondition(restored.rowCount == 2 && restored.profile(for: work.appID) == work)
+        precondition(restored.profile(for: "com.apple.finder") == nil)
+        custom.selectedProfile = work.id
+        precondition(custom.profile(for: nil) == work)
+        var privateSlot = WidgetSlot.builtin(.cicd)
+        privateSlot.settings.gitPaths = ["/private"]
+        privateSlot.settings.ciCredentialID = UUID()
+        let imported = WidgetTransfer(slots: [privateSlot]).safeSlots
+        precondition(imported.count == 1 && imported[0].id != privateSlot.id)
+        precondition(imported[0].settings.ciCredentialID == nil && imported[0].settings.gitPaths.isEmpty)
         let oldBoard = Data(#"{"enabled":true,"slots":[],"scrollOffset":0}"#.utf8)
         let decodedOldBoard = try JSONDecoder().decode(WidgetBoard.self, from: oldBoard)
         precondition(decodedOldBoard.scrollDirection == nil)

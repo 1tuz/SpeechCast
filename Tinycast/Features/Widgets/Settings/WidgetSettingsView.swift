@@ -5,6 +5,13 @@ import UniformTypeIdentifiers
 struct WidgetSettingsView: View {
     @Environment(WidgetCoordinator.self) private var widgets
     @State private var selected: String?
+    @State private var importURL: URL?
+    @State private var importingWidgets = false
+    @State private var exportingWidgets = false
+    @State private var transferDocument = WidgetTransferDocument()
+    @State private var pendingTransfer: WidgetTransfer?
+    @State private var transferError: String?
+    @State private var previewExpanded = false
     @State private var showEditor = false
     @State private var dragging: String?
     @State private var removalCandidate: String?
@@ -30,9 +37,10 @@ struct WidgetSettingsView: View {
                     Text("Vertical").tag(WidgetScrollDirection.vertical)
                 }
                 if widgets.board.enabled, let slot = previewSlot {
-                    WidgetFace(slot: slot, isPreview: true)
+                    WidgetFace(slot: slot, isPreview: true, isExpanded: previewExpanded)
                         .allowsHitTesting(false)
                         .frame(height: 112)
+                    Toggle("Preview expanded", isOn: $previewExpanded)
                 }
             } header: {
                 SettingsSectionHeader(.widgetsCarousel)
@@ -44,11 +52,21 @@ struct WidgetSettingsView: View {
                 }
             }
 
+            WidgetProfilesEditor()
+
             Section {
                 ForEach(widgets.board.slots) { slot in
                     cardRow(slot)
                 }
                 addMenu
+                Button("Export selected widget…") {
+                    if let slot = previewSlot { exportWidgets([slot]) }
+                }
+                .disabled(previewSlot == nil)
+                Button("Export widget board…") { exportWidgets(widgets.board.slots) }
+                    .disabled(widgets.board.slots.isEmpty)
+                Button("Import widgets…") { importingWidgets = true }
+                if let transferError { Text(transferError).foregroundStyle(.red) }
             } header: {
                 SettingsSectionHeader(.widgetsBoard)
             } footer: {
@@ -118,8 +136,62 @@ struct WidgetSettingsView: View {
         } message: {
             Text("The widget file moves to the Trash.")
         }
+        .fileImporter(isPresented: $importingWidgets, allowedContentTypes: [.json]) { result in
+            do { importURL = try result.get() } catch { transferError = error.localizedDescription }
+        }
+        .task(id: importURL) {
+            guard let url = importURL else { return }
+            defer { if !Task.isCancelled { importURL = nil } }
+            do {
+                let transfer = try await Self.readTransfer(url)
+                guard !Task.isCancelled else { return }
+                pendingTransfer = transfer
+                transferError = nil
+            } catch {
+                if !Task.isCancelled { transferError = error.localizedDescription }
+            }
+        }
+        .fileExporter(isPresented: $exportingWidgets, document: transferDocument,
+                      contentType: .json, defaultFilename: "widgets") { result in
+            if case .failure(let error) = result { transferError = error.localizedDescription }
+        }
+        .confirmationDialog("Trust these widgets?", isPresented: Binding(
+            get: { pendingTransfer != nil }, set: { if !$0 { pendingTransfer = nil } }), titleVisibility: .visible) {
+            Button("Import copies") {
+                if let transfer = pendingTransfer, !widgets.importWidgets(transfer) {
+                    transferError = String(localized: "Widgets could not be imported.")
+                }
+                pendingTransfer = nil
+            }
+            Button("Cancel", role: .cancel) { pendingTransfer = nil }
+        } message: {
+            Text("Import only widgets you trust. Local paths and CI credentials are removed.")
+        }
         .onAppear { widgets.reload() }
         .sheet(isPresented: $showEditor) { WidgetFileEditor() }
+    }
+
+    @concurrent
+    private static func readTransfer(_ url: URL) async throws -> WidgetTransfer {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let data = try file.read(upToCount: 1_000_001) ?? Data()
+        guard data.count <= 1_000_000 else { throw CocoaError(.fileReadTooLarge) }
+        let transfer = try JSONDecoder().decode(WidgetTransfer.self, from: data)
+        guard !transfer.safeSlots.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+        return transfer
+    }
+
+    private func exportWidgets(_ slots: [WidgetSlot]) {
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            transferDocument = WidgetTransferDocument(data: try encoder.encode(WidgetTransfer(slots: slots)))
+            transferError = nil
+            exportingWidgets = true
+        } catch { transferError = error.localizedDescription }
     }
 
     private var enabled: Binding<Bool> {
@@ -324,6 +396,34 @@ struct WidgetSlotEditor: View {
         TextField("Profile name", text: settingsText(slotID, get: { $0.profileName ?? "" }) { text, settings in
             settings.profileName = text.isEmpty ? nil : text
         })
+        Picker("Card header", selection: Binding(
+            get: { widgets.board.slot(slotID)?.settings.header },
+            set: { value in widgets.updateSettings(slotID) { $0.header = value } })) {
+            Text("Icon and title").tag(WidgetHeader?.none)
+            Text("Title only").tag(WidgetHeader.title as WidgetHeader?)
+            Text("Icon only").tag(WidgetHeader.icon as WidgetHeader?)
+        }
+        Picker("Double-click action", selection: Binding(
+            get: { widgets.board.slot(slotID)?.settings.doubleClickAction ?? .expand },
+            set: { value in widgets.updateSettings(slotID) { $0.doubleClickAction = value } })) {
+            Text("Show widget details").tag(WidgetDoubleClickAction.expand)
+            Text("Open widget settings").tag(WidgetDoubleClickAction.settings)
+            Text("Open HTTPS URL").tag(WidgetDoubleClickAction.url)
+        }
+        if widgets.board.slot(slotID)?.settings.doubleClickAction == .url {
+            TextField("HTTPS URL", text: settingsText(slotID, get: { $0.doubleClickURL ?? "" }) { text, settings in
+                settings.doubleClickURL = text.isEmpty ? nil : text
+            })
+        }
+        if let kind = WidgetID.builtin(source),
+           [.clipboard, .notes, .git, .quicklinks, .snippets, .favorites, .localPorts, .ssh].contains(kind) {
+            Picker("Maximum items", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.itemLimit ?? 0 },
+                set: { value in widgets.updateSettings(slotID) { $0.itemLimit = value == 0 ? nil : value } })) {
+                Text("Default").tag(0)
+                ForEach(1...6, id: \.self) { Text(verbatim: String($0)).tag($0) }
+            }
+        }
         if widgets.board.slot(slotID)?.span == .compact {
             Picker("Expanded size", selection: Binding(
                 get: { widgets.board.slot(slotID)?.settings.expandedSlots ?? 2 },
@@ -363,12 +463,44 @@ struct WidgetSlotEditor: View {
             TextField("Endpoint URL", text: settingsText(slotID, get: { $0.endpointURL ?? "" }) { text, settings in
                 settings.endpointURL = text.isEmpty ? nil : text
             })
+            refreshInterval(slotID, key: \.endpointRefreshInterval, defaultValue: 30, options: [15, 30, 60, 300])
         } else if source == WidgetKind.weather.rawValue {
+            refreshInterval(slotID, key: \.weatherRefreshInterval, defaultValue: 900, options: [60, 300, 900, 1800])
             TextField(
                 "City",
                 text: settingsText(slotID, get: { $0.weatherPlace }) { text, settings in
                     settings.weatherPlace = text
                 })
+            Toggle("Fahrenheit", isOn: Binding(
+                get: { widgets.board.slot(slotID)?.settings.weatherFahrenheit ?? false },
+                set: { value in widgets.updateSettings(slotID) { $0.weatherFahrenheit = value } }))
+            WeatherCitySuggestions(slotID: slotID)
+            Picker("Expanded forecast", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.weatherForecast ?? .fiveDays },
+                set: { mode in widgets.updateSettings(slotID) { $0.weatherForecast = mode } })) {
+                Text("3 days").tag(WidgetForecast.threeDays)
+                Text("5 days").tag(WidgetForecast.fiveDays)
+                Text("Next 6 hours").tag(WidgetForecast.hourly)
+            }
+        } else if source == WidgetKind.worldClock.rawValue {
+            Picker("Time Zone", selection: Binding(
+                get: { widgets.board.slot(slotID)?.settings.timeZoneIdentifier ?? TimeZone.current.identifier },
+                set: { value in widgets.updateSettings(slotID) { $0.timeZoneIdentifier = value } })) {
+                ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { identifier in
+                    Text(verbatim: identifier.replacingOccurrences(of: "_", with: " ")).tag(identifier)
+                }
+            }
+        } else if source == WidgetKind.system.rawValue {
+            metric("CPU", \.showCPU)
+            metric("RAM", \.showRAM)
+            metric("SSD", \.showDisk)
+            metric(String(localized: "Network speed"), \.showNetwork)
+            Toggle("Swap", isOn: Binding(
+                get: { widgets.board.slot(slotID)?.settings.showSwap ?? false },
+                set: { value in widgets.updateSettings(slotID) { $0.showSwap = value } }))
+            Toggle("Battery", isOn: Binding(
+                get: { widgets.board.slot(slotID)?.settings.showBattery ?? false },
+                set: { value in widgets.updateSettings(slotID) { $0.showBattery = value } }))
         } else if source == WidgetKind.focus.rawValue {
             Toggle("Pomodoro", isOn: Binding(
                 get: { widgets.board.slot(slotID)?.settings.focusPomodoro ?? false },
@@ -388,6 +520,32 @@ struct WidgetSlotEditor: View {
                 }
             }
         }
+        WidgetSettingsJSON(slotID: slotID).id(slotID)
+    }
+
+    private func refreshInterval(
+        _ id: String, key: WritableKeyPath<WidgetSlotSettings, Int?>, defaultValue: Int, options: [Int]
+    ) -> some View {
+        Picker("Refresh interval", selection: Binding(
+            get: { widgets.board.slot(id)?.settings[keyPath: key] ?? defaultValue },
+            set: { value in widgets.updateSettings(id) { $0[keyPath: key] = value } })) {
+            ForEach(options, id: \.self) { seconds in
+                if seconds < 60 {
+                    Text("\(seconds) seconds").tag(seconds)
+                } else {
+                    Text("\(seconds / 60) minutes").tag(seconds)
+                }
+            }
+        }
+    }
+
+    private func metric(_ title: String, _ key: WritableKeyPath<WidgetSlotSettings, Bool?>) -> some View {
+        let settings = widgets.board.slot(slotID)?.settings ?? .empty
+        let enabled = [settings.showsCPU, settings.showsRAM, settings.showsDisk, settings.showsNetwork]
+        return Toggle(title, isOn: Binding(
+            get: { widgets.board.slot(slotID)?.settings[keyPath: key] ?? true },
+            set: { value in widgets.updateSettings(slotID) { $0[keyPath: key] = value ? nil : false } }))
+            .disabled(settings[keyPath: key] != false && enabled.filter { $0 }.count == 1)
     }
 
     private func settingsText(
@@ -582,6 +740,160 @@ struct WidgetCISettings: View {
             } else if widgets.board.slot(slotID)?.settings.ciCredentialID != nil {
                 Text("Stored in Keychain").font(.caption).foregroundStyle(Theme.Colors.textSecondary)
             }
+        }
+    }
+}
+
+private struct WidgetSettingsJSON: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    let slotID: String
+    @State private var draft = ""
+    @State private var original: WidgetSlotSettings?
+    @State private var failed = false
+
+    var body: some View {
+        if let original {
+            TextEditor(text: $draft)
+                .font(.system(.caption, design: .monospaced))
+                .frame(minHeight: 130)
+                .autocorrectionDisabled()
+            if failed {
+                Text("Check the JSON or reopen it if the widget changed.")
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                Button("Apply") { apply(original) }
+                Button("Cancel") { self.original = nil }
+            }
+        } else {
+            Button("Edit widget JSON…") {
+                guard let settings = widgets.board.slot(slotID)?.settings,
+                      let json = try? settings.editableJSON() else { return }
+                draft = json
+                original = settings
+                failed = false
+            }
+        }
+    }
+
+    private func apply(_ original: WidgetSlotSettings) {
+        guard let settings = try? original.replacingJSON(draft),
+              widgets.updateSettings(slotID, expected: original, { $0 = settings }) else {
+            failed = true
+            return
+        }
+        self.original = nil
+    }
+}
+
+private struct WeatherCitySuggestions: View {
+    let slotID: String
+    @Environment(WidgetCoordinator.self) private var widgets
+    @State private var suggestions: [String] = []
+
+    var body: some View {
+        let query = widgets.board.slot(slotID)?.settings.weatherPlace ?? ""
+        VStack(alignment: .leading) {
+            ForEach(suggestions, id: \.self) { city in
+                Button(city) {
+                    widgets.updateSettings(slotID) { $0.weatherPlace = city }
+                    suggestions = []
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .task(id: query) {
+            suggestions = []
+            guard query.count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            let matches = await WeatherProbe.suggestions(query)
+            guard !Task.isCancelled else { return }
+            suggestions = matches.filter { $0 != query }
+        }
+    }
+}
+
+private struct WidgetTransferDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    var data = Data()
+
+    init(data: Data = Data()) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        data = configuration.file.regularFileContents ?? Data()
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+private struct WidgetProfilesEditor: View {
+    @Environment(WidgetCoordinator.self) private var widgets
+    @State private var name = ""
+    @State private var confirmingRemoval = false
+
+    var body: some View {
+        let profiles = widgets.board.profiles ?? []
+        Section {
+            Picker("Widget rows", selection: Binding(
+                get: { widgets.board.rowCount },
+                set: { rows in widgets.editLayout { $0.rows = rows } })) {
+                Text(verbatim: "1").tag(1)
+                Text(verbatim: "2").tag(2)
+            }
+            Picker("Widget profile", selection: Binding(
+                get: { widgets.board.selectedProfile },
+                set: { id in widgets.editLayout { $0.selectedProfile = id } })) {
+                Text("All widgets").tag(UUID?.none)
+                ForEach(profiles) { profile in Text(profile.name).tag(Optional(profile.id)) }
+            }
+            HStack {
+                TextField("Profile name", text: $name)
+                let title = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                Button("Add") {
+                    let profile = WidgetProfile(id: UUID(), name: title, appID: "", hidden: [])
+                    widgets.editLayout {
+                        $0.profiles = ($0.profiles ?? []) + [profile]
+                        $0.selectedProfile = profile.id
+                    }
+                    name = ""
+                }
+                .disabled(title.isEmpty || profiles.contains { $0.name == title } || profiles.count >= 9)
+            }
+            if let profile = widgets.board.profile(for: nil) {
+                TextField("App bundle ID", text: Binding(
+                    get: { profile.appID },
+                    set: { value in edit(profile.id) { $0.appID = value.trimmingCharacters(in: .whitespaces) } }))
+                ForEach(widgets.board.slots) { slot in
+                    Toggle(widgets.title(forSlot: slot.id), isOn: Binding(
+                        get: { !profile.hidden.contains(slot.id) },
+                        set: { visible in
+                            edit(profile.id) {
+                                if visible { $0.hidden.remove(slot.id) } else { $0.hidden.insert(slot.id) }
+                            }
+                        }))
+                }
+                Button("Remove", role: .destructive) { confirmingRemoval = true }
+                    .confirmationDialog("Remove", isPresented: $confirmingRemoval) {
+                        Button("Remove", role: .destructive) {
+                            widgets.editLayout {
+                                $0.profiles?.removeAll { $0.id == profile.id }
+                                $0.selectedProfile = nil
+                            }
+                        }
+                    }
+            }
+        } header: {
+            Text("Widget profile")
+        } footer: {
+            Text("Use ⌃⌥1–9 in the launcher to switch profiles, or ⌃⌥0 for all widgets.")
+        }
+    }
+
+    private func edit(_ id: UUID, _ change: (inout WidgetProfile) -> Void) {
+        widgets.editLayout { board in
+            guard let index = board.profiles?.firstIndex(where: { $0.id == id }) else { return }
+            change(&board.profiles![index])
         }
     }
 }

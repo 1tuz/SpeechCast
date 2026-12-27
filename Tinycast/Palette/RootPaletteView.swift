@@ -1,4 +1,5 @@
 import SwiftUI
+import Carbon.HIToolbox
 
 struct RootPaletteView: View {
     @AppStorage("speechVoice.enabled") private var speechVoiceEnabled = false
@@ -47,6 +48,8 @@ struct RootPaletteView: View {
     @State private var scroll = ScrollIntent(kind: .top)
     @State private var compactSelection = CompactBarSelection()
     @State private var widgetCatalogRequest = 0
+    @State private var selectedWidgetID: String?
+    @State private var widgetExpansionRequest = 0
 
     /// Compact vs. full; the source of truth is on `AppCore`, so the two can't disagree.
     private var isCollapsed: Bool { core.paletteCoordinator.paletteIsCollapsed }
@@ -365,7 +368,8 @@ struct RootPaletteView: View {
                 .safeAreaInset(edge: .top, spacing: 0) {
                     VStack(spacing: 0) {
                         header
-                        if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed, catalogRequest: widgetCatalogRequest) }
+                        if showsWidgets { WidgetCarousel(isCollapsed: isCollapsed, catalogRequest: widgetCatalogRequest,
+                            selectedID: selectedWidgetID, expansionRequest: widgetExpansionRequest) }
                         if acceptsShelfFiles && shelf.isVisible { FileShelfView(isCompact: isCollapsed) }
                     }
                     .onDrop(of: [.fileURL], isTargeted: Binding(
@@ -465,9 +469,12 @@ struct RootPaletteView: View {
             }
             .onChange(of: vm.isVisible) {
                 if vm.isVisible { widgets.reloadBoard() }
+                selectedWidgetID = nil
                 resetCompactSelection()
                 refreshWidgetStrip()
             }
+            .onChange(of: showsWidgets) { if !showsWidgets { selectedWidgetID = nil } }
+            .onChange(of: widgets.board.rowCount) { core.paletteCoordinator.syncPaletteSize() }
             .onChange(of: widgets.board.enabled || vm.showWidgetsForSession) {
                 refreshWidgetStrip()
                 guard vm.isVisible, vm.mode == .launcher else { return }
@@ -583,6 +590,7 @@ struct RootPaletteView: View {
             .onDisappear {
                 menuPanel.hide()
                 (hostWindow as? PalettePanel)?.onHeaderFieldBoundaryArrow = nil
+                (hostWindow as? PalettePanel)?.onWidgetKeyDown = nil
             }
             // The first show builds this view after `prepare`, so no handler saw that reset.
             .onAppear {
@@ -779,6 +787,75 @@ struct RootPaletteView: View {
             }
     }
 
+    private func handleWidgetKey(_ event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if flags == [.control, .option], vm.mode == .launcher,
+           !menuOpen, !vm.isControlListOpen, !vm.isComposing {
+            let digits: [Int: Int] = [
+                kVK_ANSI_0: 0, kVK_ANSI_1: 1, kVK_ANSI_2: 2, kVK_ANSI_3: 3, kVK_ANSI_4: 4,
+                kVK_ANSI_5: 5, kVK_ANSI_6: 6, kVK_ANSI_7: 7, kVK_ANSI_8: 8, kVK_ANSI_9: 9
+            ]
+            if let number = digits[Int(event.keyCode)] {
+                widgets.selectProfile(at: number)
+                selectedWidgetID = nil
+                return true
+            }
+        }
+        if flags == [.control, .option], Int(event.keyCode) == kVK_ANSI_W,
+           showsWidgets, !menuOpen, !vm.isControlListOpen, !vm.isComposing,
+           let first = widgets.displayedSlots.first {
+            selectedWidgetID = selectedWidgetID == nil ? first.id : nil
+            return true
+        }
+        guard let id = selectedWidgetID else { return false }
+        guard showsWidgets, !menuOpen, !vm.isControlListOpen, !vm.isComposing,
+              widgets.displayedSlots.contains(where: { $0.id == id }) else {
+            selectedWidgetID = nil
+            return false
+        }
+        if flags.isEmpty {
+            switch Int(event.keyCode) {
+            case kVK_LeftArrow: moveWidgetSelection(-min(2, max(1, widgets.board.rowCount)))
+            case kVK_RightArrow: moveWidgetSelection(min(2, max(1, widgets.board.rowCount)))
+            case kVK_UpArrow: moveWidgetRow(-1)
+            case kVK_DownArrow: moveWidgetRow(1)
+            case kVK_Return, kVK_ANSI_KeypadEnter: widgetExpansionRequest += 1
+            case kVK_Escape: selectedWidgetID = nil
+            case kVK_ANSI_Equal: widgets.setSpan(id, span: .wide)
+            case kVK_ANSI_Minus: widgets.setSpan(id, span: .compact)
+            default:
+                selectedWidgetID = nil
+                return false
+            }
+            return true
+        }
+        if flags == .shift, Int(event.keyCode) == kVK_ANSI_Equal {
+            widgets.setSpan(id, span: .wide)
+            return true
+        }
+        return false
+    }
+
+    private func moveWidgetRow(_ direction: Int) {
+        guard widgets.board.rowCount == 2, let id = selectedWidgetID,
+              let index = widgets.displayedSlots.firstIndex(where: { $0.id == id }),
+              (direction < 0 && index % 2 == 1) || (direction > 0 && index % 2 == 0)
+        else { return }
+        let target = index + direction
+        guard widgets.displayedSlots.indices.contains(target) else { return }
+        selectedWidgetID = widgets.displayedSlots[target].id
+    }
+
+    private func moveWidgetSelection(_ direction: Int) {
+        let slots = widgets.displayedSlots
+        guard let id = selectedWidgetID,
+              let index = slots.firstIndex(where: { $0.id == id }) else {
+            selectedWidgetID = slots.first?.id
+            return
+        }
+        selectedWidgetID = slots[max(0, min(slots.count - 1, index + direction))].id
+    }
+
     private var topDragStrip: some View {
         Color.clear
             // Compact, it stops at the capsule, so a button keeps its whole press.
@@ -831,7 +908,7 @@ struct RootPaletteView: View {
         compactSelection.command = nil
     }
 
-    private func moveCompactSelection(_ step: Int, modifiers: EventModifiers = []) -> Bool {
+    private func moveCompactSelection(_ step: Int, modifiers: SwiftUI.EventModifiers = []) -> Bool {
         guard isCollapsed, vm.query.isEmpty, !vm.isComposing, !menuOpen,
             !vm.isControlListOpen,
             modifiers.isDisjoint(with: [.command, .control, .option, .shift])
@@ -1504,7 +1581,7 @@ struct RootPaletteView: View {
     }
 
     /// Bare ←/→ only, on a horizontally navigating screen; ⇧⌥⌘ chords always edit the search text.
-    private func moveHorizontally(_ delta: Int, modifiers: EventModifiers) -> Bool {
+    private func moveHorizontally(_ delta: Int, modifiers: SwiftUI.EventModifiers) -> Bool {
         guard modifiers.isDisjoint(with: [.command, .control, .option, .shift]) else { return false }
         let screen = screen
         guard let next = screen.move(delta, axis: .horizontal, from: selection(in: screen)) else {
@@ -1594,6 +1671,9 @@ struct RootPaletteView: View {
     /// Right at an inline field's end and Left at its start continue the same ring as Tab.
     private func installHeaderArrowHandler(in window: NSWindow?) {
         guard let panel = window as? PalettePanel else { return }
+        panel.onWidgetKeyDown = { event in
+            handleWidgetKey(event)
+        }
         panel.onHeaderFieldBoundaryArrow = { boundary in
             if isCollapsed {
                 return moveCompactSelection(boundary == .leading ? -1 : 1)

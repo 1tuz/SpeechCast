@@ -209,6 +209,7 @@ struct AIProviderTests {
         conversationSettingsPersistAndDecide()
         toolCatalogsAndTurnsEncodePerProvider()
         toolArgumentsSurviveArrivingInFragments()
+        parallelCallsWithoutIndices()
         geminiThoughtSignaturesRoundTrip()
         toolCapabilitiesFollowTheRoute()
         webSearchStaysOnTheVendorsOwnEndpoint()
@@ -279,6 +280,39 @@ struct AIProviderTests {
         expect(
             none == [.finished],
             "a turn that called nothing emits no tool event at all")
+    }
+
+    static func parallelCallsWithoutIndices() {
+        var decoder = AIStreamDecoder(shape: .openAICompatible)
+        let data = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"name":"fetch","arguments":"1"}},\
+            {"id":"c2","function":{"name":"fetch","arguments":"2"}}]}}]}
+
+            data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
+
+            data: [DONE]
+
+            """.utf8)
+        let events = (try? decoder.feed(data)) ?? []
+        expect(events.contains(.toolCallRequested(AIToolCall(id: "c1", name: "fetch", arguments: "1")))
+            && events.contains(.toolCallRequested(AIToolCall(id: "c2", name: "fetch", arguments: "2"))),
+            "parallel calls without indices keep their own arguments")
+        var ambiguous = AIStreamDecoder(shape: .openAICompatible)
+        let fragments = Data(
+            """
+            data: {"choices":[{"delta":{"tool_calls":[{"id":"c1","function":{"name":"fetch"}},\
+            {"id":"c2","function":{"name":"fetch"}}]}}]}
+
+            data: {"choices":[{"delta":{"tool_calls":[{"function":{"arguments":"{}"}}]}}]}
+
+            """.utf8)
+        do {
+            _ = try ambiguous.feed(fragments)
+            expect(false, "ambiguous fragments fail")
+        } catch {
+            expect(ambiguous.isTerminal, "ambiguous fragments terminate the stream")
+        }
     }
 
     /// Gemini 3 400s on the follow-up turn if a call's signature doesn't come back unchanged.
@@ -908,6 +942,8 @@ struct AIProviderTests {
         let gemini = Data(
             """
             {"models":[
+                {"name":"models/unknown"},
+                {"name":"models/null","supportedGenerationMethods":null},
                 {"name":"models/gemini-chat","displayName":"Gemini Chat",\
                  "supportedGenerationMethods":["generateContent"]},
                 {"name":"models/gemini-embed","displayName":"Gemini Embed",\

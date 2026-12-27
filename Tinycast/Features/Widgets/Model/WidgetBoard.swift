@@ -34,6 +34,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case focus
     case nowPlaying
     case weather
+    case worldClock
     case git
     case localPorts
     case projectCleaner
@@ -64,6 +65,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .focus: String(localized: "Focus")
         case .nowPlaying: String(localized: "Now Playing")
         case .weather: String(localized: "Weather")
+        case .worldClock: String(localized: "World Clock")
         case .git: String(localized: "Git")
         case .localPorts: String(localized: "Local Ports")
         case .projectCleaner: String(localized: "Project Cleaner")
@@ -94,6 +96,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable, Sendable {
         case .focus: "timer"
         case .nowPlaying: "music.note"
         case .weather: "cloud.sun"
+        case .worldClock: "globe"
         case .git: "arrow.triangle.branch"
         case .localPorts: "network"
         case .projectCleaner: "folder.badge.gearshape"
@@ -133,10 +136,37 @@ enum WidgetScrollDirection: String, Codable, CaseIterable, Sendable {
     case horizontal, vertical
 }
 
+enum WidgetHeader: String, Codable, Sendable {
+    case title, icon
+}
+
+enum WidgetDoubleClickAction: String, Codable, Sendable {
+    case expand, settings, url
+}
+
+enum WidgetForecast: String, Codable, Sendable {
+    case threeDays, fiveDays, hourly
+}
+
 /// Per-card options. Empty fields mean "use the feature's own store".
 struct WidgetSlotSettings: Codable, Equatable, Sendable {
     var gitPaths: [String]
     var weatherPlace: String
+    var weatherForecast: WidgetForecast?
+    var weatherFahrenheit: Bool?
+    var weatherRefreshInterval: Int?
+    var endpointRefreshInterval: Int?
+    var doubleClickAction: WidgetDoubleClickAction?
+    var doubleClickURL: String?
+    var timeZoneIdentifier: String?
+    var showSwap: Bool?
+    var showBattery: Bool?
+    var showCPU: Bool?
+    var showRAM: Bool?
+    var showNetwork: Bool?
+    var showDisk: Bool?
+    var header: WidgetHeader?
+    var itemLimit: Int?
     var focusMinutes: Int
     var focusPomodoro: Bool?
     var focusBreakMinutes: Int?
@@ -168,8 +198,48 @@ struct WidgetSlotSettings: Codable, Equatable, Sendable {
     static let empty = WidgetSlotSettings(
         gitPaths: [], weatherPlace: "", focusMinutes: 25, pinnedNoteIDs: [])
 
+    var showsCPU: Bool { showCPU ?? true }
+    var showsRAM: Bool { showRAM ?? true }
+    var showsNetwork: Bool { showNetwork ?? true }
+    var showsDisk: Bool { showDisk ?? true }
+
+    var hasVisibleMetric: Bool { showsCPU || showsRAM || showsNetwork || showsDisk }
+
     var clampedFocusMinutes: Int { min(240, max(5, focusMinutes)) }
     var clampedBreakMinutes: Int { min(60, max(1, focusBreakMinutes ?? 5)) }
+
+    private func fields() throws -> [String: Any] {
+        let data = try JSONEncoder().encode(self)
+        return try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
+    }
+
+    private static let protectedFields = ["ciCredentialID", "ciCredentialOrigin", "ciCredentialRevision"]
+
+    func editableJSON() throws -> String {
+        var values = try fields()
+        for key in Self.protectedFields { values[key] = nil }
+        for (key, value) in try Self.empty.fields() where (values[key] as? NSObject)?.isEqual(value) == true {
+            values[key] = nil
+        }
+        let data = try JSONSerialization.data(
+            withJSONObject: values, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+        guard let json = String(data: data, encoding: .utf8) else { throw CocoaError(.fileReadInapplicableStringEncoding) }
+        return json
+    }
+
+    func replacingJSON(_ text: String) throws -> Self? {
+        guard let input = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              Self.protectedFields.allSatisfy({ input[$0] == nil }) else { return nil }
+        var values = try Self.empty.fields().merging(input) { _, value in value }
+        let current = try fields()
+        for key in Self.protectedFields { values[key] = current[key] }
+        let data = try JSONSerialization.data(withJSONObject: values)
+        let result = try JSONDecoder().decode(Self.self, from: data)
+        guard result.hasVisibleMetric, (1...6).contains(result.itemLimit ?? 1),
+              (2...3).contains(result.expandedSlots ?? 2),
+              try Set(result.fields().keys) == Set(values.keys) else { return nil }
+        return result
+    }
 
     func hasSameCICredentialState(as other: WidgetSlotSettings) -> Bool {
         ciURL == other.ciURL && ciProvider == other.ciProvider
@@ -209,6 +279,53 @@ struct WidgetSlot: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+struct WidgetTransfer: Codable, Sendable {
+    var version = 1
+    var slots: [WidgetSlot]
+
+    init(slots: [WidgetSlot]) {
+        self.slots = slots.map { $0.transferCopy() }
+    }
+
+    var safeSlots: [WidgetSlot] {
+        guard version == 1, slots.count <= 100 else { return [] }
+        return slots.compactMap { slot in
+            let source = slot.source
+            let custom = WidgetID.jsonName(source) ?? WidgetID.scriptName(source)
+            let safeCustom = custom.map {
+                !$0.isEmpty && $0 != "." && $0 != ".." &&
+                    $0.range(of: #"^[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil
+            } ?? false
+            guard WidgetID.builtin(source) != nil || safeCustom else { return nil }
+            return slot.transferCopy()
+        }
+    }
+}
+
+extension WidgetSlot {
+    func transferCopy() -> WidgetSlot {
+        var copy = duplicate()
+        copy.settings.gitPaths = []
+        copy.settings.kubernetes = nil
+        copy.settings.ciURL = nil
+        if WidgetEndpointAddress.parse(copy.settings.endpointURL) == nil { copy.settings.endpointURL = nil }
+        if let text = copy.settings.doubleClickURL,
+           let url = WidgetEndpointAddress.parse(text), url.scheme?.lowercased() == "https" {
+            copy.settings.doubleClickURL = url.absoluteString
+        } else {
+            copy.settings.doubleClickURL = nil
+        }
+        return copy
+    }
+}
+
+struct WidgetProfile: Codable, Equatable, Identifiable, Sendable {
+    let id: UUID
+    var name: String
+    var appID: String
+    var hidden: Set<String>
+}
+
 struct WidgetBoard: Codable, Equatable, Sendable {
     var enabled: Bool
     var slots: [WidgetSlot]
@@ -216,6 +333,18 @@ struct WidgetBoard: Codable, Equatable, Sendable {
     var scrollOffset: Double
     /// Missing in older boards; horizontal remains the default.
     var scrollDirection: WidgetScrollDirection?
+    var rows: Int?
+    var profiles: [WidgetProfile]?
+    var selectedProfile: UUID?
+
+    var rowCount: Int { rows == 2 ? 2 : 1 }
+
+    func profile(for appID: String?) -> WidgetProfile? {
+        if let appID, !appID.isEmpty, let match = profiles?.first(where: { $0.appID == appID }) {
+            return match
+        }
+        return profiles?.first { $0.id == selectedProfile }
+    }
 
     static let standard = WidgetBoard(
         enabled: true,

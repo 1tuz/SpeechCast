@@ -11,6 +11,9 @@ private struct WidgetSpanKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
+    @Entry var widgetHeader: WidgetHeader?
+    @Entry var widgetItemLimit = Int.max
+
     var widgetProfileName: String? {
         get { self[WidgetProfileNameKey.self] }
         set { self[WidgetProfileNameKey.self] = newValue }
@@ -24,6 +27,7 @@ extension EnvironmentValues {
 
 struct WidgetCardChrome<Content: View>: View {
     @Environment(\.metrics) private var metrics
+    @Environment(\.widgetHeader) private var header
     @Environment(\.widgetProfileName) private var profileName
     var title: String
     var symbol: String
@@ -32,9 +36,14 @@ struct WidgetCardChrome<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: metrics.spacing.md) {
             HStack(spacing: metrics.spacing.sm) {
-                SymbolImage(name: symbol, size: metrics.scaled(12), monochrome: true)
-                Text(profileName.flatMap { $0.isEmpty ? nil : $0 } ?? title)
-                    .lineLimit(1)
+                let label = profileName.flatMap { $0.isEmpty ? nil : $0 } ?? title
+                if header != .title {
+                    SymbolImage(name: symbol, size: metrics.scaled(12), monochrome: true)
+                        .accessibilityLabel(label)
+                }
+                if header != .icon {
+                    Text(label).lineLimit(1)
+                }
                 Spacer(minLength: 0)
             }
             .font(metrics.typography.keyCap)

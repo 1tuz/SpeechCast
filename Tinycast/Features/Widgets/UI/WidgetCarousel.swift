@@ -5,14 +5,17 @@ enum WidgetStripGeometry {
     static func cardHeight(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(112) }
     static func inset(_ metrics: InterfaceMetrics) -> CGFloat { metrics.scaled(Theme.Widget.containerInset) }
     static func topGap(_ metrics: InterfaceMetrics) -> CGFloat { metrics.spacing.lg }
-    static func totalHeight(_ metrics: InterfaceMetrics) -> CGFloat {
-        topGap(metrics) + cardHeight(metrics) + inset(metrics) * 2
+    static func totalHeight(_ metrics: InterfaceMetrics, rows: Int = 1) -> CGFloat {
+        topGap(metrics) + cardHeight(metrics) * CGFloat(rows)
+            + metrics.scaled(Theme.Widget.cardGap) * CGFloat(rows - 1) + inset(metrics) * 2
     }
 }
 
 struct WidgetCarousel: View {
     var isCollapsed: Bool
     var catalogRequest = 0
+    var selectedID: String?
+    var expansionRequest = 0
     @Environment(AppCore.self) private var core
     @Environment(WidgetCoordinator.self) private var widgets
     @Environment(\.metrics) private var metrics
@@ -27,23 +30,43 @@ struct WidgetCarousel: View {
     }
     private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
-    private var widths: [CGFloat] { widgets.board.slots.map { width($0) } }
+    private var rows: Int { min(2, max(1, widgets.board.rowCount)) }
+    private var columns: [[WidgetSlot]] {
+        let slots = widgets.displayedSlots
+        return stride(from: 0, to: slots.count, by: rows).map { Array(slots[$0..<min($0 + rows, slots.count)]) }
+    }
+    private var widths: [CGFloat] { columns.map { $0.map { width($0) }.max() ?? 0 } }
     private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
     private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
+    private var stripHeight: CGFloat { height * CGFloat(rows) + gap * CGFloat(rows - 1) }
 
     var body: some View {
         Group {
-            if widgets.board.slots.isEmpty {
+            if widgets.displayedSlots.isEmpty {
                 emptyState
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: gap) {
-                        ForEach(widgets.board.slots) { slot in
-                            WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
-                                toggleExpansion(slot)
+                        ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
+                            VStack(alignment: .leading, spacing: gap) {
+                                ForEach(column) { slot in
+                                    WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
+                                        toggleExpansion(slot)
+                                    }
+                                    .frame(width: width(slot), height: height)
+                                    .overlay {
+                                        if selectedID == slot.id {
+                                            RoundedRectangle(cornerRadius: metrics.radius.panel, style: .continuous)
+                                                .strokeBorder(Theme.Colors.textSecondary, lineWidth: 2)
+                                                .allowsHitTesting(false)
+                                        }
+                                    }
+                                    .overlay(alignment: .trailing) { resizeHandle(slot) }
+                                }
+                                if column.count < rows { Spacer(minLength: 0) }
                             }
-                                .frame(width: width(slot), height: height)
-                                .id(slot.id)
+                            .frame(width: widths[index], height: stripHeight, alignment: .topLeading)
+                            .id(index)
                         }
                     }
                     .scrollTargetLayout()
@@ -60,7 +83,7 @@ struct WidgetCarousel: View {
                 }
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: widgets.expandedID)
                 .scrollTargetBehavior(.viewAligned)
-                .frame(height: height)
+                .frame(height: stripHeight)
                 .padding(.horizontal, horizontalInset)
                 .padding(.vertical, WidgetStripGeometry.inset(metrics))
                 .overlay {
@@ -98,6 +121,18 @@ struct WidgetCarousel: View {
         }
         .onAppear { widgets.noteScroll(widgets.board.scrollOffset) }
         .onChange(of: catalogRequest) { showCatalog = true }
+        .onChange(of: expansionRequest) {
+            if let slot = widgets.displayedSlots.first(where: { $0.id == selectedID }) { toggleExpansion(slot) }
+        }
+        .onChange(of: selectedID) {
+            guard let index = columns.firstIndex(where: { $0.contains(where: { $0.id == selectedID }) }) else { return }
+            let start = widths.prefix(index).reduce(0, +) + gap * CGFloat(index)
+            let end = start + widths[index]
+            if start < widgets.stripOffset || end > widgets.stripOffset + widgets.stripViewport {
+                navigationTarget = start < widgets.stripOffset ? start : max(0, end - widgets.stripViewport)
+                navigationRevision += 1
+            }
+        }
     }
 
     @ViewBuilder private var stripBackground: some View {
@@ -123,7 +158,7 @@ struct WidgetCarousel: View {
                     .buttonStyle(WidgetActionStyle())
             }
         }
-        .frame(height: height)
+        .frame(height: stripHeight)
         .padding(.horizontal, horizontalInset)
         .padding(.vertical, WidgetStripGeometry.inset(metrics))
         .background { stripBackground }
@@ -156,10 +191,22 @@ struct WidgetCarousel: View {
         WidgetLayout.width(of: slot, expanded: widgets.expandedID == slot.id, unit: unit, gap: gap)
     }
 
+    private func resizeHandle(_ slot: WidgetSlot) -> some View {
+        Capsule()
+            .fill(Theme.Colors.textSecondary.opacity(0.55))
+            .frame(width: metrics.scaled(3), height: metrics.scaled(20))
+            .frame(width: metrics.scaled(14), height: height)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 8).onEnded { value in
+                guard abs(value.translation.width) > unit / 3 else { return }
+                widgets.setSpan(slot.id, span: value.translation.width > 0 ? .wide : .compact)
+            })
+    }
+
     private func toggleExpansion(_ slot: WidgetSlot) {
         widgets.expandedID = widgets.expandedID == slot.id ? nil : slot.id
         guard widgets.expandedID == slot.id,
-              let index = widgets.board.slots.firstIndex(where: { $0.id == slot.id }) else { return }
+              let index = columns.firstIndex(where: { $0.contains(where: { $0.id == slot.id }) }) else { return }
         let start = widths.prefix(index).reduce(0, +) + gap * CGFloat(index)
         let end = start + widths[index]
         let target = start < widgets.stripOffset ? start : max(0, end - widgets.stripViewport)

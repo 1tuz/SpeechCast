@@ -9,6 +9,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
     }
 
     /// Bare backspace, which the field editor swallows before `onKeyPress` could see it.
+    var onWidgetKeyDown: ((NSEvent) -> Bool)?
     var onBareBackspace: (() -> Bool)?
     /// Escape, which a focused form field answers before `onKeyPress` could see it.
     var onEscape: (() -> Bool)?
@@ -194,6 +195,7 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         default: break
         }
         defer { applyCursorPolicy(for: event) }
+        if event.type == .keyDown, onWidgetKeyDown?(event) == true { return }
         // Before every other rule, so the arrows' own policies apply to the chords too.
         if event.type == .keyDown, let arrow = Self.emacsArrow(for: event) {
             sendEvent(arrow)
