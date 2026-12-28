@@ -124,6 +124,8 @@ struct SettingsBackup: Codable {
         /// Named apart from `commands`: the launcher toggle is the one action with no command row.
         var togglePalette: HotKeyBinding?
         var showWidgetLauncher: HotKeyBinding?
+        var voiceAsk: HotKeyBinding?
+        var dictation: HotKeyBinding?
         var commands: [String: HotKeyBinding]?
         var apps: [String: HotKeyBinding]?
         var panes: [String: HotKeyBinding]?

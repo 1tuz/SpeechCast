@@ -3,6 +3,12 @@ import CoreGraphics
 import Foundation
 
 struct HyperKeyEngine: Sendable {
+    static let voiceHoldKey = "speechVoice.hyperPushToTalk"
+
+    static func allowsVoiceHold(aiEnabled: Bool, defaults: UserDefaults = .standard) -> Bool {
+        aiEnabled && defaults.bool(forKey: "speechVoice.enabled") && defaults.bool(forKey: voiceHoldKey)
+    }
+
     enum Decision: Equatable, Sendable {
         case pass
         case suppress

@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AISettingsView: View {
     @AppStorage("speechVoice.enabled") private var speechEnabled = false
+    @AppStorage(HyperKeyEngine.voiceHoldKey) private var hyperPushToTalk = false
     @AppStorage("speechVoice.model") private var speechModel = "parakeet-ultra"
     @AppStorage("speechVoice.autoSend") private var speechAutoSend = false
     @AppStorage("speechVoice.commandsEnabled") private var speechCommandsEnabled = true
@@ -74,7 +75,10 @@ struct AISettingsView: View {
 
     private var speechVoiceSection: some View {
         Section {
-            Toggle("Enable local Voice Ask", isOn: $speechEnabled)
+            Toggle("Voice commands", isOn: $speechEnabled)
+                .onChange(of: speechEnabled) { mainApp.send(.voiceCommandsChanged) }
+            Toggle("Hold Hyper for push-to-talk", isOn: $hyperPushToTalk)
+                .disabled(!speechEnabled)
             LabeledContent("Speech Runtime model") {
                 TextField("parakeet-ultra", text: $speechModel)
                     .textFieldStyle(.roundedBorder)
@@ -85,7 +89,7 @@ struct AISettingsView: View {
                 mainApp.send(.showVoiceCommandCatalog)
             }
             Toggle("Send transcript automatically to Quick AI", isOn: $speechAutoSend)
-            LabeledContent("Global shortcut") { ShortcutRecorder(action: .voiceAsk) }
+            LabeledContent("Voice commands") { ShortcutRecorder(action: .voiceAsk) }
             LabeledContent("Service") {
                 Text(mainApp.status.voiceAskAvailability)
                     .foregroundStyle(.secondary)
@@ -95,7 +99,7 @@ struct AISettingsView: View {
         } header: {
             Text("Voice Ask · Speech Runtime")
         } footer: {
-            Text("Speech Runtime handles recognition locally. Recognized commands run through Tinycast; other speech goes to Quick AI. Hold an unused Hyper key for push-to-talk.")
+            Text("Speech Runtime recognizes speech locally. Other requests go to Quick AI.")
         }
         .onAppear { mainApp.send(.checkVoiceAskAvailability) }
     }

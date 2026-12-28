@@ -99,7 +99,8 @@ struct ShortcutRecorder: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(binding.keycaps.joined(separator: " "))
+            .accessibilityLabel(binding.readableShortcut)
+            .help(binding.readableShortcut)
         }
         .frame(maxWidth: .infinity)
         // Overlaid, not a row member, so it costs the caps no width.

@@ -97,6 +97,8 @@ extension SettingsBackup {
 
         let hk = core.hotKeys
         var hotkeys = HotkeyBackup()
+        hotkeys.voiceAsk = hk.binding(for: .voiceAsk)
+        hotkeys.dictation = hk.binding(for: .dictation)
         hotkeys.showWidgetLauncher = hk.binding(for: .showWidgetLauncher)
         hotkeys.togglePalette = hk.binding(for: .togglePalette)
         hotkeys.commands = Dictionary(
@@ -566,6 +568,8 @@ extension SettingsBackup {
             hk.setBinding(binding, for: action)
             count += 1
         }
+        if let b = hotkeys.voiceAsk, b.shortcut != nil { apply(b, .voiceAsk) }
+        if let b = hotkeys.dictation, b.shortcut != nil { apply(b, .dictation) }
         if let b = hotkeys.showWidgetLauncher { apply(b, .showWidgetLauncher) }
         if let b = hotkeys.togglePalette { apply(b, .togglePalette) }
         for (rawID, b) in hotkeys.commands ?? [:] {

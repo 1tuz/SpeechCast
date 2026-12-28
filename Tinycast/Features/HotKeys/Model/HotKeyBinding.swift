@@ -21,6 +21,17 @@ enum HotKeyBinding: Hashable, Sendable, Codable {
         }
     }
 
+    @MainActor var readableShortcut: String {
+        switch self {
+        case .doubleModifier(let key): return "2× " + key.keycaps.joined(separator: " ")
+        case .doubleTap(let modifier): return "2× " + modifier.glyph
+        case .doubleGlobe: return "2× " + ModifierKey.globeGlyph
+        case .modifier, .globe: return keycaps.joined(separator: " ")
+        case .combo:
+            return keycaps.map { $0 == HyperKeyPhysicalKey.hyperGlyph ? "Hyper" : $0 }.joined(separator: " + ")
+        }
+    }
+
     var recorderPrefix: String? {
         switch self {
         case .modifier(let key): key.side.map { String($0.prefix(1)) }

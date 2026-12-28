@@ -1,6 +1,422 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Smart toggles recording on a tap. Hold for 250 ms or longer and release to finish. Toggle starts on one press and stops on the next. Hold records while held.\nHand Control sends a short tap. Use Smart or Toggle and a key with ⌃, ⌥ or ⌘.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В умном режиме короткое нажатие начинает или завершает запись. Если удерживать клавиши от 250 мс, запись завершится при отпускании. В режиме «Переключение» нажмите ещё раз для остановки. В режиме «Удержание» запись идёт, пока клавиши нажаты.\nHand Control отправляет короткое нажатие. Выберите «Умный режим» или «Переключение» и сочетание с ⌃, ⌥ или ⌘."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Modus „Intelligent“ schaltet kurzes Drücken die Aufnahme um. Nach mindestens 250 ms Halten endet sie beim Loslassen. Im Umschaltmodus zum Beenden erneut drücken. Im Haltemodus läuft die Aufnahme nur bei gedrückten Tasten.\nHand Control sendet einen kurzen Tastendruck. Wähle den intelligenten oder den Umschaltmodus und eine Taste mit ⌃, ⌥ oder ⌘."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En modo inteligente, un toque inicia o detiene la grabación. Si mantienes pulsado al menos 250 ms, termina al soltar. En modo alternar, pulsa de nuevo para detenerla. En modo mantener, solo se graba mientras pulsas.\nHand Control envía un toque breve. Elige el modo inteligente o alternar y una tecla con ⌃, ⌥ o ⌘."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En mode intelligent, un appui bref démarre ou arrête l’enregistrement. Après 250 ms ou plus, relâchez pour arrêter. En mode bascule, appuyez à nouveau pour arrêter. En mode maintien, gardez les touches enfoncées pour enregistrer.\nHand Control envoie un appui bref. Choisissez le mode intelligent ou bascule et une touche avec ⌃, ⌥ ou ⌘."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートでは短く押すと録音を開始・停止し、250ミリ秒以上押すと離した時点で停止します。切り替えではもう一度押して停止します。長押しでは押している間だけ録音します。\nHand Control は短いキー入力を送信します。スマートまたは切り替えを選び、⌃、⌥、⌘ のいずれかとキーを組み合わせてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스마트 모드에서는 짧게 누르면 녹음이 시작되거나 멈춥니다. 250ms 이상 누르면 손을 뗄 때 멈춥니다. 전환 모드에서는 다시 눌러 멈춥니다. 길게 누르기 모드에서는 누르는 동안만 녹음합니다.\nHand Control은 짧은 키 입력을 보냅니다. 스마트 또는 전환 모드에서 ⌃, ⌥ 또는 ⌘와 키를 조합하세요."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No modo inteligente, um toque inicia ou encerra a gravação. Se segurar por 250 ms ou mais, solte para encerrar. No modo alternar, pressione novamente para parar. No modo manter, a gravação dura enquanto as teclas estiverem pressionadas.\nO Hand Control envia um toque curto. Escolha o modo inteligente ou alternar e uma tecla com ⌃, ⌥ ou ⌘."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能模式下，轻按可开始或停止录音，按住至少 250 毫秒后松开即可停止。切换模式下，再按一次即可停止。按住模式下，仅在按住时录音。\nHand Control 会发送一次短按。请选择智能或切换模式，并使用带 ⌃、⌥ 或 ⌘ 的组合键。"
+          }
+        }
+      }
+    },
+    "Speech Runtime recognizes speech locally. Other requests go to Quick AI.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime распознаёт речь на этом Mac. Запросы, которые не удалось распознать как команды, передаются в быстрый ИИ."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime erkennt Sprache lokal. Andere Anfragen gehen an Quick AI."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime reconoce la voz localmente. Las demás solicitudes se envían a Quick AI."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime reconnaît la parole en local. Les autres demandes sont envoyées à Quick AI."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime が端末上で音声を認識します。その他のリクエストは Quick AI に送られます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime이 기기에서 음성을 인식합니다. 그 외 요청은 Quick AI로 전송됩니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Speech Runtime reconhece a fala localmente. Outros pedidos vão para o Quick AI."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speech Runtime 在本地识别语音。其他请求会发送到 Quick AI。"
+          }
+        }
+      }
+    },
+    "In AeroSpace, exact placements such as Left Half switch the selected window to floating.": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В AeroSpace точное размещение, например на левой половине экрана, переводит выбранное окно в плавающий режим."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In AeroSpace lösen genaue Platzierungen wie „Linke Hälfte“ das ausgewählte Fenster aus dem Kachelraster."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En AeroSpace, las posiciones exactas como Mitad izquierda convierten la ventana seleccionada en flotante."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dans AeroSpace, un placement précis comme Moitié gauche rend la fenêtre sélectionnée flottante."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AeroSpace で左半分などの位置を指定すると、選択したウインドウがフローティングになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AeroSpace에서 왼쪽 절반과 같이 위치를 지정하면 선택한 창이 플로팅 모드로 바뀝니다."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No AeroSpace, posições exatas como Metade esquerda tornam a janela selecionada flutuante."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 AeroSpace 中，指定左半屏等精确位置会将所选窗口切换为浮动模式。"
+          }
+        }
+      }
+    },
+    "Automatic (StableBar)": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автоматически (StableBar)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch (StableBar)"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático (StableBar)"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatique (StableBar)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動 (StableBar)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자동 (StableBar)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automático (StableBar)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动 (StableBar)"
+          }
+        }
+      }
+    },
+    "Press a key with a modifier": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нажмите клавишу вместе с модификатором"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taste mit Zusatztaste drücken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pulsa una tecla con un modificador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appuyez sur une touche avec un modificateur"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修飾キーと一緒にキーを押してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보조 키와 함께 키를 누르세요"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pressione uma tecla com um modificador"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请同时按下修饰键和另一个键"
+          }
+        }
+      }
+    },
+    "Hold Hyper for push-to-talk": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Удерживать Hyper для голосовых команд"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hyper zum Sprechen gedrückt halten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantén Hyper para hablar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maintenir Hyper pour parler"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hyper を押しながら話す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hyper를 누른 채 말하기"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Segure Hyper para falar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 Hyper 说话"
+          }
+        }
+      }
+    },
+    "Also assigned to %@": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это сочетание также назначено для «%@»"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch %@ zugewiesen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "También asignado a %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Également attribué à %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ にも割り当て済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에도 할당됨"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Também atribuído a %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "也已分配给 %@"
+          }
+        }
+      }
+    },
+    "Assigned shortcuts": {
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назначенные сочетания клавиш"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugewiesene Kurzbefehle"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atajos asignados"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raccourcis attribués"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "割り当て済みショートカット"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "할당된 단축키"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atalhos atribuídos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已分配的快捷键"
+          }
+        }
+      }
+    },
     "": {
       "localizations": {
         "de": {
@@ -145694,7 +146110,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Выполнять голосовые команды Tinycast"
+            "value": "Выполнять голосовые команды SpeechCast"
           }
         },
         "zh-Hans": {
@@ -182061,7 +182477,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Настройки Tinycast"
+            "value": "Настройки SpeechCast"
           }
         },
         "zh-Hans": {

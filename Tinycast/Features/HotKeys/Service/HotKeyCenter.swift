@@ -74,18 +74,21 @@ final class HotKeyCenter {
         cancel?()
     }
 
-    func isReservedOutsideApp(_ shortcut: KeyShortcut) -> Bool {
+    static func systemShortcuts() -> Set<KeyShortcut> {
         var symbolicHotKeys: Unmanaged<CFArray>?
-        if CopySymbolicHotKeys(&symbolicHotKeys) == noErr,
-            let hotKeys = symbolicHotKeys?.takeRetainedValue() as? [[String: Any]],
-            hotKeys.contains(where: {
-                $0[kHISymbolicHotKeyEnabled] as? Bool == true
-                    && $0[kHISymbolicHotKeyCode] as? Int == shortcut.carbonKeyCode
-                    && $0[kHISymbolicHotKeyModifiers] as? Int == shortcut.carbonModifiers
-            })
-        {
-            return true
-        }
+        guard CopySymbolicHotKeys(&symbolicHotKeys) == noErr,
+              let hotKeys = symbolicHotKeys?.takeRetainedValue() as? [[String: Any]] else { return [] }
+        return Set(hotKeys.compactMap { row -> KeyShortcut? in
+            guard row[kHISymbolicHotKeyEnabled] as? Bool == true,
+                  let code = row[kHISymbolicHotKeyCode] as? Int, code >= 0, code < 128,
+                  let modifiers = row[kHISymbolicHotKeyModifiers] as? Int else { return nil }
+            let shortcut = KeyShortcut(carbonKeyCode: code, carbonModifiers: modifiers)
+            return shortcut.carbonModifiers == modifiers ? shortcut : nil
+        })
+    }
+
+    func isReservedOutsideApp(_ shortcut: KeyShortcut) -> Bool {
+        if Self.systemShortcuts().contains(shortcut) { return true }
 
         // A second registration in this process would look like an external conflict.
         let ownID = entries.first { $0.value.shortcut == shortcut && $0.value.ref != nil }?.key

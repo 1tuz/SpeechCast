@@ -253,12 +253,16 @@ final class ShortcutCaptureSession {
     }
 
     private func commit(_ binding: HotKeyBinding, action: HotKeyAction, hotKeys: HotKeyManager) {
+        if (action == .dictation || action == .voiceAsk) && binding.usesModifierTapMonitor {
+            flashConflict(Conflict(binding: binding, owner: String(localized: "Press a key with a modifier")))
+            return
+        }
         if mode == .live, binding == hotKeys.binding(for: action) {
             pressedCurrentBinding = true
             return
         }
         if let owner = hotKeys.conflictOwner(
-            of: binding, excluding: action, includingExternal: mode == .live)
+            of: binding, excluding: action, includingExternal: binding != hotKeys.binding(for: action))
         {
             flashConflict(Conflict(binding: binding, owner: owner))
             return

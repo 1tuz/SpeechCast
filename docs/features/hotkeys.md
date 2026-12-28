@@ -24,8 +24,8 @@ discards it. Modifier-only and double-tap movement bindings keep their one-shot 
 Onboarding's last step listens instead of waiting for a click: `startListening(for:)` opens a
 `.live` capture that stays on while the window is key. It records combinations and double taps as
 they are typed, lets plain keys such as Return reach the window, and reads a press of the current
-binding as a try, which ends onboarding. Only it checks combinations against enabled macOS shortcuts
-and probes for a conflicting Carbon registration. When Spotlight holds the shortcut and no
+binding as a try, which ends onboarding. Both recorders check new combinations against enabled macOS shortcuts
+and probe for a conflicting Carbon registration. When Spotlight holds the shortcut and no
 SpeechCast action does, onboarding offers Replace Spotlight: `SpotlightShortcut` turns that symbolic
 hotkey off live and in `com.apple.symbolichotkeys`, so it stays off after the next login. SpeechCast
 takes the shortcut only if nothing else holds it once Spotlight is off, and otherwise turns Spotlight
@@ -140,7 +140,8 @@ palette.
 
 ## Modifier-only shortcuts
 
-Every recorder accepts a single or double press of a lone modifier, including Globe/fn. Command,
+Voice commands and dictation need key-down and key-up events, so their recorders require a combination or a function key.
+Other recorders accept a single or double press of a lone modifier, including Globe/fn. Command,
 Control, Option and Shift remember the Left or Right identity reported by macOS after remapping.
 Single bindings display a small L/R inside the recorder's glyph cap; double bindings display only
 the two modifier glyphs while retaining their side for matching and conflicts. Ordinary key
@@ -424,6 +425,17 @@ that prompts for it. Nothing polls while a key is live:
 The one-second watchdog runs only while waiting (for a grant, a refused remap or a blocker) and
 retries `apply()`. The HID remap outlives the process, so `applicationWillTerminate` takes it off every
 keyboard before exiting.
+
+## Assigned shortcuts
+
+General → Global Shortcuts lists saved actions, including actions of disabled features.
+The list spells out Hyper (✦) and identifies conflicts between saved assignments.
+Disabling dictation or voice commands releases that combination while retaining the assignment.
+
+Hand Control reads `hotkey.voiceAsk` and `hotkey.dictation` from `com.tinycast.app`.
+Its Phone gesture sends a short key-down/key-up pair with standard Carbon modifiers.
+Choose Smart or Toggle. Hold needs a sustained press. The gesture needs no physical Hyper
+press and works with Hyper push-to-talk disabled.
 
 ## Recorder
 

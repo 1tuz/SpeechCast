@@ -90,6 +90,10 @@ struct WindowManagementSettingsView: View {
                     Button("Check again") { managerCheck += 1 }
                 }
             }
+            if sharedManagerMode == "aerospace" || sharedManagerMode == "automatic" {
+                Text("In AeroSpace, exact placements such as Left Half switch the selected window to floating.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Text("Assign each shortcut to only one app to avoid conflicts.")
                 .font(.caption).foregroundStyle(.secondary)
 

@@ -9,7 +9,7 @@ enum SharedWindowManagerSelection: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .automatic: "Automatic (StableBar)"
+        case .automatic: String(localized: "Automatic (StableBar)")
         case .native: "SpeechCast (Accessibility)"
         case .aerospace: "AeroSpace"
         case .yabai: "yabai"
@@ -55,6 +55,48 @@ enum SharedWindowManagerBackend: String, CaseIterable, Sendable {
 
 enum SharedWindowManagerPolicy {
     typealias Backend = SharedWindowManagerBackend
+
+    // On case-insensitive volumes MacOS/aerospace resolves to the GUI executable.
+    static func bundledCLI(for backend: Backend) -> String? {
+        switch backend {
+        case .aerospace: nil
+        case .kiwidesk: backend.appExecutableName
+        default: backend.cliName
+        }
+    }
+
+    struct AeroWindow: Equatable {
+        static let query = ["list-windows", "--focused", "--format",
+                            "%{window-id} %{app-pid} %{window-layout} %{window-is-fullscreen}"]
+        let id: UInt32
+        let pid: Int32
+        let floating: Bool
+        let fullscreen: Bool
+
+        init?(_ output: String) {
+            let fields = output.split(separator: " ")
+            guard fields.count == 4, let id = UInt32(fields[0]), id > 0,
+                  let pid = Int32(fields[1]), pid > 0, let fullscreen = Bool(String(fields[3])),
+                  ["floating", "h_tiles", "v_tiles", "h_accordion", "v_accordion"].contains(fields[2])
+            else { return nil }
+            self.id = id
+            self.pid = pid
+            self.fullscreen = fullscreen
+            floating = fields[2] == "floating"
+        }
+
+        func layout(_ mode: String) -> [String] {
+            ["layout", "--window-id", String(id), mode]
+        }
+
+        func confirmsPlacement(of original: Self) -> Bool {
+            !fullscreen && !original.fullscreen && floating && id == original.id && pid == original.pid
+        }
+
+        var restoreFullscreen: [String]? {
+            fullscreen ? ["fullscreen", "off", "--window-id", String(id)] : nil
+        }
+    }
 
     enum Choice: Equatable {
         case native
@@ -277,8 +319,7 @@ enum SharedWindowManagerBridge {
         let home = fm.homeDirectoryForCurrentUser
         let name = backend.cliName
         // Prefer a CLI belonging to the running GUI app rather than a stale Homebrew link.
-        if let appName = backend.appExecutableName {
-            let bundledName = backend == .kiwidesk ? appName : name
+        if let appName = backend.appExecutableName, let bundledName = SharedWindowManagerPolicy.bundledCLI(for: backend) {
             let runningDirs = NSWorkspace.shared.runningApplications.compactMap { app -> URL? in
                 guard app.executableURL?.lastPathComponent.caseInsensitiveCompare(appName) == .orderedSame
                 else { return nil }
@@ -595,12 +636,18 @@ final class WindowCommandCoordinator {
         placeWindow(id, target: handOffTarget(), voiceFeedback: voiceFeedback)
     }
 
-    private func placeWindow(_ id: WindowCommand.ID, target: WindowTarget?, voiceFeedback: Bool) {
-        let outcome = windowMover.perform(
+    private func performPlacement(
+        _ id: WindowCommand.ID, target: WindowTarget?, requireReadback: Bool
+    ) -> WindowMover.Outcome {
+        windowMover.perform(
             id, target: target, gap: CGFloat(settings.windowGap), cycle: settings.windowCycle,
             wrapsDisplays: settings.windowWrapsDisplays,
             keepsProportions: settings.windowKeepsProportions,
-            requireReadback: voiceFeedback)
+            requireReadback: requireReadback)
+    }
+
+    private func placeWindow(_ id: WindowCommand.ID, target: WindowTarget?, voiceFeedback: Bool) {
+        let outcome = performPlacement(id, target: target, requireReadback: voiceFeedback)
         guard voiceFeedback else { return }
         switch outcome {
         case .changed:
@@ -629,6 +676,8 @@ final class WindowCommandCoordinator {
             return
         }
         let target = handOffTarget()
+        let needsPlacement = backend == .aerospace && command == nil
+        let identity = needsPlacement ? windowMover.nudgeIdentityIfAccessibilityTrusted(for: target) : nil
         Task { [weak self] in
             // Let the launcher return focus before asking the external manager
             // which window is focused (especially on a cold voice invocation).
@@ -637,6 +686,11 @@ final class WindowCommandCoordinator {
             do {
                 guard self.targetStillFocused(target) else {
                     self.core.showMessage("Window focus changed; command cancelled", tone: .neutral)
+                    return
+                }
+                if needsPlacement {
+                    try await self.placeAeroWindow(
+                        id, target: target, identity: identity, executable: executable, voiceFeedback: voiceFeedback)
                     return
                 }
                 guard let command else {
@@ -650,6 +704,58 @@ final class WindowCommandCoordinator {
             } catch {
                 self.core.showMessage(error.localizedDescription, tone: .danger)
             }
+        }
+    }
+
+    // A tile cannot represent an exact frame. Ask AeroSpace to release just this
+    // window, then confirm both its CLI identity and the original AX element.
+    private func placeAeroWindow(
+        _ id: WindowCommand.ID, target: WindowTarget?, identity: WindowMover.NudgeIdentity?,
+        executable: String, voiceFeedback: Bool
+    ) async throws {
+        typealias Window = SharedWindowManagerPolicy.AeroWindow
+        guard case .external(let app) = target, let identity else {
+            throw SharedWindowManagerError.message("Window placement needs an accessible external window.")
+        }
+        func stillFocused() -> Bool {
+            targetStillFocused(target) && windowMover.nudgeIdentityIfAccessibilityTrusted(for: target) == identity
+        }
+        let output = try await SharedWindowManagerBridge.execute(Window.query, executable: executable)
+        guard let window = Window(output), window.pid == app.processIdentifier,
+              window.id == identity.windowID, stillFocused() else {
+            throw SharedWindowManagerError.message("Could not confirm the focused AeroSpace window.")
+        }
+        if let restore = window.restoreFullscreen {
+            guard id == .restore else {
+                throw SharedWindowManagerError.message("Restore the maximized AeroSpace window before placing it.")
+            }
+            _ = try await SharedWindowManagerBridge.execute(restore, executable: executable)
+            if voiceFeedback { showVoiceCommandAccepted() }
+            return
+        }
+        if !window.floating {
+            guard WindowCommandCatalog.command(id: id)?.kind == .geometry else {
+                throw SharedWindowManagerError.message("Restore requires a floating window.")
+            }
+            _ = try await SharedWindowManagerBridge.execute(window.layout("floating"), executable: executable)
+        }
+        do {
+            if !window.floating {
+                let current = try await SharedWindowManagerBridge.execute(Window.query, executable: executable)
+                guard Window(current)?.confirmsPlacement(of: window) == true, stillFocused() else {
+                    throw SharedWindowManagerError.message("Could not confirm the floating AeroSpace window.")
+                }
+            }
+            let outcome = performPlacement(id, target: target, requireReadback: true)
+            guard outcome != .failed else {
+                throw SharedWindowManagerError.message("Could not apply or verify the window command.")
+            }
+            if voiceFeedback { showVoiceCommandAccepted() }
+        } catch {
+            if !window.floating {
+                _ = try await SharedWindowManagerBridge.execute(window.layout("tiling"), executable: executable)
+            }
+            throw error
         }
     }
 

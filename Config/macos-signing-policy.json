@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "bundle_registry": {
+    "com.tinycast.app": {
+      "identity_override": "SpeechCast Release Signing",
+      "certificate_sha1_override": "EFE5BC9B0A390A4A61E65FC6199DADF12AAFC615",
+      "certificate_sha256_override": "A0AA9BCD7AFBC13A3CF4B16CAC7B84A0632816143F9C9D217DF9757B8400FD62",
+      "designated_requirement_file": "Config/designated-requirements/com.tinycast.app.txt"
+    }
+  }
+}

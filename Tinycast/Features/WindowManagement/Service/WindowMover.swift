@@ -32,6 +32,11 @@ final class WindowMover {
 
     struct NudgeIdentity: Hashable {
         fileprivate let key: WindowKey
+
+        @MainActor var windowID: UInt32? {
+            guard case .external(let window) = key else { return nil }
+            return AXWindowAccess.windowID(of: window.element)
+        }
     }
 
     /// One of ours or another app's: an AX call into our own process would stall the main thread.

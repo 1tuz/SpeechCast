@@ -170,6 +170,7 @@ final class SettingsProcessController {
         case .checkVoiceAskAvailability:
             core.speechVoice.checkAvailability()
         case .voiceCommandsChanged:
+            core.hotKeys.applyAllowance()
             _ = core.applyInstalledAILifecycle()
         case .editCustomCommand(let id):
             core.customCommandCoordinator.editCustomCommand(id.flatMap(core.customCommands.command(id:)))

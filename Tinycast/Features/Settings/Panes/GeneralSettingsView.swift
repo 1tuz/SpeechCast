@@ -14,6 +14,29 @@ struct GeneralSettingsView: View {
                 SettingsRow(title: "Show Launcher", anchor: .generalGlobalShortcuts) {
                     ShortcutRecorder(action: .togglePalette)
                 }
+                DisclosureGroup("Assigned shortcuts") {
+                    if settings.hyperKey != .none {
+                        let chord = settings.hyperKeyIncludesShift ? "⌃⌥⇧⌘" : "⌃⌥⌘"
+                        Text(verbatim: "✦ Hyper = \(settings.hyperKey.title) (\(chord))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    let reserved = HotKeyCenter.systemShortcuts()
+                    ForEach(core.hotKeys.assignedActions, id: \.self) { action in
+                        if let binding = core.hotKeys.binding(for: action) {
+                            LabeledContent {
+                                Text(verbatim: binding.readableShortcut)
+                            } label: {
+                                Text(verbatim: core.hotKeys.displayName(of: action))
+                                if let shortcut = binding.shortcut, reserved.contains(shortcut) {
+                                    Text("macOS or another app").foregroundStyle(.orange)
+                                }
+                                if let owner = core.hotKeys.conflictOwner(of: binding, excluding: action) {
+                                    Text("Also assigned to \(owner)").foregroundStyle(.orange)
+                                }
+                            }
+                        }
+                    }
+                }
             } header: {
                 SettingsSectionHeader(.generalGlobalShortcuts)
             }

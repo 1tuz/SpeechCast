@@ -16,6 +16,18 @@ struct HyperKeyEngineTests {
     }
 
     static func main() {
+        let suite = "HyperKeyEngineTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "speechVoice.enabled")
+        defaults.set(true, forKey: "hyperKeyHoldVoiceAsk")
+        check("Hyper alone stays silent by default", !HyperKeyEngine.allowsVoiceHold(aiEnabled: true, defaults: defaults))
+        defaults.set(true, forKey: HyperKeyEngine.voiceHoldKey)
+        check("explicit push-to-talk", HyperKeyEngine.allowsVoiceHold(aiEnabled: true, defaults: defaults))
+        check("AI disabled", !HyperKeyEngine.allowsVoiceHold(aiEnabled: false, defaults: defaults))
+        defaults.set(false, forKey: "speechVoice.enabled")
+        check("Voice Ask disabled", !HyperKeyEngine.allowsVoiceHold(aiEnabled: true, defaults: defaults))
+
         for key in HyperKeyPhysicalKey.allCases where key != .none {
             for includesShift in [false, true] {
                 for compatible in [false, true] {

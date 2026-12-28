@@ -503,14 +503,21 @@ final class HotKeyManager {
         return actions
     }
 
+    var assignedActions: [HotKeyAction] {
+        candidateActions.filter { bindings[$0] != nil }.sorted {
+            let comparison = displayName(of: $0).localizedStandardCompare(displayName(of: $1))
+            return comparison == .orderedSame ? $0.defaultsKey < $1.defaultsKey : comparison == .orderedAscending
+        }
+    }
+
     func displayName(of action: HotKeyAction) -> String {
         switch action {
         case .showWidgetLauncher:
             return String(localized: "Show Launcher with Widgets")
         case .togglePalette:
-            return String(localized: "App Launcher")
+            return String(localized: "Show Launcher")
         case .voiceAsk:
-            return "Voice Ask (Speech Runtime)"
+            return String(localized: "Voice commands")
         case .dictation:
             return String(localized: "Dictation")
         case .command(let id):

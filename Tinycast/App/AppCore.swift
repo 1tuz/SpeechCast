@@ -459,8 +459,7 @@ final class AppCore {
             // After `hotKeys.start`: Secure Input equivalents are built from the loaded bindings.
             hyperKey.onProblem = { [weak self] in self?.showMessage($0, tone: .danger) }
             hyperKey.voiceHoldEnabled = { [weak self] in
-                self?.settings.aiEnabled == true
-                    && UserDefaults.standard.bool(forKey: "speechVoice.enabled")
+                HyperKeyEngine.allowsVoiceHold(aiEnabled: self?.settings.aiEnabled == true)
             }
             hyperKey.onVoiceHoldStart = { [weak self] in self?.speechVoice.beginHyperHold() }
             hyperKey.onVoiceHoldStop = { [weak self] in self?.speechVoice.endHyperHold() }
@@ -596,7 +595,8 @@ final class AppCore {
         guard visibility.allowsHotKey(action) else { return false }
         // A disabled feature drops its commands from the launcher; their shortcuts go too.
         switch action {
-        case .voiceAsk, .dictation: return true
+        case .voiceAsk: return settings.aiEnabled && UserDefaults.standard.bool(forKey: "speechVoice.enabled")
+        case .dictation: return settings.dictationEnabled
         case .workflow(let id): return workflowCoordinator.allows(id)
         case .command(let id): return appIndex.isCommandEnabled(id)
         case .windowCommand, .customWindowSize, .windowLayout, .windowRoom:

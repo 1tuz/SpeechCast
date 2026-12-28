@@ -101,7 +101,9 @@ private struct SpeechVoiceCommandCatalogView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Голосовые команды")
                         .font(.title2.weight(.semibold))
-                    Text("Произносите команду, удерживая Hyper. Названия допускают небольшие ошибки распознавания.")
+                    Text(core.hotKeys.binding(for: .voiceAsk).map {
+                        "Голосовые команды · " + $0.readableShortcut
+                    } ?? "Назначьте сочетание в настройках голоса.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }

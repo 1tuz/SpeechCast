@@ -80,7 +80,7 @@ Runtime does with the same rules. Dictation first requests the shared dictionary
 after ASR. If that request fails, it delivers the original recognized text; it does not discard it.
 
 The session has four triggers. A short hotkey tap toggles; holding it past 250 ms is push-to-talk,
-and releasing finishes. A Hyper key held 250 ms starts a hold session that finishes on release; a
+and releasing finishes. With **Hold Hyper for push-to-talk** enabled (off by default), holding Hyper for 250 ms starts a hold session that finishes on release; a
 cancelled Hyper hold cancels the session outright. From the palette, `toggleFromPalette` clears the
 query (the transcript live-feeds it as recognition lands) and restores the draft afterwards — before
 dispatching any action that may close the palette.

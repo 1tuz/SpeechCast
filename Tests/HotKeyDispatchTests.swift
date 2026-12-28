@@ -18,6 +18,7 @@ struct HotKeyDispatchTests {
         crossProcess()
         externalConflicts()
         holdKeys()
+        voiceGestureChords()
         heldWindowNudges()
         print("\(checks) dispatch checks; \(failures) failures")
         if failures > 0 { exit(1) }
@@ -176,6 +177,35 @@ struct HotKeyDispatchTests {
             "a hold key gets no Secure Input equivalent",
             center.entries["secureInputEquivalent." + key.defaultsKey] == nil)
         manager.setSecureInputEquivalents(includesShift: nil)
+    }
+
+    static func voiceGestureChords() {
+        let domain = "SpeechCast.GestureTests." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let manager = HotKeyManager(defaults: defaults)
+        let center = HotKeyCenter.current!
+        manager.activate()
+        var edges: [String] = []
+        manager.onVoiceAskKeyDown = { edges.append("voice down") }
+        manager.onVoiceAskKeyUp = { edges.append("voice up") }
+        manager.onDictationKeyDown = { edges.append("text down") }
+        manager.onDictationKeyUp = { edges.append("text up") }
+        for (action, code, mods) in [(HotKeyAction.voiceAsk, kVK_ANSI_V, 6912), (.dictation, kVK_Space, optionKey)] {
+            let shortcut = KeyShortcut(carbonKeyCode: code, carbonModifiers: mods)
+            manager.setBinding(.combo(shortcut), for: action)
+            let entry = center.entries[action.defaultsKey]
+            entry?.press(flags: UInt64(shortcut.modifierFlags.rawValue))
+            entry?.release()
+        }
+        check("both gesture taps dispatch in order", edges == ["voice down", "voice up", "text down", "text up"])
+        manager.allowsAction = { $0 != .dictation }
+        manager.applyAllowance()
+        check("disabled dictation releases Option-Space", center.entries[HotKeyAction.dictation.defaultsKey] == nil)
+        check("disabled features keep their assignments", Set(manager.assignedActions) == [.voiceAsk, .dictation])
+        manager.allowsAction = { _ in true }
+        manager.applyAllowance()
+        check("dictation shortcut restored", center.entries[HotKeyAction.dictation.defaultsKey] != nil)
     }
 
     static func heldWindowNudges() {

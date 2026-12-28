@@ -97,6 +97,11 @@ no per-family special cases. Rects are rounded on their four **edges**, not orig
 sharing a fractional boundary (480.333 for thirds of 1441) round it identically: no overlaps, no
 one-point seams.
 
+When AeroSpace manages the desktop, exact placements such as Left Half switch only the
+focused window to floating via its window ID. It stays floating until retiled in AeroSpace
+(`aerospace layout tiling`). Restore exits AeroSpace fullscreen after Maximize, or restores the saved frame of a floating window.
+Manager commands such as Maximize continue to use the CLI directly.
+
 **Free-floating commands** (Maximize, Almost Maximize, Reasonable Size, Center, Make Larger/Smaller,
 the nudges and edge moves) work in
 `canvas = visibleFrame.insetBy(gap)` instead: a centred window has no neighbour to gutter against.

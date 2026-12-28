@@ -8,6 +8,7 @@ struct VoiceSettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(DictationCoordinator.self) private var dictation
 
+    @AppStorage(HyperKeyEngine.voiceHoldKey) private var hyperPushToTalk = false
     @AppStorage("speechVoice.enabled") private var voiceCommandsEnabled = false
     @AppStorage("speechVoice.commandsEnabled") private var voiceRouterEnabled = true
 
@@ -78,6 +79,8 @@ struct VoiceSettingsView: View {
         Section {
             LabeledContent("Dictation") { ShortcutRecorder(action: .dictation) }
             LabeledContent("Voice commands") { ShortcutRecorder(action: .voiceAsk) }
+            Toggle("Hold Hyper for push-to-talk", isOn: $hyperPushToTalk)
+                .settingsEnabled(voiceCommandsEnabled && settings.hyperKey.wrappedValue != .none)
             Picker("Dictation key behaviour", selection: settings.dictationShortcutMode) {
                 ForEach(VoiceShortcutMode.allCases, id: \.self) { mode in
                     Text(mode.title).tag(mode)
@@ -95,8 +98,9 @@ struct VoiceSettingsView: View {
         } footer: {
             Text(
                 """
-                Smart finishes a press the moment you let go, so a tap starts and stops. \
+                Smart toggles recording on a tap. Hold for 250 ms or longer and release to finish. \
                 Toggle starts on one press and stops on the next. Hold records while held.
+                Hand Control sends a short tap. Use Smart or Toggle and a key with ⌃, ⌥ or ⌘.
                 """
             )
         }

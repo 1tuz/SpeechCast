@@ -110,6 +110,9 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: |
           set -euo pipefail
+          # Local releases may have advanced the build beyond the Actions run counter.
+          PROJECT_BUILD=$(awk -F '"' '/CURRENT_PROJECT_VERSION:/ { print $2; exit }' project.yml)
+          if (( BUILD_NUMBER < PROJECT_BUILD )); then BUILD_NUMBER=$PROJECT_BUILD; fi
           xcodebuild -project Tinycast.xcodeproj -scheme Tinycast -configuration Release \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
@@ -170,6 +173,14 @@ jobs:
           ./Scripts/verify-release.sh app \
             "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app" \
             --version "$VERSION"
+
+      - name: Verify the pinned SpeechCast identity and designated requirement
+        env:
+          MACOS_SIGNING_POLICY: Config/macos-signing-policy.json
+        run: |
+          ./Scripts/macos-signing-verify-bundle.sh \
+            "$RUNNER_TEMP/DerivedData/Build/Products/Release/SpeechCast.app" \
+            --bundle-id com.tinycast.app --require-dr
 
       # Package the signed DMG (signed with the same pinned certificate) plus
       # the ditto zip and SHA256SUMS. Everything after this point ships.

@@ -80,6 +80,16 @@ struct HotKeyTests {
 
     static func defaultActionBindings() {
         let defaults = HotKeyAction.defaultBindings
+        let previous = KeyShortcut.displayedHyperChord
+        defer { KeyShortcut.displayedHyperChord = previous }
+        KeyShortcut.displayedHyperChord = { KeyShortcut.hyperChord(includesShift: true) }
+        expect(defaults[.windowCommand(id: .topLeftQuarter)]?.shortcut?.carbonKeyCode == kVK_ANSI_Q,
+               "the upper-left quarter keeps its letter shortcut")
+        let labels = defaults.values.map { $0.readableShortcut }
+        expect(Set(labels).count == labels.count, "each default has a distinct display label")
+        expect(defaults[.windowCommand(id: .leftHalf)]?.readableShortcut == "Hyper + A", "readable Hyper")
+        expect(ModifierKey.leftShift.doubleBinding.readableShortcut != ModifierKey.rightShift.doubleBinding.readableShortcut,
+               "the full label identifies which side to double-tap")
         expect(defaults.count == 31, "fresh installs receive the established shortcut set")
         expect(Set(defaults.values).count == defaults.count, "default shortcuts do not conflict")
         expect(
