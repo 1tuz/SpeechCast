@@ -38,6 +38,15 @@ extension SettingsBackup {
             fileShelfSavesContents: s.fileShelfSavesContents,
             fileShelfHidesWhenEmpty: s.fileShelfHidesWhenEmpty,
             fileShelfShowsThumbnails: s.fileShelfShowsThumbnails,
+            previewEnabled: s.previewEnabled,
+            previewFontSize: s.previewFontSize,
+            previewFontName: s.previewFontName,
+            previewLineNumbers: s.previewLineNumbers,
+            previewWrap: s.previewWrap,
+            previewTheme: s.previewTheme,
+            previewRemember: s.previewRemember,
+            previewStatusBar: s.previewStatusBar,
+            previewOverrides: s.previewOverrides,
             fileSearchEnabled: s.fileSearchEnabled,
             fileSearchScopes: s.fileSearchScopes,
             fileSearchIgnorePatterns: s.fileSearchIgnorePatterns,
@@ -320,6 +329,42 @@ extension SettingsBackup {
         }
         if let flag = s.fileShelfShowsThumbnails {
             settings.fileShelfShowsThumbnails = flag
+            count += 1
+        }
+        if let value = s.previewEnabled {
+            settings.previewEnabled = value
+            count += 1
+        }
+        if let value = s.previewFontSize {
+            settings.previewFontSize = value
+            count += 1
+        }
+        if let value = s.previewFontName {
+            settings.previewFontName = value
+            count += 1
+        }
+        if let value = s.previewLineNumbers {
+            settings.previewLineNumbers = value
+            count += 1
+        }
+        if let value = s.previewWrap {
+            settings.previewWrap = value
+            count += 1
+        }
+        if let value = s.previewTheme {
+            settings.previewTheme = value
+            count += 1
+        }
+        if let value = s.previewRemember {
+            settings.previewRemember = value
+            count += 1
+        }
+        if let value = s.previewStatusBar {
+            settings.previewStatusBar = value
+            count += 1
+        }
+        if let value = s.previewOverrides {
+            settings.previewOverrides = value
             count += 1
         }
         if let flag = s.fileSearchEnabled {

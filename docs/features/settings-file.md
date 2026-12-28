@@ -116,6 +116,17 @@ because the app rewrites the file.
     "autoSwitchInputSource": null,
     "supportReminders": true
   },
+  "fileSearch": {
+    "previewEnabled": true,
+    "previewFontSize": 14,
+    "previewFontName": "",
+    "previewTheme": "auto",
+    "previewLineNumbers": true,
+    "previewWrap": false,
+    "previewRemember": true,
+    "previewStatusBar": true,
+    "previewOverrides": "pdf=system\nswift=builtin"
+  },
   "clipboard": {
     "enabled": true,
     "retentionDays": 90,
@@ -142,6 +153,8 @@ Where a number has a special case, the case is a word:
 | `calendar.menuBar`                      | `"disabled"`, `"meetingIcon"`, `"meetingTitle"`                             |
 | `calendar.menuBarUpcomingEvents`        | `"today"`, or 2, 5, 10, 30 minutes before                                   |
 | `calendar.hideCurrentEventAfterMinutes` | `"never"`, 0 (as it starts), 5, 10, 30                                      |
+| `fileSearch.previewTheme` | `"auto"`, `"light"`, `"dark"` |
+| `fileSearch.previewOverrides` | newline-separated `extension=system` or `extension=builtin` rules |
 | `windowManagement.gap`                  | 0 to 64                                                                     |
 | `snippets.folder`, `notes.folder`       | an absolute or `~/` path, or `null` for Application Support                 |
 | `snippets.defaultAction`                | `"paste"`, `"copy"`                                                         |

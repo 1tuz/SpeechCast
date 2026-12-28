@@ -4,7 +4,6 @@ struct ClipboardScreen: PaletteScreen {
     let store: ClipboardStore
     let core: AppCore
     let vm: PaletteState
-    @State private var annotationItem: ClipboardItem?
 
     private var metrics: InterfaceMetrics { core.settings.interfaceSize.metrics }
     let openActions: () -> Void
@@ -29,7 +28,7 @@ struct ClipboardScreen: PaletteScreen {
         guard let item = item(at: selection) else { return nil }
         return ClipboardActionsMenu.content(
             item: item, core: core, store: store, target: vm.pasteTarget,
-            onAnnotate: { annotationItem = item })
+            onAnnotate: { core.clipboardCoordinator.annotationItem = item })
     }
 
     func activate(at selection: Int) {
@@ -125,13 +124,14 @@ struct ClipboardScreen: PaletteScreen {
     }
 
     func body(selection: Int, scroll: ScrollIntent) -> AnyView {
-        AnyView(
+        @Bindable var coordinator = core.clipboardCoordinator
+        return AnyView(
             content(selection: selection, scroll: scroll)
                 .onChange(of: ClipFollowKey(id: store.items.first?.id, token: vm.followToken)) {
                     old, new in
                     follow(from: old, to: new)
                 }
-                .sheet(item: $annotationItem) { item in
+                .sheet(item: $coordinator.annotationItem) { item in
                     if let imageURL = store.imageURL(for: item) {
                         ClipboardImageAnnotationSheet(imageURL: imageURL) { image in
                             await store.addImage(
@@ -143,6 +143,7 @@ struct ClipboardScreen: PaletteScreen {
                         VStack(spacing: 8) {
                             Image(systemName: "photo.badge.exclamationmark")
                             Text("Image is no longer available")
+                            Button("Close") { coordinator.annotationItem = nil }
                         }
                         .frame(minWidth: 320, minHeight: 180)
                     }
@@ -177,7 +178,7 @@ struct ClipboardScreen: PaletteScreen {
                 Rectangle()
                     .fill(Theme.Colors.separator)
                     .frame(width: 1)
-                ClipboardPreview(item: selected) { annotationItem = $0 }
+                ClipboardPreview(item: selected) { core.clipboardCoordinator.annotationItem = $0 }
             }
         }
     }

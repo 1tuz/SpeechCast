@@ -835,6 +835,11 @@ private struct WidgetProfilesEditor: View {
     var body: some View {
         let profiles = widgets.board.profiles ?? []
         Section {
+            Toggle("Remember widget sizes", isOn: Binding(
+                get: { widgets.board.savedExpandedIDs != nil },
+                set: { enabled in
+                    widgets.editLayout { $0.savedExpandedIDs = enabled ? [] : nil }
+                }))
             Picker("Widget rows", selection: Binding(
                 get: { widgets.board.rowCount },
                 set: { rows in widgets.editLayout { $0.rows = rows } })) {

@@ -1,7 +1,9 @@
 import AppKit
 
 @MainActor
+@Observable
 final class ClipboardCoordinator {
+    var annotationItem: ClipboardItem?
     private let clipboardStore: ClipboardStore
     private let clipboardManager: ClipboardManager
     private let settings: AppSettings

@@ -99,29 +99,20 @@ struct NowPlayingSnapshot: Codable, Equatable, Sendable {
 }
 
 enum VolumeProbe {
-    static func snapshot() -> [VolumeSnapshot] {
-        let keys: [URLResourceKey] = [
-            .volumeLocalizedNameKey, .volumeTotalCapacityKey,
-            .volumeAvailableCapacityForImportantUsageKey, .volumeIsInternalKey,
-            .volumeIsLocalKey, .volumeIsBrowsableKey,
-        ]
-        let urls = FileManager.default.mountedVolumeURLs(
-            includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
-        return urls.compactMap { url in
-            guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
-            if values.volumeIsLocal == false { return nil }
-            let total = Int64(values.volumeTotalCapacity ?? 0)
-            guard total > 0 else { return nil }
-            let free = Int64(values.volumeAvailableCapacityForImportantUsage ?? 0)
-            let name = values.volumeLocalizedName ?? url.lastPathComponent
-            return VolumeSnapshot(
-                id: url.path, name: name, freeBytes: free, totalBytes: total,
-                isInternal: values.volumeIsInternal ?? false)
-        }
-        .sorted { lhs, rhs in
-            if lhs.isInternal != rhs.isInternal { return lhs.isInternal }
-            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-        }
+    // Enumerating mounts can block indefinitely on an unrelated network share.
+    @concurrent
+    static func startupVolume() async -> VolumeSnapshot? {
+        let root = URL(filePath: "/")
+        guard let values = try? root.resourceValues(forKeys: [
+            .volumeLocalizedNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityForImportantUsageKey,
+            .volumeAvailableCapacityKey, .volumeIsInternalKey,
+        ]), let total = values.volumeTotalCapacity, total > 0,
+            let free = values.volumeAvailableCapacityForImportantUsage ?? values.volumeAvailableCapacity.map(Int64.init)
+        else { return nil }
+        return VolumeSnapshot(
+            id: root.path, name: values.volumeLocalizedName ?? root.path,
+            freeBytes: min(Int64(total), max(0, free)), totalBytes: Int64(total),
+            isInternal: values.volumeIsInternal ?? false)
     }
 }
 

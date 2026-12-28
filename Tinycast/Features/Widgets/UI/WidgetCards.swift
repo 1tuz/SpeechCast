@@ -41,8 +41,7 @@ struct WidgetFace: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Theme.Colors.widgetSecondary)
-                .opacity(hovering || isExpanded ? 1 : 0)
-                .allowsHitTesting(hovering || isExpanded)
+                .opacity(hovering || isExpanded ? 1 : 0.6)
                 .accessibilityLabel(isExpanded ? Text("Collapse") : Text("Show widget details"))
                 .help(isExpanded ? String(localized: "Collapse") : String(localized: "Show widget details"))
             }

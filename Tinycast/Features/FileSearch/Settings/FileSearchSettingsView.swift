@@ -16,6 +16,8 @@ struct FileSearchSettingsView: View {
                 showsIcon: true,
                 showsHeader: false)
 
+            FileSearchPreviewSection()
+                .settingsEnabled(settings.fileSearchEnabled)
             FileSearchAccessSection()
             FileSearchIndexSection()
                 .settingsEnabled(settings.fileSearchEnabled)
@@ -331,5 +333,69 @@ private struct PatternRow: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
+    }
+}
+
+private struct FileSearchPreviewSection: View {
+    @Environment(AppSettings.self) private var settings
+    @State private var newExtension = ""
+    @State private var newMode = "builtin"
+
+    private var rules: [String] {
+        settings.previewOverrides.split(separator: "\n").map(String.init)
+    }
+
+    var body: some View {
+        @Bindable var settings = settings
+        Section {
+            Toggle("Enable preview", isOn: $settings.previewEnabled)
+            Stepper("Font size: \(settings.previewFontSize)", value: $settings.previewFontSize, in: 8...32)
+            TextField("Font name (empty for system font)", text: $settings.previewFontName)
+            Toggle("Show line numbers", isOn: $settings.previewLineNumbers)
+            Toggle("Wrap lines", isOn: $settings.previewWrap)
+            Picker("Theme", selection: $settings.previewTheme) {
+                Text("Automatic").tag("auto")
+                Text("Light").tag("light")
+                Text("Dark").tag("dark")
+            }
+            Toggle("Remember window size and zoom", isOn: $settings.previewRemember)
+            Toggle("Show status bar", isOn: $settings.previewStatusBar)
+            ForEach(Array(rules.enumerated()), id: \.offset) { _, rule in
+                HStack {
+                    Text(rule)
+                    Spacer()
+                    Button("Remove") {
+                        settings.previewOverrides = rules.filter { $0 != rule }.joined(separator: "\n")
+                    }
+                }
+            }
+            HStack {
+                TextField("Extension", text: $newExtension)
+                Picker("Preview type", selection: $newMode) {
+                    Text("Built-in").tag("builtin")
+                    Text("System").tag("system")
+                }
+                Button("Add") { addRule() }
+                    .disabled(normalizedExtension.isEmpty)
+            }
+        } header: {
+            SettingsSectionHeader(.fileSearchPreview)
+        }
+    }
+
+    private var normalizedExtension: String {
+        newExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "."))
+            .lowercased()
+            .filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+    }
+
+    private func addRule() {
+        let ext = normalizedExtension
+        guard !ext.isEmpty else { return }
+        settings.previewOverrides = (rules.filter {
+            $0.split(separator: "=", maxSplits: 1).first?.lowercased() != ext
+        } + ["\(ext)=\(newMode)"]).joined(separator: "\n")
+        newExtension = ""
     }
 }

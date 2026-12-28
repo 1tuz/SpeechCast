@@ -32,6 +32,11 @@ struct SettingsFileTests {
         }
         check("every key is one section and one name", malformed.isEmpty)
 
+        check("preview settings have file paths", [
+            "previewEnabled", "previewFontSize", "previewFontName", "previewLineNumbers",
+            "previewWrap", "previewTheme", "previewRemember", "previewStatusBar", "previewOverrides"
+        ].allSatisfy { SettingsFileKey(rawValue: "fileSearch.\($0)") != nil })
+
         var closed: Set<String> = []
         var current: String?
         var reopened: [String] = []

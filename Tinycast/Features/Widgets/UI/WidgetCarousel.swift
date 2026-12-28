@@ -26,7 +26,7 @@ struct WidgetCarousel: View {
 
     private var navigationWidth: CGFloat { metrics.scaled(Theme.Widget.navigationWidth) }
     private var horizontalInset: CGFloat {
-        metrics.scaled(Theme.Widget.containerInset)
+        canScroll ? navigationWidth : WidgetStripGeometry.inset(metrics)
     }
     private var unit: CGFloat { (metrics.size.panelWidth - horizontalInset * 2 - gap * 3) / 4 }
     private var gap: CGFloat { metrics.scaled(Theme.Widget.cardGap) }
@@ -36,7 +36,9 @@ struct WidgetCarousel: View {
         return stride(from: 0, to: slots.count, by: rows).map { Array(slots[$0..<min($0 + rows, slots.count)]) }
     }
     private var widths: [CGFloat] { columns.map { $0.map { width($0) }.max() ?? 0 } }
-    private var canScroll: Bool { widgets.stripContent > widgets.stripViewport + 1 && widgets.stripViewport > 0 }
+    private var canScroll: Bool {
+        WidgetLayout.needsNavigation(columns: columns, expandedIDs: widgets.expandedIDs)
+    }
     private var height: CGFloat { WidgetStripGeometry.cardHeight(metrics) }
     private var stripHeight: CGFloat { height * CGFloat(rows) + gap * CGFloat(rows - 1) }
 
@@ -50,7 +52,7 @@ struct WidgetCarousel: View {
                         ForEach(Array(columns.enumerated()), id: \.offset) { index, column in
                             VStack(alignment: .leading, spacing: gap) {
                                 ForEach(column) { slot in
-                                    WidgetFace(slot: slot, isExpanded: widgets.expandedID == slot.id) {
+                                    WidgetFace(slot: slot, isExpanded: widgets.expandedIDs.contains(slot.id)) {
                                         toggleExpansion(slot)
                                     }
                                     .frame(width: width(slot), height: height)
@@ -61,7 +63,6 @@ struct WidgetCarousel: View {
                                                 .allowsHitTesting(false)
                                         }
                                     }
-                                    .overlay(alignment: .trailing) { resizeHandle(slot) }
                                 }
                                 if column.count < rows { Spacer(minLength: 0) }
                             }
@@ -81,7 +82,7 @@ struct WidgetCarousel: View {
                         }
                     }
                 }
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: widgets.expandedID)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: widgets.expandedIDs)
                 .scrollTargetBehavior(.viewAligned)
                 .frame(height: stripHeight)
                 .padding(.horizontal, horizontalInset)
@@ -188,31 +189,19 @@ struct WidgetCarousel: View {
     }
 
     private func width(_ slot: WidgetSlot) -> CGFloat {
-        WidgetLayout.width(of: slot, expanded: widgets.expandedID == slot.id, unit: unit, gap: gap)
-    }
-
-    private func resizeHandle(_ slot: WidgetSlot) -> some View {
-        Capsule()
-            .fill(Theme.Colors.textSecondary.opacity(0.55))
-            .frame(width: metrics.scaled(3), height: metrics.scaled(20))
-            .frame(width: metrics.scaled(14), height: height)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 8).onEnded { value in
-                guard abs(value.translation.width) > unit / 3 else { return }
-                widgets.setSpan(slot.id, span: value.translation.width > 0 ? .wide : .compact)
-            })
+        WidgetLayout.width(of: slot, expanded: widgets.expandedIDs.contains(slot.id), unit: unit, gap: gap)
     }
 
     private func toggleExpansion(_ slot: WidgetSlot) {
-        widgets.expandedID = widgets.expandedID == slot.id ? nil : slot.id
-        guard widgets.expandedID == slot.id,
+        widgets.toggleExpansion(slot.id)
+        guard widgets.expandedIDs.contains(slot.id),
               let index = columns.firstIndex(where: { $0.contains(where: { $0.id == slot.id }) }) else { return }
         let start = widths.prefix(index).reduce(0, +) + gap * CGFloat(index)
         let end = start + widths[index]
         let target = start < widgets.stripOffset ? start : max(0, end - widgets.stripViewport)
         if start < widgets.stripOffset || end > widgets.stripOffset + widgets.stripViewport {
             DispatchQueue.main.asyncAfter(deadline: .now() + (reduceMotion ? 0 : 0.24)) {
-                guard widgets.expandedID == slot.id else { return }
+                guard widgets.expandedIDs.contains(slot.id) else { return }
                 navigationTarget = target
                 navigationRevision += 1
             }
@@ -280,7 +269,6 @@ struct WidgetWheelBridge: NSViewRepresentable {
         private var didRestore = false
         private var monitor: Any?
         private var snapTimer: Timer?
-        private var sampleTimer: Timer?
         private var persistTimer: Timer?
 
         override func updateTrackingAreas() {
@@ -294,7 +282,12 @@ struct WidgetWheelBridge: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            guard window != nil, !didRestore else { return }
+            guard window != nil else {
+                removeMonitor()
+                persistTimer?.invalidate()
+                return
+            }
+            guard !didRestore else { return }
             didRestore = true
             DispatchQueue.main.async { [weak self] in self?.applyRestore() }
         }
@@ -313,20 +306,12 @@ struct WidgetWheelBridge: NSViewRepresentable {
                 guard let self else { return event }
                 return self.redirect(event)
             }
-            sampleTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    guard let self, let scroll = self.enclosingScrollView else { return }
-                    self.report(scroll, persist: false)
-                }
-            }
         }
 
         private func removeMonitor() {
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             snapTimer?.invalidate()
-            sampleTimer?.invalidate()
-            sampleTimer = nil
         }
 
         private func redirect(_ event: NSEvent) -> NSEvent? {

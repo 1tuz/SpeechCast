@@ -43,7 +43,7 @@ final class WidgetCoordinator {
         let profiles = board.profiles ?? []
         guard (0...profiles.count).contains(number) else { return }
         sourceApplication = nil
-        expandedID = nil
+        temporaryExpandedID = nil
         let id = number == 0 ? nil : profiles[number - 1].id
         editLayout { $0.selectedProfile = id }
     }
@@ -56,9 +56,22 @@ final class WidgetCoordinator {
     private(set) var networkHistory: [Double] = []
     private(set) var isLive = false
     private(set) var visible: Set<String> = []
-    var expandedID: String? {
+    var expandedIDs: Set<String> {
+        board.savedExpandedIDs ?? temporaryExpandedID.map { [$0] } ?? []
+    }
+
+    func toggleExpansion(_ id: String) {
+        if board.savedExpandedIDs != nil {
+            editLayout { $0.toggleSavedExpansion(id) }
+            if !expandedIDs.contains(id) { closeKubernetesLogs(id) }
+        } else {
+            temporaryExpandedID = temporaryExpandedID == id ? nil : id
+        }
+    }
+
+    var temporaryExpandedID: String? {
         didSet {
-            if oldValue != expandedID, let oldValue { closeKubernetesLogs(oldValue) }
+            if oldValue != temporaryExpandedID, let oldValue { closeKubernetesLogs(oldValue) }
         }
     }
     private(set) var endpoints: [String: EndpointSnapshot] = [:]
@@ -127,7 +140,6 @@ final class WidgetCoordinator {
     @ObservationIgnored private var translationTasks: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastGit = Date.distantPast
     @ObservationIgnored private var lastStorage = Date.distantPast
-    @ObservationIgnored private var volumeObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var documentsWatcher: DispatchSourceFileSystemObject?
     @ObservationIgnored private var documentReloadTask: Task<Void, Never>?
     @ObservationIgnored private var documentGeneration = 0
@@ -149,12 +161,6 @@ final class WidgetCoordinator {
             forName: boardNotification, object: nil, queue: .main
         ) { [weak self] _ in
             Task { @MainActor in self?.reloadBoard() }
-        }
-        let center = NSWorkspace.shared.notificationCenter
-        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
-            volumeObservers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.refreshVolumesIfNeeded(force: true) }
-            })
         }
     }
 
@@ -184,7 +190,7 @@ final class WidgetCoordinator {
             portsTask?.cancel()
             portsTask = nil
             lastPorts = .distantPast
-            expandedID = nil
+            temporaryExpandedID = nil
             for id in dockerTasks.keys { dockerAttempts.removeValue(forKey: id) }
             dockerTasks.values.forEach { $0.cancel() }
             dockerTasks.removeAll()
@@ -345,6 +351,7 @@ final class WidgetCoordinator {
             }
         }
         board.slots.removeAll { $0.id == id }
+        board.savedExpandedIDs?.remove(id)
         guard commitBoard(revertingTo: previous) else {
             if let account = slot.settings.ciCredentialID, !savedValues.isEmpty {
                 try? KeychainSecretStore.widgetCI.setValues(savedValues, for: account)
@@ -375,7 +382,7 @@ final class WidgetCoordinator {
         cache.gitBySlot?.removeValue(forKey: id)
         weatherFailures.removeValue(forKey: id)
         cache.weatherBySlot?.removeValue(forKey: id)
-        if expandedID == id { expandedID = nil }
+        if temporaryExpandedID == id { temporaryExpandedID = nil }
     }
 
     func setSpan(_ id: String, span: WidgetSpan) {
@@ -384,7 +391,11 @@ final class WidgetCoordinator {
         guard let index = board.slots.firstIndex(where: { $0.id == id }) else { return }
         let previous = board
         board.slots[index].span = span
-        commitBoard(revertingTo: previous)
+        board.savedExpandedIDs?.remove(id)
+        if commitBoard(revertingTo: previous) {
+            if temporaryExpandedID == id { temporaryExpandedID = nil }
+            closeKubernetesLogs(id)
+        }
     }
 
     @discardableResult
@@ -499,7 +510,11 @@ final class WidgetCoordinator {
             guard let next = stored.slot(old.id) else { return true }
             return old.source != next.source || old.settings != next.settings
         }.map(\.id)
+        let priorExpansion = expandedIDs
+        let changedMode = (board.savedExpandedIDs == nil) != (stored.savedExpandedIDs == nil)
         board = stored
+        if changedMode { temporaryExpandedID = nil }
+        for id in priorExpansion.subtracting(expandedIDs) { closeKubernetesLogs(id) }
         for id in changed {
             ciTasks.removeValue(forKey: id)?.cancel()
             ciGenerations.removeValue(forKey: id)
@@ -525,7 +540,7 @@ final class WidgetCoordinator {
             cache.gitBySlot?.removeValue(forKey: id)
             lastGit = .distantPast
         }
-        if let expandedID, stored.slot(expandedID) == nil { self.expandedID = nil }
+        if let temporaryExpandedID, stored.slot(temporaryExpandedID) == nil { self.temporaryExpandedID = nil }
     }
 
     var widgetsFolder: URL { widgetsDirectory }
@@ -672,13 +687,16 @@ final class WidgetCoordinator {
         var sources = Set(active.map(\.source))
         if sources.contains(WidgetKind.system.rawValue) { await refreshSystem() }
         guard isLive else { return }
+        if lastStorage.timeIntervalSinceNow < -10, needsStorage {
+            let volume = await VolumeProbe.startupVolume()
+            guard isLive, !Task.isCancelled else { return }
+            if needsStorage {
+                lastStorage = Date()
+                if let volume { cache.volumes = [volume] }
+            }
+        }
         active = board.slots.filter { visible.contains($0.id) }
         sources = Set(active.map(\.source))
-        if sources.contains(WidgetKind.storage.rawValue) || active.contains(where: {
-            $0.source == WidgetKind.system.rawValue && $0.settings.showsDisk
-        }) {
-            refreshVolumesIfNeeded(force: false)
-        }
         if sources.contains(WidgetKind.git.rawValue), lastGit.timeIntervalSinceNow < -15 {
             await refreshGit(active.filter { $0.source == WidgetKind.git.rawValue })
         }
@@ -1064,11 +1082,11 @@ final class WidgetCoordinator {
         }
     }
 
-    private func refreshVolumesIfNeeded(force: Bool) {
-        guard force || lastStorage.timeIntervalSinceNow < -10 else { return }
-        lastStorage = Date()
-        let volumes = VolumeProbe.snapshot()
-        cache.volumes = volumes
+    private var needsStorage: Bool {
+        board.slots.contains { slot in
+            visible.contains(slot.id) && (slot.source == WidgetKind.storage.rawValue ||
+                (slot.source == WidgetKind.system.rawValue && slot.settings.showsDisk))
+        }
     }
 
     private func refreshGit(_ slots: [WidgetSlot]) async {
@@ -1219,7 +1237,7 @@ final class WidgetCoordinator {
     }
 
     func showKubernetesLogs(_ id: String, pod: String) {
-        guard isLive, visible.contains(id), expandedID == id,
+        guard isLive, visible.contains(id), expandedIDs.contains(id),
               let slot = board.slot(id), let profile = slot.settings.kubernetes,
               let arguments = WidgetKubernetesQuery.logs(pod: pod).arguments(profile: profile),
               let executable = KubernetesCommandRunner.findExecutable() else { return }
@@ -1244,7 +1262,7 @@ final class WidgetCoordinator {
         guard !Task<Never, Never>.isCancelled else { return }
         kubernetesLogTasks[slot.id] = nil
         kubernetesLogLoading.remove(slot.id)
-        guard isLive, visible.contains(slot.id), expandedID == slot.id,
+        guard isLive, visible.contains(slot.id), expandedIDs.contains(slot.id),
               board.slot(slot.id)?.settings.kubernetes == slot.settings.kubernetes else { return }
         kubernetesLogs[slot.id] = snapshot
     }

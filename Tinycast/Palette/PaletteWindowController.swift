@@ -46,6 +46,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     init(core: AppCore) {
         self.core = core
         super.init()
+        quickLook.settings = core.settings
+        quickLook.draft = { [unowned core] text in
+            core.paletteCoordinator.hidePalette(restoreFocus: false)
+            core.aiChatCoordinator.showWindow(appendingDraft: text)
+        }
         quickLook.onKeyLost = { [unowned core] in
             core.paletteCoordinator.hidePalette(restoreFocus: false)
         }
@@ -156,6 +161,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     }
 
     func hide(restoreFocus: Bool) {
+        core.clipboardCoordinator.annotationItem = nil
         NotesPanel.refusesInheritedKey = previousOwnWindow?.isVisible != true
         panel?.orderOut(nil)
         NotesPanel.refusesInheritedKey = false
@@ -235,7 +241,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// Not for a dialog or a modal: hiding tears down a running command.
     func windowDidResignKey(_ notification: Notification) {
         commandEscapeTap.disable()
-        guard isVisible, !core.isShowingDialog else { return }
+        guard isVisible, !core.isShowingDialog,
+            core.clipboardCoordinator.annotationItem == nil else { return }
         if core.palette.menuOpen { return }
         if quickLook.isVisible {
             quickLook.noteKeyLost()

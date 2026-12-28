@@ -34,7 +34,7 @@ final class UpdateCoordinator {
     }
 
     var channel: ReleaseChannel { store.channel }
-    var runningVersion: String { store.runningVersion?.description ?? String(localized: "unknown") }
+    var runningVersion: String { store.runningVersion?.displayName ?? String(localized: "unknown") }
 
     /// A local build has no release stream, so it does not advertise the command either.
     func applyEnabled() {

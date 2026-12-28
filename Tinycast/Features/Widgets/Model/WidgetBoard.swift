@@ -336,6 +336,14 @@ struct WidgetBoard: Codable, Equatable, Sendable {
     var rows: Int?
     var profiles: [WidgetProfile]?
     var selectedProfile: UUID?
+    // nil disables restoration. An empty set remembers that every card was collapsed.
+    var savedExpandedIDs: Set<String>?
+
+    mutating func toggleSavedExpansion(_ id: String) {
+        guard slot(id) != nil, var expanded = savedExpandedIDs else { return }
+        if !expanded.insert(id).inserted { expanded.remove(id) }
+        savedExpandedIDs = expanded
+    }
 
     var rowCount: Int { rows == 2 ? 2 : 1 }
 
@@ -672,6 +680,17 @@ enum WidgetLayout {
         targets.append(limit)
         if forward { return targets.first(where: { $0 > offset + 0.5 }) ?? limit }
         return targets.reversed().first(where: { $0 < offset - 0.5 }) ?? 0
+    }
+
+    static func needsNavigation(columns: [[WidgetSlot]], expandedIDs: Set<String>) -> Bool {
+        var units = 0
+        for column in columns {
+            units += column.map { slot in
+                expandedIDs.contains(slot.id) ? slot.expandedSlots : (slot.span == .wide ? 2 : 1)
+            }.max() ?? 0
+            if units > 4 { return true }
+        }
+        return false
     }
 
     static func width(of slot: WidgetSlot, expanded: Bool, unit: CGFloat, gap: CGFloat) -> CGFloat {

@@ -1,20 +1,63 @@
 import AppKit
 import QuickLookUI
 
-/// The system Quick Look window, over a palette that stays up behind it.
 @MainActor
 final class PaletteQuickLookController: NSObject {
+    weak var settings: AppSettings?
+    var draft: ((String) -> Void)?
+    private var preview: PreviewWindow?
     var onKeyLost: (() -> Void)?
     private var item: PreviewItem?
     private var keyObserver: NotificationToken?
 
     var isVisible: Bool {
-        QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
+        preview?.isVisible == true
+            || QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared().isVisible
     }
 
     var acceptsControl: Bool { item != nil }
 
-    func toggle(_ url: URL, title: String? = nil) {
+    func toggle(_ url: URL, title: String? = nil, files: [URL] = []) {
+        if preview?.isVisible == true {
+            close()
+            return
+        }
+        guard let settings, usesPreview(url, settings: settings) else {
+            showSystem(url, title: title)
+            return
+        }
+        close()
+        let candidates = files.filter { usesPreview($0, settings: settings) }
+        let index = candidates.firstIndex(of: url)
+        let window = PreviewWindow(
+            files: index == nil ? [url] : candidates, index: index ?? 0, settings: settings)
+        preview = window
+        window.state.dismiss = { [weak self] in self?.close() }
+        window.state.system = { [weak self] selected in
+            self?.close()
+            self?.showSystem(selected, title: title)
+        }
+        if settings.aiEnabled {
+            window.state.ai = { [weak self] text in
+                self?.close()
+                self?.draft?(text)
+            }
+        }
+        window.delegate = self
+        observeKeyLoss(of: window)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    private func usesPreview(_ url: URL, settings: AppSettings) -> Bool {
+        let ext = url.pathExtension.lowercased()
+        for rule in settings.previewOverrides.lowercased().split(separator: "\n").reversed() {
+            let pair = rule.split(separator: "=")
+            if pair.count == 2, pair[0] == ext { return pair[1] == "builtin" }
+        }
+        return settings.previewEnabled && PreviewFormat.resolve(url) != nil
+    }
+
+    private func showSystem(_ url: URL, title: String?) {
         guard !isVisible || item?.previewItemURL != url else {
             close()
             return
@@ -28,6 +71,7 @@ final class PaletteQuickLookController: NSObject {
     }
 
     func close() {
+        if let preview { preview.close(); return }
         guard isVisible else { return }
         QLPreviewPanel.shared().orderOut(nil)
     }
@@ -55,7 +99,7 @@ final class PaletteQuickLookController: NSObject {
         }
     }
 
-    private func observeKeyLoss(of panel: QLPreviewPanel) {
+    private func observeKeyLoss(of panel: NSWindow) {
         let center = NotificationCenter.default
         let token = center.addObserver(
             forName: NSWindow.didResignKeyNotification, object: panel, queue: .main
@@ -91,5 +135,12 @@ private final class PreviewItem: NSObject, QLPreviewItem {
     init(url: URL, title: String?) {
         previewItemURL = url
         previewItemTitle = title
+    }
+}
+
+extension PaletteQuickLookController: NSWindowDelegate {
+    func windowWillClose(_ notification: Notification) {
+        keyObserver = nil
+        preview = nil
     }
 }

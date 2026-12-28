@@ -322,6 +322,42 @@ final class AppSettings {
     }
 
     // Feature switches, off out of the box, and off means fully off.
+    var previewEnabled: Bool {
+        didSet { defaults.set(previewEnabled, forKey: Key.previewEnabled.rawValue) }
+    }
+
+    var previewFontSize: Int {
+        didSet { defaults.set(previewFontSize, forKey: Key.previewFontSize.rawValue) }
+    }
+
+    var previewFontName: String {
+        didSet { defaults.set(previewFontName, forKey: Key.previewFontName.rawValue) }
+    }
+
+    var previewLineNumbers: Bool {
+        didSet { defaults.set(previewLineNumbers, forKey: Key.previewLineNumbers.rawValue) }
+    }
+
+    var previewWrap: Bool {
+        didSet { defaults.set(previewWrap, forKey: Key.previewWrap.rawValue) }
+    }
+
+    var previewTheme: String {
+        didSet { defaults.set(previewTheme, forKey: Key.previewTheme.rawValue) }
+    }
+
+    var previewRemember: Bool {
+        didSet { defaults.set(previewRemember, forKey: Key.previewRemember.rawValue) }
+    }
+
+    var previewStatusBar: Bool {
+        didSet { defaults.set(previewStatusBar, forKey: Key.previewStatusBar.rawValue) }
+    }
+
+    var previewOverrides: String {
+        didSet { defaults.set(previewOverrides, forKey: Key.previewOverrides.rawValue) }
+    }
+
     var fileSearchEnabled: Bool {
         didSet { defaults.set(fileSearchEnabled, forKey: Key.fileSearchEnabled.rawValue) }
     }
@@ -781,6 +817,15 @@ final class AppSettings {
         case .iconStyle: adopt(\.iconStyle, from: stored)
         case .palettePosition: adopt(\.palettePositions, from: stored)
         case .paletteExpandedCenterDisplays: adopt(\.paletteExpandedCenterDisplays, from: stored)
+        case .previewEnabled: adopt(\.previewEnabled, from: stored)
+        case .previewFontSize: adopt(\.previewFontSize, from: stored)
+        case .previewFontName: adopt(\.previewFontName, from: stored)
+        case .previewLineNumbers: adopt(\.previewLineNumbers, from: stored)
+        case .previewWrap: adopt(\.previewWrap, from: stored)
+        case .previewTheme: adopt(\.previewTheme, from: stored)
+        case .previewRemember: adopt(\.previewRemember, from: stored)
+        case .previewStatusBar: adopt(\.previewStatusBar, from: stored)
+        case .previewOverrides: adopt(\.previewOverrides, from: stored)
         case .fileSearchEnabled: adopt(\.fileSearchEnabled, from: stored)
         case .fileShelfEnabled: adopt(\.fileShelfEnabled, from: stored)
         case .fileShelfSavesContents: adopt(\.fileShelfSavesContents, from: stored)
@@ -981,6 +1026,15 @@ final class AppSettings {
             as? [String: [Double]] ?? [:]
         paletteExpandedCenterDisplays =
             Set(defaults.stringArray(forKey: Key.paletteExpandedCenterDisplays.rawValue) ?? [])
+        previewEnabled = (defaults.object(forKey: Key.previewEnabled.rawValue) as? Bool) ?? true
+        previewFontSize = (defaults.object(forKey: Key.previewFontSize.rawValue) as? Int) ?? 13
+        previewFontName = (defaults.object(forKey: Key.previewFontName.rawValue) as? String) ?? ""
+        previewLineNumbers = (defaults.object(forKey: Key.previewLineNumbers.rawValue) as? Bool) ?? true
+        previewWrap = (defaults.object(forKey: Key.previewWrap.rawValue) as? Bool) ?? false
+        previewTheme = (defaults.object(forKey: Key.previewTheme.rawValue) as? String) ?? "auto"
+        previewRemember = (defaults.object(forKey: Key.previewRemember.rawValue) as? Bool) ?? true
+        previewStatusBar = (defaults.object(forKey: Key.previewStatusBar.rawValue) as? Bool) ?? true
+        previewOverrides = (defaults.object(forKey: Key.previewOverrides.rawValue) as? String) ?? ""
         fileSearchEnabled = defaults.bool(forKey: Key.fileSearchEnabled.rawValue)
         fileShelfEnabled = defaults.bool(forKey: Key.fileShelfEnabled.rawValue)
         fileShelfSavesContents = defaults.object(forKey: Key.fileShelfSavesContents.rawValue) as? Bool ?? true

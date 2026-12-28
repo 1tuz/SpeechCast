@@ -565,3 +565,14 @@ any other SpeechCast paste.
 SpeechCast writes the pasteboard, then waits briefly before posting ⌘V. The target reads the
 pasteboard only when it handles the shortcut. A press in that gap could replace the entry too
 soon. A queue would replay a held shortcut as a burst.
+
+### Image annotation
+
+Open **Annotate Image** from the preview or Actions menu. Use the pen, arrow, ellipse,
+rectangle or text tool. Hold Shift while drawing to constrain an ellipse to a circle or a
+rectangle to a square. Drag a handle to resize, or use Select to move a mark. Changes appear
+during the drag. ⌘Z undoes a gesture and ⇧⌘Z redoes it. **Save Copy** writes a new PNG
+at the original pixel dimensions as a separate clipboard history entry.
+
+The coordinator owns the selection shared by both entry points. The palette stays visible
+while the sheet takes keyboard focus. Only the editor owns the drawing and undo history.

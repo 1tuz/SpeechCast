@@ -170,7 +170,7 @@ enum FileSearchActionsMenu {
             ?? FavoriteActions(
                 isFavorite: core.favorites.isFavorite(result), toggle: { core.favorites.toggle(result) })
         let quickLook =
-            QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory)
+            core.fileSearchCoordinator.canPreview(result)
             ? [
                 PopoverMenuItem(
                     title: String(localized: "Quick Look"), systemImage: "eye", shortcut: "⌘Y"
@@ -227,7 +227,7 @@ enum FileSearchActionsMenu {
         let coordinator = core.fileSearchCoordinator
         switch shortcut {
         case .toggleFavorite: core.favorites.toggle(result)
-        case .quickLook where QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory):
+        case .quickLook where core.fileSearchCoordinator.canPreview(result):
             coordinator.toggleQuickLook(result)
         case .copyFile: coordinator.copyFile(result)
         case .copyName: coordinator.copyName(result)

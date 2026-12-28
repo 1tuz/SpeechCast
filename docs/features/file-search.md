@@ -265,7 +265,7 @@ never what the row means.
 | --------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Open File / Open Folder     | ↵     | `NSWorkspace`'s asynchronous configuration API; hides the palette without restoring focus, and reports a failure through the dialog controller                                                                                                                                                                                                    |
 | Show in Finder              | ⌘↵    | reveals and dismisses                                                                                                                                                                                                                                                                                                                             |
-| Quick Look                  | ⌘Y    | see [Quick Look](#quick-look); only on a file the system previews                                                                                                                                                                                                                                                                                 |
+| Quick Look                  | ⌘Y    | see [Quick Look](#quick-look); built-in or system preview                                                                                                                                                                                                                                                                                 |
 | Share…                      | None  | `NSSharingServicePicker`, anchored to the palette's trailing edge so the row it was opened from stays visible beside it. Escape or a click elsewhere dismisses it, and the palette is never hidden, so the flow returns to the same row. There is no chord: the destinations are the system's, and it is the only place a system popover is right |
 | Copy File                   | ⇧⌘C   | the file itself on the pasteboard through `PasteboardFiles.write`, which declares `.fileURL` and the path as `.string`                                                                                                                                                                                                                            |
 | Copy Name                   | ⌥⌘C   | through `Paster`, palette stays open                                                                                                                                                                                                                                                                                                              |
@@ -287,7 +287,15 @@ says so and ↵ opens the Privacy & Security pane; during the first build it sho
 
 ### Quick Look
 
-⌘Y opens the selected file in the system's `QLPreviewPanel`, driven by `PaletteQuickLookController`, which
+⌘Y opens a resizable built-in preview for text, images, media, PDF, CSV/TSV, folders and
+supported archives. Left and right move through built-in previews in the result list. ⌘F searches
+text, tables or PDF, ⌘L jumps to a source line, ⌘+/−/0 controls zoom, ⇧⌘C copies the path,
+and ⌘Return opens the file. AI actions put selected text in a draft for review.
+Text previews read up to 64 KiB (the tail for live logs). Structured views have smaller limits.
+Folder totals cover direct files in the displayed entries. Archive listings and tables are limited
+to 10,000 rows and 2 MB. Set defaults and extension rules in File Search → Preview or settings.json.
+
+Other formats and system overrides use the system's `QLPreviewPanel`, driven by `PaletteQuickLookController`, which
 [Clipboard History](clipboard.md#quick-look) shares. `PaletteWindowController`, the palette's window delegate,
 owns it and answers Apple's `…PreviewPanelControl` methods.
 The panel is made non-activating, so it takes key as the palette does: `NSApp.activate()` is only a request,
@@ -297,7 +305,7 @@ The palette stays up behind it. Escape, Space, ⌘Y and the close button close t
 makes the palette key again. Hiding the palette closes the panel. When key leaves both windows, so
 `NSApp.keyWindow` is nil, both close; a share menu opened from the panel keeps it open.
 
-**Only a file the system previews offers the row and answers the chord.** macOS has no public query for
+For types outside the built-in set, the action is offered for system-previewable files and explicit built-in rules. macOS has no public query for
 that, so `Platform/QuickLookPolicy.swift` follows the types the system's own plug-ins declare, from the
 extension and without touching the disk. Off-screen `QLPreviewView` runs set the limits of the list:
 

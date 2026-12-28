@@ -17,6 +17,29 @@ struct WidgetLayoutTest {
         precondition(wide == 208)
         precondition(WidgetLayout.cardWidth(span: .compact, unit: 100, gap: 8) == 100)
 
+        let four = WidgetKind.defaults.map { [WidgetSlot.builtin($0)] }
+        precondition(!WidgetLayout.needsNavigation(columns: four, expandedIDs: []))
+        precondition(WidgetLayout.needsNavigation(columns: four, expandedIDs: [four[0][0].id]))
+        precondition(WidgetLayout.needsNavigation(columns: four + [[.builtin(.weather)]], expandedIDs: []))
+        let stacked = [[WidgetSlot.builtin(.system, span: .wide), .builtin(.weather)], four[1], four[2]]
+        precondition(!WidgetLayout.needsNavigation(columns: stacked, expandedIDs: []))
+        precondition(WidgetLayout.needsNavigation(columns: stacked, expandedIDs: ["system"]))
+
+        var sizes = WidgetBoard.standard
+        sizes.toggleSavedExpansion("system")
+        precondition(sizes.savedExpandedIDs == nil)
+        sizes.savedExpandedIDs = []
+        let extra = WidgetSlot.builtin(.system).duplicate()
+        sizes.slots.append(extra)
+        sizes.toggleSavedExpansion(extra.id)
+        sizes.toggleSavedExpansion("system")
+        var reopened = try JSONDecoder().decode(WidgetBoard.self, from: JSONEncoder().encode(sizes))
+        precondition(reopened.savedExpandedIDs == [extra.id, "system"])
+        reopened.toggleSavedExpansion("system")
+        precondition(reopened.savedExpandedIDs == [extra.id])
+        reopened.toggleSavedExpansion(extra.id)
+        precondition(reopened.savedExpandedIDs == [])
+
         var profile = WidgetSlot.builtin(.system)
         precondition(WidgetLayout.width(of: profile, expanded: true, unit: 100, gap: 8) == 208)
         profile.settings.expandedSlots = 3

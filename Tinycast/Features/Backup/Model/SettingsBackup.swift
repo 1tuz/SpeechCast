@@ -53,6 +53,15 @@ struct SettingsBackup: Codable {
         var fileShelfSavesContents: Bool?
         var fileShelfHidesWhenEmpty: Bool?
         var fileShelfShowsThumbnails: Bool?
+        var previewEnabled: Bool?
+        var previewFontSize: Int?
+        var previewFontName: String?
+        var previewLineNumbers: Bool?
+        var previewWrap: Bool?
+        var previewTheme: String?
+        var previewRemember: Bool?
+        var previewStatusBar: Bool?
+        var previewOverrides: String?
         var fileSearchEnabled: Bool?
         var fileSearchScopes: [String]?
         var fileSearchIgnorePatterns: [String]?

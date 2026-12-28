@@ -82,6 +82,7 @@ extension SettingsAnchor {
     static let quickActionsDeveloper = Self(tab: .quickActions, title: "Developer Actions")
 
 
+    static let fileSearchPreview = Self(tab: .fileSearch, title: "Preview")
     static let fileSearchFileSearch = Self(tab: .fileSearch, title: "File Search")
     static let fileSearchFullDiskAccess = Self(tab: .fileSearch, title: "Full Disk Access")
     static let fileSearchIndex = Self(tab: .fileSearch, title: "Index")

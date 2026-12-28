@@ -237,7 +237,7 @@ struct RootPaletteView: View {
     private var appMenuContent: PopoverMenuContent {
         let appName = Bundle.main.appDisplayName
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let title = version.map { "\(appName) v\($0)" } ?? appName
+        let title = version.map { "\(appName) v\(AppVersion($0)?.displayName ?? $0)" } ?? appName
         return PopoverMenuContent(
             header: title,
             items: [
@@ -695,8 +695,8 @@ struct RootPaletteView: View {
                 return screen.pasteKeepingWindowOpen(at: selection) ? .handled : .ignored
             }
             .onKeyPress(.escape) {
-                if widgets.expandedID != nil {
-                    withAnimation(.easeInOut(duration: 0.22)) { widgets.expandedID = nil }
+                if widgets.temporaryExpandedID != nil {
+                    withAnimation(.easeInOut(duration: 0.22)) { widgets.temporaryExpandedID = nil }
                     return .handled
                 }
                 // An open control list owns Escape before the palette beneath it.

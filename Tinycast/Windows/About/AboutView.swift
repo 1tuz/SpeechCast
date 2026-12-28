@@ -6,8 +6,8 @@ struct AboutView: View {
 
     private static var version: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
-        return String(localized: "Version \(short) (\(build))")
+        let display = AppVersion(short)?.displayName ?? short
+        return String(localized: "Version \(display)")
     }
 
     private static let iconSize: CGFloat = 88

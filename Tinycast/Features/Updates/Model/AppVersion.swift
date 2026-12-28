@@ -45,6 +45,10 @@ struct AppVersion: Comparable, Hashable, Sendable, CustomStringConvertible {
 
     var isPrerelease: Bool { beta != nil }
 
+    var displayName: String {
+        patch == 0 && beta == nil ? "\(major).\(minor)" : description
+    }
+
     var description: String {
         let triple = "\(major).\(minor).\(patch)"
         guard let beta else { return triple }

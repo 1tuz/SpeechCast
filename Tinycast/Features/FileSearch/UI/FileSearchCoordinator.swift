@@ -178,8 +178,20 @@ final class FileSearchCoordinator {
         AppLauncher.showInFinder(result.url)
     }
 
+    func canPreview(_ result: FileSearchResult) -> Bool {
+        PreviewFormat.resolve(result.url, folder: result.isDirectory) != nil
+            || QuickLookPolicy.supports(result.url, isDirectory: result.isDirectory)
+            || settings.previewOverrides.lowercased().split(separator: "\n").contains {
+                $0 == result.url.pathExtension.lowercased() + "=builtin"
+            }
+    }
+
     func toggleQuickLook(_ result: FileSearchResult) {
-        windowController.quickLook.toggle(result.url)
+        let results = palette.mode == .launcher ? launcherFiles(for: palette.query) : session.results
+        func location(_ file: FileSearchResult) -> URL {
+            file.isDirectory ? URL(filePath: file.url.path, directoryHint: .isDirectory) : file.url
+        }
+        windowController.quickLook.toggle(location(result), files: results.map(location))
     }
 
     /// macOS's own share sheet, anchored to the palette's trailing edge so the row stays beside it.

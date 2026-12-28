@@ -35,12 +35,17 @@ window. Previous and Next are disabled for this source.
 The wide player shows elapsed and total time when the player supplies both, with a scrubber when the
 system interface is available. The card rechecks track identity before seeking. System shows CPU and
 memory use, optional swap and battery percentages when available, the percentage of space used on the startup volume (SSD), and receive/send rates for
-en interfaces. A wide card also shows used and total bytes. SSD shares Storage's volume snapshots.
+en interfaces. A wide card also shows used and total bytes. SSD and Storage read only the startup volume off the main thread.
 A first sample establishes the network baseline.
 
 ### Layout and profiles
 
-Use Settings → Widgets to choose one or two rows. Drag the right edge of a card to change its width.
+Use Settings → Widgets to choose one or two rows. Click the arrow in a card’s upper right corner to expand or collapse it.
+Enable **Remember widget sizes** to keep multiple cards expanded across searches, launcher
+sessions and restarts. Each copy remembers its own size. Turning it off clears the saved
+expansions and restores single-card expansion until the launcher closes. The base sizes
+chosen in Settings or with + and − are always saved.
+When the layout exceeds four units, the arrows occupy separate margins outside the cards.
 With an empty launcher search, press ⌃⌥W, then use arrows to select a card, Return to expand or
 collapse it, + or − to resize it, and Escape to leave selection mode.
 
